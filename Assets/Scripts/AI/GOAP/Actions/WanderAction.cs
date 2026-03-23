@@ -9,7 +9,7 @@ namespace GOAPGettingStarted.Actions
     public class WanderAction : GoapActionBase<WanderAction.Data>
     {
         public float MinDuration = 3f;
-        public float MaxDuration = 6f;
+        public float MaxDuration = 10f;
 
         public override void Start(IMonoAgent agent, Data data)
         {
@@ -19,13 +19,14 @@ namespace GOAPGettingStarted.Actions
         public override IActionRunState Perform(IMonoAgent agent, Data data, IActionContext context)
         {
             data.Timer -= context.DeltaTime;
-            return data.Timer <= 0f ? ActionRunState.Completed : ActionRunState.Continue;
+            return data.Timer <= 0f ? ActionRunState.Completed : ActionRunState.ContinueOrResolve;
         }
 
         public override void Stop(IMonoAgent agent, Data data)
         {
             var nav = agent.Transform.GetComponent<NavMeshAgent>();
-            if (nav != null) nav.ResetPath();
+            if (nav != null && nav.isActiveAndEnabled && nav.isOnNavMesh) 
+                nav.ResetPath();
         }
 
         public class Data : IActionData
