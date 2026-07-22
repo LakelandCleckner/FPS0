@@ -12,13 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f61acfed3cad0ae4ab27ad42c376fb3a, type: 3}
   m_Name: Projectile_Standard
   m_EditorClassIdentifier: 
-  projectileConfig:
-    speed: 200
-    maxLifetime: 5
-    maxDistance: 100
-    impactMode: 1
-    maxPierceCount: 1
-    stopOnEnvironment: 1
-    collisionMask:
-      serializedVersion: 2
-      m_Bits: 471
+  projectile: {fileID: 11400000, guid: 3ee8633e4e33a4840bdfa8ff3a5a4f85, type: 2}
