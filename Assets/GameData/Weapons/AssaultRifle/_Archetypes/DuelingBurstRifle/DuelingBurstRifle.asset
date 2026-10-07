@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1beabed67d81c843a00ec904d9d8961, type: 3}
   m_Name: DuelingBurstRifle
   m_EditorClassIdentifier: 
-  weaponType: {fileID: 0}
-  id: 
-  displayName: 
+  weaponType: {fileID: 11400000, guid: 20f04e02e595b0347bac6a3f73768bd7, type: 2}
+  id: dueling_br
+  displayName: Dueling Burst Rifle
   baseAdsTime: 0.3
   adsZoom: 1.15
   adsCurve:
