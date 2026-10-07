@@ -46,11 +46,11 @@ MonoBehaviour:
   weaponDamage: 50
   roundsPerMinute: 120
   reloadStyle: 1
-  shellStartFraction: 0.15
-  shellEndFraction: 0.2
+  shellStartFraction: 0
+  shellEndFraction: 0.1
   interruptReadyFraction: 0.3
   magazineSize: 10
-  reloadTime: 1.5
+  reloadTime: 8
   infiniteReserves: 0
   handling: 25
   baseEquipTime: 0.5
