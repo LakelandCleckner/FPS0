@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Combat.Armor;
+using Combat.Attributes;
 using Combat.Core;
 using Combat.Info;
 using Combat.Loadout;
@@ -43,6 +44,8 @@ namespace Combat.UI
         private readonly List<ModifierEntry> effects = new List<ModifierEntry>();
         private RectTransform activeRoot;
         private TMP_Text healthText;
+        private TMP_Text pointsText;
+        private int lastPoints = -1, lastLevel = -1;
         private RectTransform healthFill;
         private float lastHealth = -1f, lastMax = -1f;
         private bool activeDirty;
@@ -66,6 +69,8 @@ namespace Combat.UI
             activeRoot = null;
             healthText = null;
             healthFill = null;
+            pointsText = null;
+            lastPoints = lastLevel = -1;
             lastHealth = lastMax = -1f;
 
             var s = screen.Style;
@@ -90,6 +95,7 @@ namespace Combat.UI
             for (int i = 0; i < rows.Count; i++) UpdateStat(rows[i], c, screen.Style);
 
             UpdateHealth(screen);
+            UpdatePoints(screen);
             UpdateTimers();
         }
 
@@ -108,6 +114,7 @@ namespace Combat.UI
         {
             var s = screen.Style;
             Heading(body, s, "Stats", "Click to pin");
+            Points(body, screen);
 
             var sheet = screen.CharacterStatSheet;
             if (sheet == null)
@@ -147,6 +154,14 @@ namespace Combat.UI
                 UIKit.Anchor(r.Fill, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
             }
 
+            var attrs = screen.PlayerAttributes;
+            var attr = attrs != null && attrs.Library != null ? attrs.Library.ForStat(e.stat) : null;
+            if (attr != null && attrs.Xp != null)
+            {
+                MiniButton(row, screen, "-", () => attrs.TryRefund(attr, Step()));
+                MiniButton(row, screen, "+", () => attrs.TrySpend(attr, Step()));
+            }
+
             r.Value = UIKit.Text(row, "Value", s, "", s.bodySize - 1f, s.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             UIKit.Size(r.Value, width: 132f);
             r.Delta = UIKit.Text(row, "Delta", s, "", s.labelSize + 1f, s.textMuted, TextAlignmentOptions.MidlineLeft, role: TextRole.Number);
@@ -158,6 +173,54 @@ namespace Combat.UI
             tile.Setup(hit, null, null, hit.color, new Color(1f, 1f, 1f, 0.035f), Color.clear, s.accent);
             tile.HoverChanged += (_, on) => { if (screen.Tooltip != null) screen.Tooltip.Hover(screen, e, on); };
             tile.LeftClick += _ => { if (screen.Tooltip != null) screen.Tooltip.TogglePin(screen, e); };
+        }
+
+        // Player level, unspent attribute points and respec.
+        private void Points(RectTransform body, InventoryScreen screen)
+        {
+            var attrs = screen.PlayerAttributes;
+            if (attrs == null || attrs.Xp == null) return;
+            var s = screen.Style;
+            var row = UIKit.Node(body, "Points");
+            UIKit.HStack(row, 10f, UIKit.Pad(8f, 8f, 0f, 0f));
+            UIKit.Size(row, height: s.chipSize + 4f);
+            pointsText = UIKit.Text(row, "Text", s, "", s.smallSize, s.text);
+            UIKit.Size(pointsText, flexWidth: 1f);
+            MiniButton(row, screen, "Respec", attrs.Respec);
+            UpdatePoints(screen);
+        }
+
+        private void UpdatePoints(InventoryScreen screen)
+        {
+            var attrs = screen.PlayerAttributes;
+            if (pointsText == null || attrs == null || attrs.Xp == null) return;
+            int level = attrs.Xp.Level, points = attrs.Unspent;
+            if (level == lastLevel && points == lastPoints) return;
+            lastLevel = level;
+            lastPoints = points;
+            pointsText.text = $"Level {level}    Unspent points {points}";
+            pointsText.color = points > 0 ? screen.Style.accent : screen.Style.text;
+        }
+
+        // Shift for 10.
+        private static int Step()
+        {
+            var k = UnityEngine.InputSystem.Keyboard.current;
+            return k != null && k.shiftKey.isPressed ? 10 : 1;
+        }
+
+        private static void MiniButton(Transform row, InventoryScreen screen, string label, System.Action onClick)
+        {
+            var s = screen.Style;
+            var fill = UIKit.Box(row, "Button_" + label, s, s.tileEmpty, small: true);
+            var border = UIKit.Outline(fill.rectTransform, s, s.tileBorder, small: true);
+            UIKit.HStack(fill, 0f, UIKit.Pad(8f, 8f, 2f, 2f), TextAnchor.MiddleCenter);
+            UIKit.Size(fill, height: s.chipSize);
+            UIKit.Text(fill.transform, "Text", s, label, s.labelSize, s.text, TextAlignmentOptions.Center, heading: true);
+            var tile = fill.gameObject.AddComponent<UITile>();
+            tile.navigation = new Navigation { mode = Navigation.Mode.None };
+            tile.Setup(fill, border, null, fill.color, s.tileHover, border.color, s.accent);
+            tile.LeftClick += _ => onClick();
         }
 
         private static void UpdateStat(StatRow r, Combat.Stats.StatContainer c, UIStyleSO s)
