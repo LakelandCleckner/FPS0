@@ -6,7 +6,7 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Progression.EditorTools
 {
-    // Creates the XP settings and the player, item and mastery XP types, and adds PlayerXp to the player in every
+    // Creates the XP settings and the player, item and mastery XP types, and adds PlayerXp and GearXp to the player in every
     // StatBootstrap scene. Safe to run again.
     public static class XpSetup
     {
@@ -52,6 +52,12 @@ namespace Combat.Progression.EditorTools
                     {
                         xp = Undo.AddComponent<PlayerXp>(host);
                         log.Add($"Added PlayerXp to {host.name} ({scene.name}).");
+                        changed = true;
+                    }
+                    if (host.GetComponent<GearXp>() == null)
+                    {
+                        Undo.AddComponent<GearXp>(host);
+                        log.Add($"Added GearXp to {host.name} ({scene.name}).");
                         changed = true;
                     }
                     var so = new SerializedObject(xp);

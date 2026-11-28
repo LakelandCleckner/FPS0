@@ -112,7 +112,7 @@ namespace Combat.Loadout
             if (instance == null) { Debug.Log("[LoadoutDebug] Nothing held to level."); return; }
 
             instance.SetItemLevel(instance.ItemLevel + delta);
-            source.Rebuild();
+            GearXp.RefreshWeapon(source);
             Debug.Log($"[LoadoutDebug] {instance.Definition.name} item level {instance.ItemLevel} (x{ItemScaling.Factor(instance.ItemLevel):0.##} damage)");
         }
 
