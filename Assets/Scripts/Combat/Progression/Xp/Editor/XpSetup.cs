@@ -72,6 +72,31 @@ namespace Combat.Progression.EditorTools
                 return changed;
             }, log);
 
+            // XP bar on the HUD canvas that holds the pickup toast, sharing its style.
+            BootstrapScenes.ForEach(scene =>
+            {
+                bool changed = false;
+                foreach (var toast in BootstrapScenes.InScene<Combat.UI.PickupToast>(scene))
+                {
+                    var parent = toast.transform.parent;
+                    if (parent == null || parent.GetComponentInChildren<Combat.UI.XpBar>(true) != null) continue;
+                    var go = new GameObject("XpBar", typeof(RectTransform));
+                    Undo.RegisterCreatedObjectUndo(go, "Add XP bar");
+                    go.transform.SetParent(parent, false);
+                    var rt = (RectTransform)go.transform;
+                    rt.anchorMin = Vector2.zero;
+                    rt.anchorMax = Vector2.one;
+                    rt.offsetMin = rt.offsetMax = Vector2.zero;
+                    var bar = go.AddComponent<Combat.UI.XpBar>();
+                    var so = new SerializedObject(bar);
+                    so.FindProperty("style").objectReferenceValue = new SerializedObject(toast).FindProperty("style").objectReferenceValue;
+                    so.ApplyModifiedProperties();
+                    log.Add($"Added XpBar under {parent.name} ({scene.name}).");
+                    changed = true;
+                }
+                return changed;
+            }, log);
+
             AssetDatabase.SaveAssets();
             if (log.Count == 0) log.Add("Already set up.");
             Debug.Log("[XpSetup] Done.\n" + string.Join("\n", log));
