@@ -61,6 +61,7 @@ namespace Combat.UI
             var def = w.Definition;
             var type = ItemText.ElementType(w);
             Title(body, s, w, ItemText.Kind(w), ItemText.Element(w), ItemText.ElementColor(w, s.accent), type != null ? type.icon : null);
+            ItemXp(body, screen, w.ItemLevel, w.ItemXp);
 
             // Slot rules
             var rules = UIKit.Node(body, "Slots");
@@ -100,6 +101,7 @@ namespace Combat.UI
         {
             var s = screen.Style;
             Title(body, s, a, ItemText.Kind(a), null);
+            ItemXp(body, screen, a.ItemLevel, a.ItemXp);
 
             Affixes(body, s, a.Affixes, a.Rarity, a.ItemLevel);
             Effects(body, s, a, "Effects", CompareChip(screen));
@@ -318,6 +320,29 @@ namespace Combat.UI
         // ------------------------------------------------------------------ parts
 
         // Banner with the rarity wash: name in its rarity colour, the kind line led by the rarity.
+        // Progress to the next item level, from the item XP type.
+        private static void ItemXp(RectTransform body, InventoryScreen screen, int level, float xp)
+        {
+            var px = screen.PlayerAttributes != null ? screen.PlayerAttributes.Xp : null;
+            var type = px != null && px.Settings != null ? px.Settings.item : null;
+            if (type == null) return;
+            var s = screen.Style;
+            bool capped = type.IsCapped(level);
+            float need = type.Needed(level);
+
+            var row = UIKit.Node(body, "ItemXp");
+            UIKit.HStack(row, 10f);
+            UIKit.Size(row, height: s.smallSize + 4f);
+            var bar = UIKit.Node(row, "Bar");
+            UIKit.Size(bar, height: 4f, flexWidth: 1f);
+            UIKit.Stretch(UIKit.Solid(bar, "Track", s.barTrack).rectTransform);
+            var fill = UIKit.Solid(bar, "Fill", s.accent).rectTransform;
+            UIKit.Anchor(fill, Vector2.zero, new Vector2(capped ? 1f : Mathf.Clamp01(xp / need), 1f), Vector2.zero, Vector2.zero);
+            var t = UIKit.Text(row, "Text", s, capped ? "Max level" : $"{Mathf.FloorToInt(xp)} / {Mathf.CeilToInt(need)} XP",
+                               s.labelSize, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+            UIKit.Size(t, width: 120f);
+        }
+
         private static void Title(RectTransform body, UIStyleSO s, object item, string kind, string element, Color elementColor = default,
                                   Sprite elementIcon = null)
         {
