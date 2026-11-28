@@ -3622,6 +3622,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6041466214417116510, guid: 374bca89bf8b719408f59bb08e61ce18, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2132215961}
+    - targetCorrespondingSourceObject: {fileID: 6041466214417116510, guid: 374bca89bf8b719408f59bb08e61ce18, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2132215987}
   m_SourcePrefab: {fileID: 100100000, guid: 374bca89bf8b719408f59bb08e61ce18, type: 3}
 --- !u!1 &850952879
 GameObject:
@@ -9315,6 +9318,21 @@ MonoBehaviour:
   attributePoints: 0
   talentPoints: 0
   nonCombatPoints: 0
+--- !u!114 &2132215987
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2132215885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e6b8f273d29da64f8275edbfdb0bbb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  playerXp: {fileID: 0}
+  loadout: {fileID: 0}
+  mastery: []
 --- !u!1 &2142035058
 GameObject:
   m_ObjectHideFlags: 0
