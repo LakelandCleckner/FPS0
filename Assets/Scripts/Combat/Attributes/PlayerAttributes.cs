@@ -26,7 +26,10 @@ namespace Combat.Attributes
         [Tooltip("Found on this object or its children if empty.")]
         [SerializeField] private WeaponLoadout weapons;
 
-        [Tooltip("Points per attribute. Stand-in until player levels hand out points.")]
+        [Tooltip("The level point pool spent and refunded by allocation. Found on this object if empty.")]
+        [SerializeField] private Combat.Progression.PlayerXp xp;
+
+        [Tooltip("Points per attribute.")]
         [SerializeField] private List<Allocation> allocations = new List<Allocation>();
 
         private readonly HashSet<WeaponDamageSource> bound = new HashSet<WeaponDamageSource>();
@@ -34,6 +37,9 @@ namespace Combat.Attributes
 
         public AttributeLibrarySO Library => library;
         public CombatantStats Player => player;
+        public Combat.Progression.PlayerXp Xp => xp;
+        public int Unspent => xp != null ? xp.AttributePoints : 0;
+        public int MaxPerAttribute => library != null ? library.maxPerAttribute : 200;
 
         // Fired when allocated points change.
         public event Action Changed;
@@ -45,6 +51,7 @@ namespace Combat.Attributes
             if (player == null) player = GetComponentInParent<CombatantStats>();
             if (weapons == null) weapons = GetComponentInChildren<WeaponLoadout>();
             if (weapons == null && player != null) weapons = player.GetComponentInChildren<WeaponLoadout>();
+            if (xp == null) xp = GetComponent<Combat.Progression.PlayerXp>();
 
             if (library == null) Debug.LogWarning("[Attributes] No attribute library assigned.");
             if (player == null) Debug.LogWarning("[Attributes] No CombatantStats found; attributes are skipped.");
@@ -111,6 +118,36 @@ namespace Combat.Attributes
         }
 
         public void AddPoints(AttributeSO attribute, int delta) => SetPoints(attribute, Points(attribute) + delta);
+
+        // Spends level points on an attribute, up to its cap. False if nothing was spent.
+        public bool TrySpend(AttributeSO attribute, int amount = 1)
+        {
+            if (xp == null || attribute == null) return false;
+            amount = Mathf.Min(amount, MaxPerAttribute - Points(attribute), xp.AttributePoints);
+            if (amount <= 0 || !xp.SpendAttributePoints(amount)) return false;
+            AddPoints(attribute, amount);
+            return true;
+        }
+
+        // Takes points back out of an attribute into the level pool. False if it had none.
+        public bool TryRefund(AttributeSO attribute, int amount = 1)
+        {
+            if (xp == null || attribute == null) return false;
+            amount = Mathf.Min(amount, Points(attribute));
+            if (amount <= 0) return false;
+            AddPoints(attribute, -amount);
+            xp.RefundAttributePoints(amount);
+            return true;
+        }
+
+        // Every allocated point back into the level pool. Free until respec has a cost.
+        public void Respec()
+        {
+            int total = 0;
+            foreach (var a in allocations) if (a != null) total += a.points;
+            ResetPoints();
+            if (xp != null) xp.RefundAttributePoints(total);
+        }
 
         public void ResetPoints()
         {

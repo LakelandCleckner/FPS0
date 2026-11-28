@@ -11,6 +11,18 @@ namespace Combat.Attributes
     {
         public List<AttributeSO> attributes = new List<AttributeSO>();
 
+        [Tooltip("Most points one attribute can hold.")]
+        [Min(1)] public int maxPerAttribute = 200;
+
+        // The attribute whose stat this is, or null.
+        public AttributeSO ForStat(Combat.Stats.StatDefinitionSO stat)
+        {
+            if (stat == null) return null;
+            foreach (var a in attributes)
+                if (a != null && a.stat == stat) return a;
+            return null;
+        }
+
         // The attribute tied to this element, or null.
         public AttributeSO For(DamageTypeSO element)
         {
