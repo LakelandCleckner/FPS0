@@ -34,7 +34,8 @@ namespace Combat.Encounters
             public float Radius;
         }
 
-        public static GameObject Generate(EncounterRoomSettingsSO s, int seed, Vector3 origin, Transform parent = null)
+        // exit adds a plain opening mid-north for chaining rooms; budget overrides the settings' wave budget when 0 or more.
+        public static GameObject Generate(EncounterRoomSettingsSO s, int seed, Vector3 origin, Transform parent = null, bool exit = false, int budget = -1)
         {
             var rng = new System.Random(seed);
             float w = Range(rng, s.widthRange);
@@ -46,6 +47,8 @@ namespace Combat.Encounters
             var room = root.AddComponent<EncounterRoom>();
             room.settings = s;
             room.seed = seed;
+            room.width = w;
+            room.depth = d;
 
             var geo = new GameObject("Geometry").transform;
             geo.SetParent(root.transform, false);
@@ -60,6 +63,7 @@ namespace Combat.Encounters
             var openings = new Dictionary<Side, List<Opening>>();
             foreach (Side side in System.Enum.GetValues(typeof(Side))) openings[side] = new List<Opening>();
             openings[Side.South].Add(new Opening { Along = WallLength(Side.South, w, d) * 0.5f, Width = s.entranceWidth, Height = s.doorHeight });
+            if (exit) openings[Side.North].Add(new Opening { Along = WallLength(Side.North, w, d) * 0.5f, Width = s.entranceWidth, Height = s.doorHeight });
 
             int doorCount = rng.Next(Mathf.Min(s.minDoors, s.maxDoors), Mathf.Max(s.minDoors, s.maxDoors) + 1);
             var sides = new List<Side> { Side.North, Side.East, Side.West };
@@ -92,15 +96,16 @@ namespace Combat.Encounters
             PlaceAmmo(root.transform, s, rng, w, d, openings);
 
             var encounter = root.AddComponent<Encounter>();
-            encounter.Configure(new Vector3(0f, s.wallHeight * 0.5f, 0f), new Vector3(w - 0.5f, s.wallHeight, d - 0.5f), doors, GenerateWaves(s, rng, doors.Count));
+            encounter.Configure(new Vector3(0f, s.wallHeight * 0.5f, 0f), new Vector3(w - 0.5f, s.wallHeight, d - 0.5f), doors, GenerateWaves(s, rng, doors.Count, budget));
             return root;
         }
 
         // ---- waves ----
 
         // Splits the budget over the waves, heavier later; each wave is one or two squads that fit its share
-        public static List<EncounterWave> GenerateWaves(EncounterRoomSettingsSO s, System.Random rng, int doorCount)
+        public static List<EncounterWave> GenerateWaves(EncounterRoomSettingsSO s, System.Random rng, int doorCount, int budgetOverride = -1)
         {
+            int budget = budgetOverride >= 0 ? budgetOverride : s.budget;
             var waves = new List<EncounterWave>();
             var pool = s.squadPool.FindAll(q => q != null && q.Cost > 0);
             if (pool.Count == 0 || doorCount == 0) return waves;
@@ -110,7 +115,7 @@ namespace Combat.Encounters
             int weightSum = count * (count + 1) / 2;
             for (int i = 0; i < count; i++)
             {
-                int share = Mathf.Max(pool[0].Cost, s.budget * (i + 1) / weightSum);
+                int share = Mathf.Max(pool[0].Cost, budget * (i + 1) / weightSum);
                 for (int n = 0; n < 2 && share >= pool[0].Cost; n++)
                 {
                     var squad = PickSquad(pool, share, rng);
@@ -301,6 +306,24 @@ namespace Combat.Encounters
                 if (d.magnitude < b.Radius + radius) return false;
             }
             return true;
+        }
+
+        // Floor past a room's inner wall line: wall, alcove, wall.
+        public static float FloorMargin(EncounterRoomSettingsSO s) => s.wallThickness * 2f + s.alcoveDepth;
+
+        // Side walls for the walkway between one room's exit and the next room's entrance, along +Z from fromZ to toZ.
+        public static GameObject BuildCorridor(Transform parent, EncounterRoomSettingsSO s, Vector3 origin, float fromZ, float toZ)
+        {
+            var root = new GameObject("Corridor");
+            root.transform.SetParent(parent, false);
+            root.transform.position = origin;
+            float len = toZ - fromZ, h = s.wallHeight, t = s.wallThickness;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var c = new Vector3(sign * (s.entranceWidth * 0.5f + t * 0.5f), FloorTop + h * 0.5f, (fromZ + toZ) * 0.5f);
+                Box(root.transform, "Corridor Wall", c, new Vector3(t, h, len), Quaternion.identity, s.wallMaterial);
+            }
+            return root;
         }
 
         // ---- helpers ----
