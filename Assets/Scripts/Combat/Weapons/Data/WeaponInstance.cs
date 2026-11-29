@@ -37,6 +37,16 @@ namespace Combat.Weapons
 
         public void SetItemLevel(int level) => itemLevel = ItemScaling.Clamp(level);
 
+        // Adds item XP; returns levels gained.
+        public int AddXp(XpTypeSO type, float amount)
+        {
+            if (type == null) return 0;
+            int level = ItemLevel;
+            int gained = type.Add(ref level, ref itemXp, amount);
+            itemLevel = ItemScaling.Clamp(level);
+            return gained;
+        }
+
         // Mythic definitions are always Mythic.
         public WeaponInstance(WeaponSO definition, RollMode mode = RollMode.Random, Rarity rarity = Rarity.Common, int itemLevel = 1)
         {

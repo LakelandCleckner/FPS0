@@ -93,6 +93,40 @@ namespace Combat.UI
             }
         }
 
+        // A text row in the same stack: title in the given colour over a muted line, e.g. level-ups.
+        public void ShowMessage(string title, string sub, Color color)
+        {
+            if (style == null || string.IsNullOrEmpty(title)) return;
+            while (rows.Count >= maxRows) Remove(rows.Count - 1);
+            var row = BuildMessage(title, sub, color);
+            rows.Insert(0, row);
+            Place(row, 0f, true);
+        }
+
+        private Row BuildMessage(string title, string sub, Color color)
+        {
+            var s = style;
+            var rt = UIKit.Node(transform, "Message");
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.sizeDelta = new Vector2(0f, rowHeight);
+            var group = rt.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            group.interactable = false;
+
+            UIKit.Stretch(UIKit.Box(rt, "Back", s, s.panel, true, new Color(color.r, color.g, color.b, s.rarityBorderAlpha)).rectTransform);
+            var bar = UIKit.Solid(rt, "Bar", color);
+            UIKit.Anchor(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 6f), new Vector2(4f, -6f));
+
+            var name = UIKit.Text(rt, "Title", s, title, s.bodySize, color);
+            UIKit.Anchor(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(18f, 0f), new Vector2(-16f, -4f));
+            var line = UIKit.Text(rt, "Sub", s, sub ?? "", s.smallSize - 1f, s.textMuted);
+            UIKit.Anchor(line.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(18f, 4f), new Vector2(-16f, 0f));
+            return new Row { Rect = rt, Group = group };
+        }
+
         // Bottom-right anchored, stacking upward; slide is 1 at spawn and 0 once in place.
         private void Place(Row r, float slide, bool snap)
         {
