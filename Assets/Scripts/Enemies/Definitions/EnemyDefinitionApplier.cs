@@ -146,9 +146,10 @@ namespace Combat.Enemies
             Tier.Changed -= HandleTierChanged;
         }
 
+        // Living enemies rescale; corpses are left alone so a re-apply can't restore their shields.
         private void HandleTierChanged(int tier)
         {
-            if (started) Apply();
+            if (started && (health == null || health.CurrentHealth > 0f)) Apply();
         }
 
         private void Start()
