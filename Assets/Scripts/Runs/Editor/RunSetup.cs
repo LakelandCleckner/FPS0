@@ -6,7 +6,7 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Creates the run settings and the Dungeon scene (a copy of EncounterTest) with a RunManager. Safe to run again.
+    // Creates the run settings and the Dungeon scene (a copy of EncounterTest) with a RunManager and RunRooms. Safe to run again.
     public static class RunSetup
     {
         private const string Folder = "Assets/GameData/Runs";
@@ -27,6 +27,18 @@ namespace Combat.Runs.EditorTools
                 settings = ScriptableObject.CreateInstance<RunSettingsSO>();
                 AssetDatabase.CreateAsset(settings, SettingsPath);
                 log.Add("Created " + SettingsPath + ".");
+            }
+            if (settings.roomSettings == null)
+            {
+                var guids = AssetDatabase.FindAssets("t:EncounterRoomSettingsSO");
+                if (guids.Length > 0)
+                {
+                    Undo.RecordObject(settings, "Room settings");
+                    settings.roomSettings = AssetDatabase.LoadAssetAtPath<Combat.Encounters.EncounterRoomSettingsSO>(AssetDatabase.GUIDToAssetPath(guids[0]));
+                    EditorUtility.SetDirty(settings);
+                    log.Add("Run rooms use " + settings.roomSettings.name + ".");
+                }
+                else log.Add("No EncounterRoomSettingsSO found; set Room Settings on the run settings.");
             }
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DungeonScene) == null)
@@ -50,6 +62,12 @@ namespace Combat.Runs.EditorTools
                 EditorSceneManager.MoveGameObjectToScene(go, scene);
                 manager = go.AddComponent<RunManager>();
                 log.Add("Added a RunManager to Dungeon.");
+                changed = true;
+            }
+            if (manager.GetComponent<RunRooms>() == null)
+            {
+                manager.gameObject.AddComponent<RunRooms>();
+                log.Add("Added RunRooms to the RunManager.");
                 changed = true;
             }
             var so = new SerializedObject(manager);

@@ -4662,6 +4662,7 @@ GameObject:
   m_Component:
   - component: {fileID: 977325479}
   - component: {fileID: 977325478}
+  - component: {fileID: 977325480}
   m_Layer: 0
   m_Name: RunManager
   m_TagString: Untagged
@@ -4698,6 +4699,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &977325480
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 977325477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7977b33a1b69de24f99f07487763bae3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  keepBehind: 1
 --- !u!1 &1011692389
 GameObject:
   m_ObjectHideFlags: 0
@@ -5333,6 +5347,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   settings: {fileID: 11400000, guid: 6caf8f52a43fdea4ba35c20afca6ea2f, type: 2}
   seed: 1
+  width: 0
+  depth: 0
 --- !u!4 &1183205460
 Transform:
   m_ObjectHideFlags: 0

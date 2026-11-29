@@ -17,6 +17,16 @@ namespace Combat.Runs
         [Tooltip("Progress per kill by rank: Minor, Major, Elite, Miniboss, Boss.")]
         public float[] progressByRank = { 1f, 3f, 5f, 15f, 0f };
 
+        [Header("Rooms")]
+        [Tooltip("Generator settings for run rooms.")]
+        public Combat.Encounters.EncounterRoomSettingsSO roomSettings;
+        [Tooltip("Where the first room is built, relative to the run manager.")]
+        public Vector3 roomOrigin = new Vector3(0f, 0f, 1000f);
+        [Tooltip("Room enemy budget growth per tier above 1 (0.03 = +3%).")]
+        [Min(0f)] public float budgetGrowthPerTier = 0.03f;
+        [Tooltip("Room budget never goes above this many times the base budget.")]
+        [Min(1f)] public float maxBudgetMultiplier = 3f;
+
         [Header("Death")]
         [Tooltip("Seconds lost on death before the boss.")]
         [Min(0f)] public float deathPenalty = 30f;
@@ -32,6 +42,13 @@ namespace Combat.Runs
         [Min(0)] public int rewardDrops = 3;
         [Tooltip("Extra drops for a run with no deaths.")]
         [Min(0)] public int deathlessExtraDrops = 1;
+
+        public int RoomBudget(int tier)
+        {
+            if (roomSettings == null) return 0;
+            float m = Mathf.Min(maxBudgetMultiplier, 1f + budgetGrowthPerTier * (Mathf.Max(1, tier) - 1));
+            return Mathf.RoundToInt(roomSettings.budget * m);
+        }
 
         public float ProgressFor(EnemyRank rank)
         {
