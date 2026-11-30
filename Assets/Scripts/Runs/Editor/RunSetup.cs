@@ -8,7 +8,7 @@ using Combat.Stats.EditorTools;
 namespace Combat.Runs.EditorTools
 {
     // Creates the run settings, the Boss tier layer (from Miniboss) and the Dungeon scene (a copy of EncounterTest) with a
-    // RunManager, RunRooms and a boss health bar. Safe to run again.
+    // RunManager, RunRooms, PlayerRespawn and a boss health bar. Safe to run again.
     public static class RunSetup
     {
         private const string Folder = "Assets/GameData/Runs";
@@ -74,6 +74,12 @@ namespace Combat.Runs.EditorTools
             {
                 manager.gameObject.AddComponent<RunRooms>();
                 log.Add("Added RunRooms to the RunManager.");
+                changed = true;
+            }
+            if (manager.GetComponent<PlayerRespawn>() == null)
+            {
+                manager.gameObject.AddComponent<PlayerRespawn>();
+                log.Add("Added PlayerRespawn to the RunManager.");
                 changed = true;
             }
             var so = new SerializedObject(manager);
