@@ -1087,7 +1087,7 @@ MonoBehaviour:
   statKeys: {fileID: 11400000, guid: 8ab0d4a3ca950c040b9b9404da3d81b2, type: 2}
   navAgent: {fileID: 0}
   damageType: {fileID: 11400000, guid: 912d69ba80026994590b8d44ba22f61c, type: 2}
-  baseDamage: 80
+  baseDamage: 10
   baseRange: 1.5
   baseCooldown: 0.5
   baseAttackSpeed: 2

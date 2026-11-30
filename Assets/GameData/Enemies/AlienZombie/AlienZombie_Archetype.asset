@@ -27,7 +27,7 @@ MonoBehaviour:
   - stat: {fileID: 11400000, guid: f5a8c623ad3a88c48bda3be493dbf950, type: 2}
     baseValue: 0.5
   - stat: {fileID: 11400000, guid: 4b85464f9cc196e40ba282e7b615bfbc, type: 2}
-    baseValue: 80
+    baseValue: 10
   - stat: {fileID: 11400000, guid: 291e4f778c7bb4f4db6637ab9782efe8, type: 2}
     baseValue: 1.5
   - stat: {fileID: 11400000, guid: c3d2d2cbbdc53884c8451c90c7b0666e, type: 2}
