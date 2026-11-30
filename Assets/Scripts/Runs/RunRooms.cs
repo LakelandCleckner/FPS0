@@ -160,6 +160,19 @@ namespace Combat.Runs
             var handle = spawner.Spawn(def, pos, Quaternion.LookRotation(Vector3.back));
             boss = handle != null ? handle.GameObject.GetComponent<EnemyBrain>() : null;
             if (boss != null && room.Encounter != null) boss.SetCombatZone(room.Encounter.Zone);
+            if (boss != null) EnsureOnNavMesh(boss, d);
+        }
+
+        // Rare spawns land off the NavMesh and stand still; move the boss onto it and log where it happened.
+        private static void EnsureOnNavMesh(EnemyBrain b, EncounterRoom d)
+        {
+            var nav = b.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (nav == null || !nav.isActiveAndEnabled || nav.isOnNavMesh) return;
+            Vector3 from = b.transform.position;
+            bool fixedIt = UnityEngine.AI.NavMesh.SamplePosition(d.transform.position, out var hit, 10f, UnityEngine.AI.NavMesh.AllAreas)
+                           && nav.Warp(hit.position);
+            Debug.LogWarning($"[RunRooms] Boss '{b.name}' spawned off the NavMesh at {from} (room seed {d.seed}); " +
+                             (fixedIt ? $"moved to {hit.position}." : "no NavMesh within 10 m of the room centre."), b);
         }
 
         private void HandleKilled(EnemyBrain b)
