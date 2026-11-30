@@ -46,6 +46,7 @@ namespace Combat.Runs
             run.Started += HandleStarted;
             run.Ended += HandleEnded;
             run.ProgressFilled += HandleFilled;
+            run.Died += HandleDied;
             EnemyBrain.Killed += HandleKilled;
         }
 
@@ -54,7 +55,16 @@ namespace Combat.Runs
             run.Started -= HandleStarted;
             run.Ended -= HandleEnded;
             run.ProgressFilled -= HandleFilled;
+            run.Died -= HandleDied;
             EnemyBrain.Killed -= HandleKilled;
+        }
+
+        // A death at the boss heals it to full.
+        private void HandleDied(RunManager r)
+        {
+            if (r.Current != RunManager.State.Boss || boss == null) return;
+            var h = boss.GetComponent<CombatantHealth>();
+            if (h != null) h.Heal(h.MaxHealth);
         }
 
         private void HandleStarted(RunManager r)
@@ -193,11 +203,13 @@ namespace Combat.Runs
             }
         }
 
-        // Entrance of the room the player is in (or the newest), for respawning.
+        // Entrance of the room the player is in (or the newest entered), for respawning.
         public bool TryGetRespawn(out Vector3 position)
         {
             var d = CurrentRoom;
-            if (d == null && rooms.Count > 0) d = rooms[rooms.Count - 1].Data;
+            for (int i = rooms.Count - 1; d == null && i >= 0; i--)
+                if (rooms[i].Entered) d = rooms[i].Data;
+            if (d == null && rooms.Count > 0) d = rooms[0].Data;
             position = d != null ? EntranceFeet(d) : Vector3.zero;
             return d != null;
         }
@@ -214,6 +226,7 @@ namespace Combat.Runs
         // Feet go to the given floor point, so the capsule never starts inside the floor.
         public void TeleportFeet(Vector3 feet, Quaternion rotation)
         {
+            if (player == null) FindPlayer();
             if (player == null) return;
             var cc = player.GetComponent<CharacterController>();
             Vector3 offset = Vector3.zero;
@@ -227,12 +240,15 @@ namespace Combat.Runs
 
         public void Teleport(Vector3 position, Quaternion rotation)
         {
+            if (player == null) FindPlayer();
             if (player == null) return;
             var cc = player.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             player.SetPositionAndRotation(position, rotation);
             Physics.SyncTransforms();
             if (cc != null) cc.enabled = true;
+            var movement = player.GetComponent<PlayerMovement>();
+            if (movement != null) movement.ResetVelocity();
         }
     }
 }

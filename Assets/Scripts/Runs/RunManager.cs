@@ -39,6 +39,8 @@ namespace Combat.Runs
         public event Action<RunManager> Failed;
         // Any run ending, cleared or failed.
         public event Action<RunManager> Ended;
+        // A death during a run, after its time penalty.
+        public event Action<RunManager> Died;
 
         private void Awake()
         {
@@ -122,6 +124,7 @@ namespace Combat.Runs
             if (!InRun || settings == null) return;
             Deaths++;
             TimeLeft -= Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            Died?.Invoke(this);
             if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
         }
 

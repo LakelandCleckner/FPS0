@@ -39,6 +39,10 @@ namespace Combat.Runs
         [Min(0f)] public float deathPenalty = 30f;
         [Tooltip("Seconds lost on death during the boss; the boss also heals to full.")]
         [Min(0f)] public float bossDeathPenalty = 60f;
+        [Tooltip("Seconds the player stays down before respawning.")]
+        [Min(0f)] public float respawnDelay = 1.5f;
+        [Tooltip("Seconds of invulnerability after respawning.")]
+        [Min(0f)] public float respawnInvulnerability = 2f;
 
         [Header("Clear rewards")]
         [Tooltip("Clear XP, as this many tier kills of a Minor enemy.")]

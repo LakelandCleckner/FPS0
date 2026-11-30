@@ -38,6 +38,9 @@ public class CombatantHealth : MonoBehaviour, IPoolable
 
     public bool IsDying { get; private set; }
 
+    // Rejects all damage while set (respawn grace).
+    public bool Invulnerable { get; set; }
+
     // Body part of the most recent damage, so death reactions can tell a precision kill.
     public BodyPart LastHitPart { get; private set; } = BodyPart.Torso;
 
@@ -102,6 +105,9 @@ public class CombatantHealth : MonoBehaviour, IPoolable
         started = true;                    // in case OnSpawn beats Start on first life
         NotifyHealth();
     }
+
+    // Back to life at full health (player respawn).
+    public void Revive() => OnSpawn();
 
     public void OnDespawn()
     {
@@ -190,7 +196,7 @@ public class CombatantHealth : MonoBehaviour, IPoolable
 
     public void TakeDamage(float damage, BodyPart partHit, DamageTypeSO type)
     {
-        if (IsDying) return;
+        if (IsDying || Invulnerable) return;
         LastHitPart = partHit;
         lastHealthDamage = 0f;
         if (Absorber != null)
