@@ -8,7 +8,7 @@ using Combat.Stats.EditorTools;
 namespace Combat.Runs.EditorTools
 {
     // Creates the run settings, the Boss tier layer (from Miniboss) and the Dungeon scene (a copy of EncounterTest) with a
-    // RunManager, RunRooms, PlayerRespawn and a boss health bar. Safe to run again.
+    // RunManager, RunRooms, PlayerRespawn, a boss health bar and the run HUD. Safe to run again.
     public static class RunSetup
     {
         private const string Folder = "Assets/GameData/Runs";
@@ -105,6 +105,26 @@ namespace Combat.Runs.EditorTools
                 bso.FindProperty("style").objectReferenceValue = new SerializedObject(toast).FindProperty("style").objectReferenceValue;
                 bso.ApplyModifiedPropertiesWithoutUndo();
                 log.Add($"Added BossHealthBar under {parent.name}.");
+                changed = true;
+                break;
+            }
+            foreach (var toast in BootstrapScenes.InScene<Combat.UI.PickupToast>(scene))
+            {
+                var parent = toast.transform.parent;
+                if (parent == null || parent.GetComponentInChildren<Combat.UI.RunHud>(true) != null) continue;
+                var go = new GameObject("RunHud", typeof(RectTransform));
+                go.transform.SetParent(parent, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var hud = go.AddComponent<Combat.UI.RunHud>();
+                var hso = new SerializedObject(hud);
+                hso.FindProperty("style").objectReferenceValue = new SerializedObject(toast).FindProperty("style").objectReferenceValue;
+                hso.FindProperty("run").objectReferenceValue = manager;
+                hso.FindProperty("toast").objectReferenceValue = toast;
+                hso.ApplyModifiedPropertiesWithoutUndo();
+                log.Add($"Added RunHud under {parent.name}.");
                 changed = true;
                 break;
             }
