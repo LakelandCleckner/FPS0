@@ -35,7 +35,8 @@ namespace Combat.Encounters
         }
 
         // exit adds a plain opening mid-north for chaining rooms; budget overrides the settings' wave budget when 0 or more.
-        public static GameObject Generate(EncounterRoomSettingsSO s, int seed, Vector3 origin, Transform parent = null, bool exit = false, int budget = -1)
+        // spawnDoors false builds the room with no spawn doors or waves.
+        public static GameObject Generate(EncounterRoomSettingsSO s, int seed, Vector3 origin, Transform parent = null, bool exit = false, int budget = -1, bool spawnDoors = true)
         {
             var rng = new System.Random(seed);
             float w = Range(rng, s.widthRange);
@@ -66,6 +67,7 @@ namespace Combat.Encounters
             if (exit) openings[Side.North].Add(new Opening { Along = WallLength(Side.North, w, d) * 0.5f, Width = s.entranceWidth, Height = s.doorHeight });
 
             int doorCount = rng.Next(Mathf.Min(s.minDoors, s.maxDoors), Mathf.Max(s.minDoors, s.maxDoors) + 1);
+            if (!spawnDoors) doorCount = 0;
             var sides = new List<Side> { Side.North, Side.East, Side.West };
             Shuffle(sides, rng);
             for (int i = 0; i < doorCount; i++)
@@ -312,7 +314,7 @@ namespace Combat.Encounters
         public static float FloorMargin(EncounterRoomSettingsSO s) => s.wallThickness * 2f + s.alcoveDepth;
 
         // Side walls for the walkway between one room's exit and the next room's entrance, along +Z from fromZ to toZ.
-        public static GameObject BuildCorridor(Transform parent, EncounterRoomSettingsSO s, Vector3 origin, float fromZ, float toZ)
+        public static GameObject BuildCorridor(Transform parent, EncounterRoomSettingsSO s, Vector3 origin, float fromZ, float toZ, Material material = null)
         {
             var root = new GameObject("Corridor");
             root.transform.SetParent(parent, false);
@@ -321,9 +323,17 @@ namespace Combat.Encounters
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var c = new Vector3(sign * (s.entranceWidth * 0.5f + t * 0.5f), FloorTop + h * 0.5f, (fromZ + toZ) * 0.5f);
-                Box(root.transform, "Corridor Wall", c, new Vector3(t, h, len), Quaternion.identity, s.wallMaterial);
+                Box(root.transform, "Corridor Wall", c, new Vector3(t, h, len), Quaternion.identity, material != null ? material : s.wallMaterial);
             }
             return root;
+        }
+
+        // Closes a room's entrance with a wall block.
+        public static GameObject BuildSeal(Transform room, EncounterRoomSettingsSO s, float depth)
+        {
+            float h = s.wallHeight, t = s.wallThickness;
+            var c = new Vector3(0f, FloorTop + h * 0.5f, -depth * 0.5f - t * 0.5f);
+            return Box(room, "Seal", c, new Vector3(s.entranceWidth + 0.2f, h, t), Quaternion.identity, s.doorMaterial != null ? s.doorMaterial : s.wallMaterial);
         }
 
         // ---- helpers ----

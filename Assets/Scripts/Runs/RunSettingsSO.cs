@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Combat.Enemies;
 
@@ -27,6 +28,12 @@ namespace Combat.Runs
         [Tooltip("Room budget never goes above this many times the base budget.")]
         [Min(1f)] public float maxBudgetMultiplier = 3f;
 
+        [Header("Boss")]
+        [Tooltip("Tier layer that makes a boss.")]
+        public EnemyModifierSO bossTier;
+        [Tooltip("Archetypes the boss is picked from.")]
+        public List<EnemyArchetypeSO> bosses = new List<EnemyArchetypeSO>();
+
         [Header("Death")]
         [Tooltip("Seconds lost on death before the boss.")]
         [Min(0f)] public float deathPenalty = 30f;
@@ -48,6 +55,15 @@ namespace Combat.Runs
             if (roomSettings == null) return 0;
             float m = Mathf.Min(maxBudgetMultiplier, 1f + budgetGrowthPerTier * (Mathf.Max(1, tier) - 1));
             return Mathf.RoundToInt(roomSettings.budget * m);
+        }
+
+        // A random boss as an archetype plus the boss tier; unset when there are none.
+        public EnemySpawnDef PickBoss()
+        {
+            var pool = bosses.FindAll(b => b != null);
+            if (pool.Count == 0) return default;
+            var arch = pool[Random.Range(0, pool.Count)];
+            return new EnemySpawnDef(null, arch, bossTier != null ? new List<EnemyModifierSO> { bossTier } : null);
         }
 
         public float ProgressFor(EnemyRank rank)

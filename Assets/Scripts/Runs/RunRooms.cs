@@ -1,16 +1,21 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.AI;
 using Combat.Encounters;
+using Combat.Spawning;
 
 namespace Combat.Runs
 {
     // Endless rooms for a run: the first is built when the run starts, the next one whenever the player enters the newest,
-    // and rooms two behind are removed with their enemies. The run ending clears them all and sends the player back.
+    // and rooms two behind are removed with their enemies. A full bar turns the next room into the boss room, which seals
+    // once the player is inside and spawns the boss; killing it clears the run. The run ending clears them all and sends the player back.
     [RequireComponent(typeof(RunManager))]
     public class RunRooms : MonoBehaviour
     {
         [Tooltip("Rooms kept behind the one the player is in.")]
         [Min(0)] [SerializeField] private int keepBehind = 1;
+        [Tooltip("How far past the boss room's entrance the player walks before it seals.")]
+        [Min(0.5f)] [SerializeField] private float sealDepth = 3f;
 
         private sealed class Room
         {
@@ -18,6 +23,7 @@ namespace Combat.Runs
             public Encounter Encounter;
             public GameObject Corridor;
             public int Index;
+            public bool Entered;
         }
 
         private RunManager run;
@@ -26,8 +32,12 @@ namespace Combat.Runs
         private Vector3 hubPosition;
         private Quaternion hubRotation;
         private int nextIndex;
+        private Room bossRoom;
+        private bool bossPending;
+        private EnemyBrain boss;
 
         public int RoomsEntered { get; private set; }
+        public EnemyBrain Boss => boss;
 
         private void Awake() => run = GetComponent<RunManager>();
 
@@ -35,12 +45,16 @@ namespace Combat.Runs
         {
             run.Started += HandleStarted;
             run.Ended += HandleEnded;
+            run.ProgressFilled += HandleFilled;
+            EnemyBrain.Killed += HandleKilled;
         }
 
         private void OnDisable()
         {
             run.Started -= HandleStarted;
             run.Ended -= HandleEnded;
+            run.ProgressFilled -= HandleFilled;
+            EnemyBrain.Killed -= HandleKilled;
         }
 
         private void HandleStarted(RunManager r)
@@ -67,12 +81,20 @@ namespace Combat.Runs
             if (player != null) Teleport(hubPosition, hubRotation);
         }
 
+        // The room ahead (never entered yet) is swapped for the boss room.
+        private void HandleFilled(RunManager r)
+        {
+            if (rooms.Count == 0 || bossRoom != null) return;
+            if (rooms.Count > 1 && !rooms[rooms.Count - 1].Entered) Remove(rooms.Count - 1);
+            AddRoom(Vector3.zero, true);
+        }
+
         // Builds the next room past the newest one, or at origin for the first.
-        private Room AddRoom(Vector3 firstOrigin)
+        private Room AddRoom(Vector3 firstOrigin, bool isBoss = false)
         {
             var s = run.Settings;
             var prev = rooms.Count > 0 ? rooms[rooms.Count - 1] : null;
-            var go = EncounterRoomGenerator.Generate(s.roomSettings, Random.Range(1, int.MaxValue), firstOrigin, null, true, s.RoomBudget(run.RunTier));
+            var go = EncounterRoomGenerator.Generate(s.roomSettings, Random.Range(1, int.MaxValue), firstOrigin, null, !isBoss, s.RoomBudget(run.RunTier), !isBoss);
             var room = new Room { Data = go.GetComponent<EncounterRoom>(), Encounter = go.GetComponent<Encounter>(), Index = nextIndex++ };
 
             if (prev != null)
@@ -83,11 +105,12 @@ namespace Combat.Runs
                 float fromZ = prev.Data.depth * 0.5f;
                 float toZ = fromZ + gap;
                 go.transform.position = p + new Vector3(0f, 0f, toZ + room.Data.depth * 0.5f);
-                room.Corridor = EncounterRoomGenerator.BuildCorridor(null, s.roomSettings, p, fromZ, toZ);
+                room.Corridor = EncounterRoomGenerator.BuildCorridor(null, s.roomSettings, p, fromZ, toZ, isBoss ? s.roomSettings.doorMaterial : null);
             }
 
             int index = room.Index;
             room.Encounter.onStarted.AddListener(() => HandleEntered(index));
+            if (isBoss) { bossRoom = room; go.name = "Boss Room"; }
             rooms.Add(room);
             return room;
         }
@@ -96,15 +119,51 @@ namespace Combat.Runs
         {
             if (!run.InRun) return;
             RoomsEntered++;
-            if (rooms.Count > 0 && rooms[rooms.Count - 1].Index == index) AddRoom(Vector3.zero);
+            var entered = rooms.Find(x => x.Index == index);
+            if (entered != null) entered.Entered = true;
+            if (bossRoom != null && bossRoom.Index == index) bossPending = true;
+            else if (bossRoom == null && rooms.Count > 0 && rooms[rooms.Count - 1].Index == index) AddRoom(Vector3.zero);
             for (int i = rooms.Count - 1; i >= 0; i--)
                 if (rooms[i].Index < index - keepBehind) Remove(i);
+        }
+
+        private void Update()
+        {
+            if (!bossPending || bossRoom == null || player == null) return;
+            var d = bossRoom.Data;
+            float z = d.transform.InverseTransformPoint(player.position).z;
+            if (z < -d.depth * 0.5f + sealDepth) return;
+            bossPending = false;
+            EncounterRoomGenerator.BuildSeal(d.transform, run.Settings.roomSettings, d.depth);
+            EncounterRoom.RebuildNavMesh(d.gameObject);
+            SpawnBoss(bossRoom);
+            run.BeginBoss();
+        }
+
+        private void SpawnBoss(Room room)
+        {
+            var def = run.Settings.PickBoss();
+            var spawner = FindFirstObjectByType<EnemySpawner>();
+            if (!def.IsSet || spawner == null) { Debug.LogError("[RunRooms] No boss to spawn: set bosses on the run settings and keep an EnemySpawner in the scene."); return; }
+            var d = room.Data;
+            Vector3 pos = d.transform.position + new Vector3(0f, 0.05f, d.depth * 0.2f);
+            var handle = spawner.Spawn(def, pos, Quaternion.LookRotation(Vector3.back));
+            boss = handle != null ? handle.GameObject.GetComponent<EnemyBrain>() : null;
+            if (boss != null && room.Encounter != null) boss.SetCombatZone(room.Encounter.Zone);
+        }
+
+        private void HandleKilled(EnemyBrain b)
+        {
+            if (b == null || b != boss) return;
+            boss = null;
+            if (run.Current == RunManager.State.Boss) run.ClearRun();
         }
 
         private void Remove(int i)
         {
             var r = rooms[i];
             rooms.RemoveAt(i);
+            if (r == bossRoom) { bossRoom = null; bossPending = false; }
             if (r.Encounter != null) r.Encounter.DespawnAll();
             if (r.Data != null) Destroy(r.Data.gameObject);
             if (r.Corridor != null) Destroy(r.Corridor);
@@ -113,6 +172,13 @@ namespace Combat.Runs
         private void ClearRooms()
         {
             for (int i = rooms.Count - 1; i >= 0; i--) Remove(i);
+            if (boss != null)
+            {
+                var adapter = boss.GetComponent<EnemyPoolAdapter>();
+                if (adapter != null) adapter.Release();
+                else Destroy(boss.gameObject);
+                boss = null;
+            }
         }
 
         // The room the player is standing in, or null.
