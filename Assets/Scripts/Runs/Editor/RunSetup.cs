@@ -2,17 +2,21 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using Combat.Enemies;
 using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Creates the run settings and the Dungeon scene (a copy of EncounterTest) with a RunManager and RunRooms. Safe to run again.
+    // Creates the run settings, the Boss tier layer (from Miniboss) and the Dungeon scene (a copy of EncounterTest) with a
+    // RunManager, RunRooms and a boss health bar. Safe to run again.
     public static class RunSetup
     {
         private const string Folder = "Assets/GameData/Runs";
         private const string SettingsPath = Folder + "/RunSettings.asset";
         private const string SourceScene = "Assets/Scenes/EncounterTest.unity";
         private const string DungeonScene = "Assets/Scenes/Dungeon.unity";
+        private const string MinibossTierPath = "Assets/GameData/Enemies/Modifiers/Tiers/Miniboss.asset";
+        private const string BossTierPath = "Assets/GameData/Enemies/Modifiers/Tiers/Boss.asset";
 
         [MenuItem("FPS0/Runs/Setup Runs", priority = 750)]
         private static void Run()
@@ -40,6 +44,8 @@ namespace Combat.Runs.EditorTools
                 }
                 else log.Add("No EncounterRoomSettingsSO found; set Room Settings on the run settings.");
             }
+
+            SetupBoss(settings, log);
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DungeonScene) == null)
             {
@@ -78,12 +84,74 @@ namespace Combat.Runs.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 changed = true;
             }
+            foreach (var toast in BootstrapScenes.InScene<Combat.UI.PickupToast>(scene))
+            {
+                var parent = toast.transform.parent;
+                if (parent == null || parent.GetComponentInChildren<Combat.UI.BossHealthBar>(true) != null) continue;
+                var go = new GameObject("BossHealthBar", typeof(RectTransform));
+                go.transform.SetParent(parent, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var bar = go.AddComponent<Combat.UI.BossHealthBar>();
+                var bso = new SerializedObject(bar);
+                bso.FindProperty("style").objectReferenceValue = new SerializedObject(toast).FindProperty("style").objectReferenceValue;
+                bso.ApplyModifiedPropertiesWithoutUndo();
+                log.Add($"Added BossHealthBar under {parent.name}.");
+                changed = true;
+                break;
+            }
             if (changed) EditorSceneManager.SaveScene(scene);
             if (EditorSceneManager.sceneCount > 1) EditorSceneManager.CloseScene(scene, true);
 
             AssetDatabase.SaveAssets();
             if (log.Count == 0) log.Add("Already set up.");
             Debug.Log("[RunSetup] Done.\n" + string.Join("\n", log));
+        }
+
+        // Boss tier from a copy of Miniboss, then the run settings' boss tier and boss list.
+        private static void SetupBoss(RunSettingsSO settings, List<string> log)
+        {
+            var tier = AssetDatabase.LoadAssetAtPath<EnemyModifierSO>(BossTierPath);
+            if (tier == null && AssetDatabase.LoadAssetAtPath<EnemyModifierSO>(MinibossTierPath) != null && AssetDatabase.CopyAsset(MinibossTierPath, BossTierPath))
+            {
+                tier = AssetDatabase.LoadAssetAtPath<EnemyModifierSO>(BossTierPath);
+                tier.displayName = "Boss";
+                tier.namePrefix = "Boss";
+                tier.raiseRankTo = EnemyRankRaise.Boss;
+                tier.scale = 1.8f;
+                tier.extraDrops = 4;
+                for (int i = 0; i < tier.stats.Count; i++)
+                {
+                    var e = tier.stats[i];
+                    if (e.stat == null) continue;
+                    if (e.stat.name == "MaxHealth") e.value = 20f;
+                    else if (e.stat.name == "attack_damage") e.value = 3f;
+                    tier.stats[i] = e;
+                }
+                EditorUtility.SetDirty(tier);
+                EnemyTierLayers.Invalidate();
+                log.Add("Created " + BossTierPath + " from Miniboss.");
+            }
+            if (tier == null) log.Add("No Miniboss tier at " + MinibossTierPath + "; make a Boss tier layer and set it on the run settings.");
+
+            if (settings.bossTier == null && tier != null)
+            {
+                settings.bossTier = tier;
+                EditorUtility.SetDirty(settings);
+                log.Add("Run bosses use the Boss tier.");
+            }
+            if (settings.bosses.Count == 0)
+            {
+                foreach (var guid in AssetDatabase.FindAssets("t:EnemyArchetypeSO"))
+                {
+                    var arch = AssetDatabase.LoadAssetAtPath<EnemyArchetypeSO>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (arch != null) settings.bosses.Add(arch);
+                }
+                EditorUtility.SetDirty(settings);
+                log.Add($"Boss list filled with {settings.bosses.Count} archetypes.");
+            }
         }
 
         private static void AddToBuild(string path, List<string> log)
