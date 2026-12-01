@@ -32,6 +32,8 @@ namespace Combat.Loadout
         public IReadOnlyList<ArmorInstance> Armor => armor;
         public int CarriedArmorCapPerSlot => carriedArmorCapPerSlot;
 
+        public IReadOnlyDictionary<AmmoPoolSO, int> Pools => pools;
+
         // ------------------------------------------------------------------ weapons
 
         public bool Contains(WeaponInstance weapon) => weapon != null && weapons.Contains(weapon);

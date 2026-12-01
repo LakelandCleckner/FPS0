@@ -121,6 +121,34 @@ namespace Combat.Loadout
                 if (def != null) AddCarriedArmor(def);
         }
 
+        // Fills the loadout from a save instead of the starting loadout; only before it has initialized.
+        // Items that don't fit their slot come back in `rejected` for the caller to place.
+        public bool TryInitializeFromSave(IReadOnlyList<WeaponInstance> slotWeapons, IReadOnlyList<ArmorInstance> pieces, List<object> rejected)
+        {
+            if (initialized) return false;
+            initialized = true;
+
+            if (inventory == null) inventory = GetComponent<PlayerInventory>();
+            armor = new ArmorInstance[armorSlots.Count];
+
+            for (int i = 0; i < slotWeapons.Count; i++)
+            {
+                var w = slotWeapons[i];
+                if (w == null) continue;
+                if (i < weapons.Length && weapons[i] == null && LoadoutSlots.Allows(w.Definition.AllowedSlots, i)) weapons[i] = w;
+                else rejected?.Add(w);
+            }
+
+            foreach (var piece in pieces)
+            {
+                if (piece == null) continue;
+                int idx = ArmorSlotIndex(piece.Slot);
+                if (idx >= 0 && armor[idx] == null) armor[idx] = piece;
+                else rejected?.Add(piece);
+            }
+            return true;
+        }
+
         // Testing: a random allowed weapon per slot (no repeats while possible), a random piece per armor slot, random carried extras.
         private void RandomFill()
         {
