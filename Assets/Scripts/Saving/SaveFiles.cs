@@ -1,0 +1,101 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace Combat.Saving
+{
+    // Slot files on disk: slot_N.json with a .bak of the previous save. Writes go through a temp file.
+    public static class SaveFiles
+    {
+        private const string ActiveSlotKey = "FPS0.SaveSlot";
+
+        public enum ReadResult { Loaded, Missing, Failed }
+
+        public static string Folder => Path.Combine(Application.persistentDataPath, "Saves");
+        public static string PathOf(int slot) => Path.Combine(Folder, $"slot_{slot}.json");
+        public static string BackupOf(int slot) => PathOf(slot) + ".bak";
+
+        // The slot the game loads and saves; remembered between sessions.
+        public static int ActiveSlot
+        {
+            get => Mathf.Max(1, PlayerPrefs.GetInt(ActiveSlotKey, 1));
+            set { PlayerPrefs.SetInt(ActiveSlotKey, Mathf.Max(1, value)); PlayerPrefs.Save(); }
+        }
+
+        public static bool Exists(int slot) => File.Exists(PathOf(slot)) || File.Exists(BackupOf(slot));
+
+        // The slot's save, or its backup if the save is missing or unreadable.
+        public static ReadResult Read(int slot, out SaveData data, out string problem)
+        {
+            data = null;
+            problem = null;
+            if (!Exists(slot)) return ReadResult.Missing;
+
+            if (TryParse(PathOf(slot), out data, out problem)) return ReadResult.Loaded;
+            string mainProblem = problem;
+            if (TryParse(BackupOf(slot), out data, out problem))
+            {
+                Debug.LogWarning($"[Save] Slot {slot} save unreadable ({mainProblem}); loaded the backup.");
+                return ReadResult.Loaded;
+            }
+            problem = $"save: {mainProblem}; backup: {problem}";
+            return ReadResult.Failed;
+        }
+
+        private static bool TryParse(string path, out SaveData data, out string problem)
+        {
+            data = null;
+            problem = null;
+            try
+            {
+                if (!File.Exists(path)) { problem = "missing"; return false; }
+                data = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
+                if (data == null) { problem = "empty"; return false; }
+                if (data.version > SaveData.CurrentVersion) { problem = $"made by a newer version ({data.version})"; data = null; return false; }
+                return true;
+            }
+            catch (Exception e)
+            {
+                problem = e.Message;
+                data = null;
+                return false;
+            }
+        }
+
+        // Writes the slot; the previous save becomes the backup. False (and logged) on failure.
+        public static bool Write(int slot, SaveData data)
+        {
+            string path = PathOf(slot);
+            string temp = path + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
+                if (File.Exists(path))
+                {
+                    try { File.Replace(temp, path, BackupOf(slot)); }
+                    catch (PlatformNotSupportedException)
+                    {
+                        File.Copy(path, BackupOf(slot), true);
+                        File.Delete(path);
+                        File.Move(temp, path);
+                    }
+                }
+                else File.Move(temp, path);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Save] Couldn't write slot {slot}: {e.Message}");
+                return false;
+            }
+        }
+
+        // Removes the slot's save and backup.
+        public static void Delete(int slot)
+        {
+            foreach (var p in new[] { PathOf(slot), BackupOf(slot), PathOf(slot) + ".tmp" })
+                if (File.Exists(p)) File.Delete(p);
+        }
+    }
+}
