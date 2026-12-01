@@ -53,6 +53,8 @@ namespace Combat.Runs
         [Min(0)] public int rewardDrops = 3;
         [Tooltip("Extra drops for a run with no deaths.")]
         [Min(0)] public int deathlessExtraDrops = 1;
+        [Tooltip("What the reward chest rolls from, at the run tier.")]
+        public Combat.Loot.LootTableSO chestLoot;
 
         public int RoomBudget(int tier)
         {
