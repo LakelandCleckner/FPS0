@@ -106,24 +106,32 @@ namespace Combat.Loot
         private void TryCollect(Collider other)
         {
             if (taken || !other.CompareTag("Player")) return;
+            Collect(other);
+        }
 
-            var inventory = Find<PlayerInventory>(other);
+        // Gives the item to the player as a pickup would; false if there's no room.
+        public bool Collect(Component player)
+        {
+            if (taken || player == null) return false;
+
+            var inventory = Find<PlayerInventory>(player);
             var vault = inventory != null ? inventory.GetComponent<PlayerVault>() : null;
-            if (vault == null) vault = Find<PlayerVault>(other);
+            if (vault == null) vault = Find<PlayerVault>(player);
 
             string where = Give(inventory, vault);
-            if (where == null) return;
+            if (where == null) return false;
 
             taken = true;
             var col = GetComponent<Collider>();
             if (col != null) col.enabled = false;
 
-            var playerAudio = Find<PlayerAudio>(other);
+            var playerAudio = Find<PlayerAudio>(player);
             if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
 
             Debug.Log($"[Loot] {Label} ({Rarity}) -> {where}");
             Collected?.Invoke(inventory, weapon != null ? (object)weapon : armor, where == "vault");
             Destroy(gameObject);
+            return true;
         }
 
         // Where the item went, or null if it couldn't be taken.
@@ -144,7 +152,7 @@ namespace Combat.Loot
 
         private static string Name(string display, string asset) => string.IsNullOrWhiteSpace(display) ? asset : display;
 
-        private static T Find<T>(Collider other) where T : Component
+        private static T Find<T>(Component other) where T : Component
         {
             var c = other.GetComponentInParent<T>();
             return c != null ? c : other.GetComponentInChildren<T>();

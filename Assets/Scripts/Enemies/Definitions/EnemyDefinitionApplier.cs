@@ -146,9 +146,10 @@ namespace Combat.Enemies
             Tier.Changed -= HandleTierChanged;
         }
 
+        // Living enemies rescale; corpses are left alone so a re-apply can't restore their shields.
         private void HandleTierChanged(int tier)
         {
-            if (started) Apply();
+            if (started && (health == null || health.CurrentHealth > 0f)) Apply();
         }
 
         private void Start()
@@ -172,8 +173,12 @@ namespace Combat.Enemies
 
         // ---- IPoolable ----
 
-        // Reuse re-applies through CombatantStats.ModifiersCleared, so order on the prefab doesn't matter.
-        public void OnSpawn() { }
+        // Applies this life's definition, then refills health to its max, whatever order the pool resets components in.
+        public void OnSpawn()
+        {
+            Apply();
+            if (health != null) health.OnSpawn();
+        }
 
         public void OnDespawn()
         {
