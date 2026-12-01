@@ -205,6 +205,16 @@ namespace Combat.Runs
             }
         }
 
+        // Fills the bar and puts the player at the boss room's entrance, which seals it and spawns the boss.
+        public bool SkipToBoss()
+        {
+            if (run.Current != RunManager.State.Running || run.Settings == null) return false;
+            if (!run.ProgressFull) run.AddProgress(run.Settings.progressTarget);
+            if (bossRoom == null || bossRoom.Data == null) return false;
+            TeleportFeet(EntranceFeet(bossRoom.Data) + Vector3.forward * sealDepth, Quaternion.identity);
+            return true;
+        }
+
         // The room the player is standing in, or null.
         public EncounterRoom CurrentRoom
         {

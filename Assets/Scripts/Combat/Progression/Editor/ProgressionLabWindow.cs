@@ -11,13 +11,13 @@ using Combat.Weapons;
 namespace Combat.Progression.EditorTools
 {
     // Edits the item and tier curves, previews item level against tier, enemies at a tier and loot level rolls,
-    // and drives the tier and held item level in play mode.
-    public class ProgressionLabWindow : EditorWindow
+    // edits run settings, and drives the tier, held item level and runs in play mode.
+    public partial class ProgressionLabWindow : EditorWindow
     {
         private const string ItemPath = "Assets/GameData/Progression/ItemScaling.asset";
         private const string TierPath = "Assets/GameData/Progression/TierScaling.asset";
 
-        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Loot", "Live", "XP" };
+        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Loot", "Live", "XP", "Runs" };
         private const string XpSettingsPath = "Assets/GameData/Progression/Xp/XpSettings.asset";
         private static readonly Color Good = new Color(0.35f, 0.75f, 0.4f, 1f);
         private static readonly Color Warn = new Color(0.9f, 0.75f, 0.3f, 1f);
@@ -54,7 +54,7 @@ namespace Combat.Progression.EditorTools
 
         private void OnEnable() => Load();
         private void OnFocus() => Load();
-        private void OnInspectorUpdate() { if (Application.isPlaying && (tab == 3 || tab == 4)) Repaint(); }
+        private void OnInspectorUpdate() { if (Application.isPlaying && (tab == 3 || tab == 4 || tab == 5)) Repaint(); }
 
         // XP
         private XpSettingsSO xpSettings;
@@ -91,6 +91,7 @@ namespace Combat.Progression.EditorTools
                 case 2: LootTab(); break;
                 case 4: XpTab(); break;
                 case 3: LiveTab(); break;
+                case 5: RunsTab(); break;
             }
             EditorGUILayout.EndScrollView();
         }
