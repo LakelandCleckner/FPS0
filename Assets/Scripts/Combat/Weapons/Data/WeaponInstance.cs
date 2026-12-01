@@ -57,6 +57,21 @@ namespace Combat.Weapons
             Reroll(mode);
         }
 
+        // Exact copy from saved data; nothing is rolled.
+        public WeaponInstance(string uid, WeaponSO definition, Rarity rarity, int itemLevel, float itemXp,
+                              List<PerkSO> perks, List<AffixRoll> affixes, int magazine, int reserves)
+        {
+            this.uid = string.IsNullOrEmpty(uid) ? Guid.NewGuid().ToString("N") : uid;
+            this.definition = definition;
+            this.rarity = rarity;
+            this.itemLevel = ItemScaling.Clamp(itemLevel);
+            this.itemXp = Mathf.Max(0f, itemXp);
+            if (perks != null) this.perks.AddRange(perks);
+            if (affixes != null) this.affixes.AddRange(affixes);
+            this.magazine = magazine;
+            this.reserves = reserves;
+        }
+
         // New perks and affixes at the same rarity. Mythic items always use their curated picks.
         public void Reroll(RollMode mode = RollMode.Random)
         {

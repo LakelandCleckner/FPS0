@@ -52,6 +52,19 @@ namespace Combat.Armor
             Reroll(mode);
         }
 
+        // Exact copy from saved data; nothing is rolled.
+        public ArmorInstance(string uid, ArmorSO definition, Rarity rarity, int itemLevel, float itemXp,
+                             List<PerkSO> perks, List<AffixRoll> affixes)
+        {
+            this.uid = string.IsNullOrEmpty(uid) ? Guid.NewGuid().ToString("N") : uid;
+            this.definition = definition;
+            this.rarity = rarity;
+            this.itemLevel = ItemScaling.Clamp(itemLevel);
+            this.itemXp = Mathf.Max(0f, itemXp);
+            if (perks != null) this.perks.AddRange(perks);
+            if (affixes != null) this.affixes.AddRange(affixes);
+        }
+
         public override string ToString() => definition != null ? "armor " + definition.name : "armor";
 
         // New perks and affixes at the same rarity. Mythic items always use their curated picks.
