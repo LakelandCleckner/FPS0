@@ -56,6 +56,17 @@ namespace Combat.Runs
         [Tooltip("What the reward chest rolls from, at the run tier.")]
         public Combat.Loot.LootTableSO chestLoot;
 
+        // Clear XP to the player: Minor kills at the tier (with the player's kill share), more for a deathless run.
+        public float ClearXp(Combat.Progression.XpSettingsSO xp, int tier, int deaths)
+        {
+            if (xp == null) return 0f;
+            float share = xp.player != null ? xp.player.killShare : 1f;
+            float amount = xp.KillXp(EnemyRank.Minor, tier) * share * clearXpKills;
+            return deaths == 0 ? amount * (1f + deathlessXpBonus) : amount;
+        }
+
+        public int ChestDrops(int deaths) => rewardDrops + (deaths == 0 ? deathlessExtraDrops : 0);
+
         public int RoomBudget(int tier)
         {
             if (roomSettings == null) return 0;

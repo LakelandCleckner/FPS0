@@ -1,5 +1,4 @@
 using UnityEngine;
-using Combat.Enemies;
 using Combat.Loadout;
 using Combat.Progression;
 
@@ -25,6 +24,18 @@ namespace Combat.Runs
 
         public RunChest Chest => chest;
 
+        // Chest drops still on the floor.
+        public int DropsLeft
+        {
+            get
+            {
+                if (chest == null) return 0;
+                int n = 0;
+                foreach (var d in chest.Spawned) if (d != null) n++;
+                return n;
+            }
+        }
+
         private void Awake()
         {
             run = GetComponent<RunManager>();
@@ -44,22 +55,10 @@ namespace Combat.Runs
             run.Ended -= HandleEnded;
         }
 
-        // Clear XP worth a number of Minor kills at the run tier, more for a deathless run.
         public float ClearXp(int tier, int deaths)
-        {
-            var s = run.Settings;
-            if (s == null || xp == null || xp.Settings == null) return 0f;
-            float share = xp.Settings.player != null ? xp.Settings.player.killShare : 1f;
-            float amount = xp.Settings.KillXp(EnemyRank.Minor, tier) * share * s.clearXpKills;
-            return deaths == 0 ? amount * (1f + s.deathlessXpBonus) : amount;
-        }
+            => run.Settings != null && xp != null ? run.Settings.ClearXp(xp.Settings, tier, deaths) : 0f;
 
-        public int ChestDrops(int deaths)
-        {
-            var s = run.Settings;
-            if (s == null) return 0;
-            return s.rewardDrops + (deaths == 0 ? s.deathlessExtraDrops : 0);
-        }
+        public int ChestDrops(int deaths) => run.Settings != null ? run.Settings.ChestDrops(deaths) : 0;
 
         private void HandleCleared(RunManager r)
         {

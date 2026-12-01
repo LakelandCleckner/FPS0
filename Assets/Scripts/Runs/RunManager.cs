@@ -140,6 +140,14 @@ namespace Combat.Runs
 
         public void SetHighestCleared(int tier) => HighestCleared = Mathf.Max(0, tier);
 
+        // Adds or removes run time; running out fails the run.
+        public void AddTime(float seconds)
+        {
+            if (!InRun) return;
+            TimeLeft += seconds;
+            if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
+        }
+
         // Back to idle after a run has ended.
         public void ReturnToIdle()
         {

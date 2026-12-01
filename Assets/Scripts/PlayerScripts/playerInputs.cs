@@ -1371,6 +1371,16 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""StartRun"",
+                    ""type"": ""Button"",
+                    ""id"": ""38a1b286-d4a7-47be-9138-131920598e47"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -2803,6 +2813,39 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""action"": ""TierDown"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt"",
+                    ""id"": ""4f18b389-6a6d-4d46-be73-82278d9618a0"",
+                    ""path"": ""OneModifier"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier"",
+                    ""id"": ""dc84d1a7-1baf-479d-8684-5826d3fc0bfc"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""1c8bb568-60a1-466f-a892-18c0ac4f227e"",
+                    ""path"": ""<Keyboard>/p"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
                 }
             ]
         }
@@ -2887,6 +2930,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         m_Debug_ItemLevelDown = m_Debug.FindAction("ItemLevelDown", throwIfNotFound: true);
         m_Debug_TierUp = m_Debug.FindAction("TierUp", throwIfNotFound: true);
         m_Debug_TierDown = m_Debug.FindAction("TierDown", throwIfNotFound: true);
+        m_Debug_StartRun = m_Debug.FindAction("StartRun", throwIfNotFound: true);
     }
 
     ~@PlayerInputs()
@@ -3549,6 +3593,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
     private readonly InputAction m_Debug_ItemLevelDown;
     private readonly InputAction m_Debug_TierUp;
     private readonly InputAction m_Debug_TierDown;
+    private readonly InputAction m_Debug_StartRun;
     /// <summary>
     /// Provides access to input actions defined in input action map "Debug".
     /// </summary>
@@ -3713,6 +3758,10 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @TierDown => m_Wrapper.m_Debug_TierDown;
         /// <summary>
+        /// Provides access to the underlying input action "Debug/StartRun".
+        /// </summary>
+        public InputAction @StartRun => m_Wrapper.m_Debug_StartRun;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_Debug; }
@@ -3852,6 +3901,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @TierDown.started += instance.OnTierDown;
             @TierDown.performed += instance.OnTierDown;
             @TierDown.canceled += instance.OnTierDown;
+            @StartRun.started += instance.OnStartRun;
+            @StartRun.performed += instance.OnStartRun;
+            @StartRun.canceled += instance.OnStartRun;
         }
 
         /// <summary>
@@ -3977,6 +4029,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @TierDown.started -= instance.OnTierDown;
             @TierDown.performed -= instance.OnTierDown;
             @TierDown.canceled -= instance.OnTierDown;
+            @StartRun.started -= instance.OnStartRun;
+            @StartRun.performed -= instance.OnStartRun;
+            @StartRun.canceled -= instance.OnStartRun;
         }
 
         /// <summary>
@@ -4502,5 +4557,12 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnTierDown(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StartRun" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStartRun(InputAction.CallbackContext context);
     }
 }
