@@ -1,0 +1,175 @@
+using System;
+using UnityEngine;
+using Combat.Enemies;
+using Combat.Progression;
+using Combat.Sources;
+
+namespace Combat.Runs
+{
+    // One run at a time: picks the tier, counts down the timer, fills progress from kills, and ends cleared or failed.
+    // Rooms, the boss, deaths and rewards hook into its events.
+    public class RunManager : MonoBehaviour
+    {
+        public enum State { Idle, Running, Boss, Cleared, Failed }
+
+        [SerializeField] private RunSettingsSO settings;
+        [Tooltip("Found in the scene if empty.")]
+        [SerializeField] private PlayerXp xp;
+
+        public static RunManager Active { get; private set; }
+
+        public RunSettingsSO Settings => settings;
+        public State Current { get; private set; } = State.Idle;
+        public int RunTier { get; private set; }
+        public float TimeLeft { get; private set; }
+        public float Progress { get; private set; }
+        public int Deaths { get; private set; }
+        // Best tier cleared this session; the next one up is unlocked.
+        public int HighestCleared { get; private set; }
+
+        public bool InRun => Current == State.Running || Current == State.Boss;
+        // Cleared, with the player still in the boss room until they take the exit.
+        public bool AwaitingExit { get; private set; }
+        public bool ProgressFull => settings != null && Progress >= settings.progressTarget;
+        public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / settings.progressTarget) : 0f;
+
+        public event Action<RunManager> Started;
+        // The bar is full; the boss portal can open.
+        public event Action<RunManager> ProgressFilled;
+        public event Action<RunManager> BossStarted;
+        public event Action<RunManager> Cleared;
+        public event Action<RunManager> Failed;
+        // A failed run, or a cleared run once the player takes the exit.
+        public event Action<RunManager> Ended;
+        // A death during a run, after its time penalty.
+        public event Action<RunManager> Died;
+
+        private void Awake()
+        {
+            Active = this;
+            if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
+            if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
+        }
+
+        private void OnDestroy() { if (Active == this) Active = null; }
+        private void OnEnable() { if (xp != null) xp.KillAwarded += HandleKill; }
+        private void OnDisable() { if (xp != null) xp.KillAwarded -= HandleKill; }
+
+        public bool CanStart(int tier) => !InRun && !AwaitingExit && tier >= 1 && tier <= HighestCleared + 1;
+
+        public bool StartRun(int tier)
+        {
+            if (settings == null || !CanStart(tier)) return false;
+            RunTier = tier;
+            Tier.Set(tier);
+            TimeLeft = settings.timeLimit;
+            Progress = 0f;
+            Deaths = 0;
+            Current = State.Running;
+            Debug.Log($"[RunManager] Tier {tier} run started.");
+            Started?.Invoke(this);
+            return true;
+        }
+
+        private void Update()
+        {
+            if (!InRun) return;
+            TimeLeft -= Time.deltaTime;
+            if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
+        }
+
+        private void HandleKill(EnemyRank rank, int tier, WeaponDamageSource weapon, float killXp)
+        {
+            if (Current != State.Running || settings == null) return;
+            AddProgress(settings.ProgressFor(rank));
+        }
+
+        public void AddProgress(float amount)
+        {
+            if (Current != State.Running || amount <= 0f) return;
+            bool wasFull = ProgressFull;
+            Progress = Mathf.Min(Progress + amount, settings.progressTarget);
+            if (!wasFull && ProgressFull) ProgressFilled?.Invoke(this);
+        }
+
+        // Moves into the boss fight once the bar is full.
+        public bool BeginBoss()
+        {
+            if (Current != State.Running || !ProgressFull) return false;
+            Current = State.Boss;
+            BossStarted?.Invoke(this);
+            return true;
+        }
+
+        public void ClearRun()
+        {
+            if (!InRun) return;
+            Current = State.Cleared;
+            AwaitingExit = true;
+            HighestCleared = Mathf.Max(HighestCleared, RunTier);
+            Debug.Log($"[RunManager] Tier {RunTier} cleared with {TimeLeft:0}s left, {Deaths} deaths.");
+            Cleared?.Invoke(this);
+        }
+
+        // Ends a cleared run once the player takes the exit.
+        public void ExitRun()
+        {
+            if (!AwaitingExit) return;
+            AwaitingExit = false;
+            Ended?.Invoke(this);
+        }
+
+        public void FailRun()
+        {
+            if (!InRun) return;
+            Current = State.Failed;
+            Debug.Log($"[RunManager] Tier {RunTier} failed.");
+            Failed?.Invoke(this);
+            Ended?.Invoke(this);
+        }
+
+        // A death: counts it and takes time off.
+        public void RecordDeath()
+        {
+            if (!InRun || settings == null) return;
+            Deaths++;
+            TimeLeft -= Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            Died?.Invoke(this);
+            if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
+        }
+
+        public void SetHighestCleared(int tier) => HighestCleared = Mathf.Max(0, tier);
+
+        // Adds or removes run time; running out fails the run.
+        public void AddTime(float seconds)
+        {
+            if (!InRun) return;
+            TimeLeft += seconds;
+            if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
+        }
+
+        // Back to idle after a run has ended.
+        public void ReturnToIdle()
+        {
+            if (InRun) return;
+            ExitRun();
+            Current = State.Idle;
+        }
+
+        // Inspector shortcuts until the run tool exists.
+        [ContextMenu("Start next tier")]
+        private void StartNextTier() { ReturnToIdle(); StartRun(HighestCleared + 1); }
+
+        [ContextMenu("Fill progress")]
+        private void FillProgress() { if (settings != null) AddProgress(settings.progressTarget); }
+
+        [ContextMenu("Clear run")]
+        private void ForceClear() => ClearRun();
+
+        [ContextMenu("Take exit")]
+        private void TakeExit() => ExitRun();
+
+        [ContextMenu("Fail run")]
+        private void ForceFail() => FailRun();
+    }
+}

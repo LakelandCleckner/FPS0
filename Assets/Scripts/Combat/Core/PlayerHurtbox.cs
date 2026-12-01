@@ -49,6 +49,7 @@ namespace Combat.Core
         public void Receive(IHitResolver resolver, HitContext ctx, Transform attacker)
         {
             if (resolver == null || ctx == null || combatant == null || combatant.IsDying) return;
+            if (combatant.Health != null && combatant.Health.Invulnerable) return;
 
             Vector3 from = attacker != null ? attacker.position : ctx.HitPoint;
             resolver.ResolveHit(ctx);

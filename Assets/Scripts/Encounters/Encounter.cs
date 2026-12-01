@@ -80,6 +80,21 @@ namespace Combat.Encounters
             StartCoroutine(Run());
         }
 
+        // Sends every enemy this encounter spawned back to its pool, without a death.
+        public void DespawnAll()
+        {
+            StopAllCoroutines();
+            foreach (var b in new List<EnemyBrain>(alive))
+            {
+                if (b == null) continue;
+                var adapter = b.GetComponent<EnemyPoolAdapter>();
+                if (adapter != null) adapter.Release();
+                else Destroy(b.gameObject);
+            }
+            alive.Clear();
+            deploying = 0;
+        }
+
         // Back to waiting; enemies already spawned are left alone
         public void ResetEncounter()
         {

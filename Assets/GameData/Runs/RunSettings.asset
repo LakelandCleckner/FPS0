@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd6dc003655dc124f8e6f8c427ae01d6, type: 3}
+  m_Name: RunSettings
+  m_EditorClassIdentifier: 
+  timeLimit: 600
+  progressTarget: 150
+  progressByRank:
+  - 1
+  - 3
+  - 5
+  - 15
+  - 0
+  roomSettings: {fileID: 11400000, guid: 6caf8f52a43fdea4ba35c20afca6ea2f, type: 2}
+  roomOrigin: {x: 0, y: 0, z: 1000}
+  budgetGrowthPerTier: 0.03
+  maxBudgetMultiplier: 3
+  bossTier: {fileID: 11400000, guid: 76028f58cc6ce404b8cd39ede8a06fa2, type: 2}
+  bosses:
+  - {fileID: 11400000, guid: 8fa0625f1cf517c419a1a444cfe9843d, type: 2}
+  - {fileID: 11400000, guid: f150ad1e4b4544ca86c39732f5aa8fc4, type: 2}
+  - {fileID: 11400000, guid: 3027274360ff4b568578412019dacbe0, type: 2}
+  deathPenalty: 30
+  bossDeathPenalty: 60
+  respawnDelay: 1.5
+  respawnInvulnerability: 2
+  clearXpKills: 30
+  deathlessXpBonus: 0.25
+  rewardDrops: 3
+  deathlessExtraDrops: 1
+  chestLoot: {fileID: 11400000, guid: 8dd3b2bace51b0a4db9e0165205c0b95, type: 2}

@@ -1285,6 +1285,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "StartRun",
+                    "type": "Button",
+                    "id": "38a1b286-d4a7-47be-9138-131920598e47",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -2715,6 +2725,39 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "TierDown",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt",
+                    "id": "4f18b389-6a6d-4d46-be73-82278d9618a0",
+                    "path": "OneModifier",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StartRun",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier",
+                    "id": "dc84d1a7-1baf-479d-8684-5826d3fc0bfc",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StartRun",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "1c8bb568-60a1-466f-a892-18c0ac4f227e",
+                    "path": "<Keyboard>/p",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StartRun",
                     "isComposite": false,
                     "isPartOfComposite": true
                 }

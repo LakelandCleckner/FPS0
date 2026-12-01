@@ -251,7 +251,10 @@ public class PlayerMovement : MonoBehaviour
     }
 
 
-    public float CurrentSpeed => new Vector3(currentMovement.x, 0f, currentMovement.z).magnitude;
+    // Drops all momentum, for teleports.
+    public void ResetVelocity() => currentMovement = Vector3.zero;
+
+    public float CurrentSpeed =>new Vector3(currentMovement.x, 0f, currentMovement.z).magnitude;
     public bool IsGrounded => characterController.isGrounded;
 
     // Raw sprint intent (key held), before forward-input and block rules. PlayerCrouch

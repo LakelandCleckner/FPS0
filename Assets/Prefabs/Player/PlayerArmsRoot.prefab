@@ -1407,7 +1407,7 @@ MonoBehaviour:
   - stat: {fileID: 11400000, guid: e5a738ee31f17c64682b1c822f19ced0, type: 2}
     baseValue: 1
   - stat: {fileID: 11400000, guid: 567ae5b1446e15f4fa964763da816586, type: 2}
-    baseValue: 2600
+    baseValue: 100
   health: {fileID: 6450774073341179235}
   faction: 1
 --- !u!114 &6450774073341179235

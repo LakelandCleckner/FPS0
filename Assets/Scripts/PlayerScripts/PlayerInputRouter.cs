@@ -21,6 +21,7 @@ public class PlayerInputRouter : MonoBehaviour
 
     private PlayerInputs input;
     private readonly HashSet<object> uiLocks = new HashSet<object>();
+    private readonly HashSet<object> gameplayLocks = new HashSet<object>();
 
     // The local player's router, for scripts that don't live on the player.
     public static PlayerInputRouter Local { get; private set; }
@@ -35,6 +36,7 @@ public class PlayerInputRouter : MonoBehaviour
     public PlayerInputs.DebugActions Debug => Inputs.Debug;
 
     public bool InUI => uiLocks.Count > 0;
+    public bool Locked => gameplayLocks.Count > 0;
     public bool DebugEnabled => DebugBuild && debugKeys;
 
     // Router above the component, else the local player's.
@@ -105,6 +107,19 @@ public class PlayerInputRouter : MonoBehaviour
         UIModeChanged?.Invoke(false);
     }
 
+    // Gameplay input off without entering UI mode (death); the cursor stays locked.
+    public void PushLock(object owner)
+    {
+        if (owner == null || !gameplayLocks.Add(owner)) return;
+        ApplyMode();
+    }
+
+    public void PopLock(object owner)
+    {
+        if (owner == null || !gameplayLocks.Remove(owner)) return;
+        ApplyMode();
+    }
+
     // Disabling a map cancels its in-progress actions, so movement and sprint drop on their own.
     private void ApplyMode()
     {
@@ -112,7 +127,12 @@ public class PlayerInputRouter : MonoBehaviour
 
         bool ui = InUI;
         if (ui) { input.Player.Disable(); input.UI.Enable(); }
-        else { input.UI.Disable(); input.Player.Enable(); }
+        else
+        {
+            input.UI.Disable();
+            if (Locked) input.Player.Disable();
+            else input.Player.Enable();
+        }
 
         input.Menu.Enable();
         if (DebugEnabled) input.Debug.Enable();
