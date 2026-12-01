@@ -31,7 +31,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3027274360ff4b568578412019dacbe0, type: 2}
   deathPenalty: 30
   bossDeathPenalty: 60
+  respawnDelay: 1.5
+  respawnInvulnerability: 2
   clearXpKills: 30
   deathlessXpBonus: 0.25
   rewardDrops: 3
   deathlessExtraDrops: 1
+  chestLoot: {fileID: 11400000, guid: 8dd3b2bace51b0a4db9e0165205c0b95, type: 2}

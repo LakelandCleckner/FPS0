@@ -3,12 +3,13 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loot;
 using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Creates the run settings, the Boss tier layer (from Miniboss) and the Dungeon scene (a copy of EncounterTest) with a
-    // RunManager, RunRooms, PlayerRespawn, a boss health bar and the run HUD. Safe to run again.
+    // Creates the run settings, the Boss tier layer (from Miniboss), the chest loot table and the Dungeon scene (a copy of
+    // EncounterTest) with a RunManager, RunRooms, PlayerRespawn, RunRewards, a boss health bar and the run HUD. Safe to run again.
     public static class RunSetup
     {
         private const string Folder = "Assets/GameData/Runs";
@@ -17,6 +18,8 @@ namespace Combat.Runs.EditorTools
         private const string DungeonScene = "Assets/Scenes/Dungeon.unity";
         private const string MinibossTierPath = "Assets/GameData/Enemies/Modifiers/Tiers/Miniboss.asset";
         private const string BossTierPath = "Assets/GameData/Enemies/Modifiers/Tiers/Boss.asset";
+        private const string DefaultLootPath = "Assets/GameData/Loot/LootTable_Default.asset";
+        private const string ChestLootPath = Folder + "/RunChestLoot.asset";
 
         [MenuItem("FPS0/Runs/Setup Runs", priority = 750)]
         private static void Run()
@@ -46,6 +49,7 @@ namespace Combat.Runs.EditorTools
             }
 
             SetupBoss(settings, log);
+            SetupChestLoot(settings, log);
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DungeonScene) == null)
             {
@@ -80,6 +84,12 @@ namespace Combat.Runs.EditorTools
             {
                 manager.gameObject.AddComponent<PlayerRespawn>();
                 log.Add("Added PlayerRespawn to the RunManager.");
+                changed = true;
+            }
+            if (manager.GetComponent<RunRewards>() == null)
+            {
+                manager.gameObject.AddComponent<RunRewards>();
+                log.Add("Added RunRewards to the RunManager.");
                 changed = true;
             }
             var so = new SerializedObject(manager);
@@ -177,6 +187,29 @@ namespace Combat.Runs.EditorTools
                 }
                 EditorUtility.SetDirty(settings);
                 log.Add($"Boss list filled with {settings.bosses.Count} archetypes.");
+            }
+        }
+
+        // Chest loot from a copy of the default table: always drops, no Commons, better Legendary and Mythic odds.
+        private static void SetupChestLoot(RunSettingsSO settings, List<string> log)
+        {
+            var table = AssetDatabase.LoadAssetAtPath<LootTableSO>(ChestLootPath);
+            if (table == null && AssetDatabase.LoadAssetAtPath<LootTableSO>(DefaultLootPath) != null && AssetDatabase.CopyAsset(DefaultLootPath, ChestLootPath))
+            {
+                table = AssetDatabase.LoadAssetAtPath<LootTableSO>(ChestLootPath);
+                table.dropChance = 1f;
+                table.tier = 0;
+                table.rarity = new RarityWeights { common = 0, uncommon = 45, rare = 35, legendary = 16, mythic = 4 };
+                EditorUtility.SetDirty(table);
+                log.Add("Created " + ChestLootPath + " from LootTable_Default.");
+            }
+            if (table == null) log.Add("No loot table at " + DefaultLootPath + "; make a chest loot table and set it on the run settings.");
+
+            if (settings.chestLoot == null && table != null)
+            {
+                settings.chestLoot = table;
+                EditorUtility.SetDirty(settings);
+                log.Add("Reward chest uses RunChestLoot.");
             }
         }
 

@@ -38,6 +38,7 @@ namespace Combat.Runs
 
         public int RoomsEntered { get; private set; }
         public EnemyBrain Boss => boss;
+        public EncounterRoom BossRoom => bossRoom != null ? bossRoom.Data : null;
 
         private void Awake() => run = GetComponent<RunManager>();
 

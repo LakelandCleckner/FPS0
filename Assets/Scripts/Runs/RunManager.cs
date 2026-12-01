@@ -28,6 +28,8 @@ namespace Combat.Runs
         public int HighestCleared { get; private set; }
 
         public bool InRun => Current == State.Running || Current == State.Boss;
+        // Cleared, with the player still in the boss room until they take the exit.
+        public bool AwaitingExit { get; private set; }
         public bool ProgressFull => settings != null && Progress >= settings.progressTarget;
         public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / settings.progressTarget) : 0f;
 
@@ -37,7 +39,7 @@ namespace Combat.Runs
         public event Action<RunManager> BossStarted;
         public event Action<RunManager> Cleared;
         public event Action<RunManager> Failed;
-        // Any run ending, cleared or failed.
+        // A failed run, or a cleared run once the player takes the exit.
         public event Action<RunManager> Ended;
         // A death during a run, after its time penalty.
         public event Action<RunManager> Died;
@@ -53,7 +55,7 @@ namespace Combat.Runs
         private void OnEnable() { if (xp != null) xp.KillAwarded += HandleKill; }
         private void OnDisable() { if (xp != null) xp.KillAwarded -= HandleKill; }
 
-        public bool CanStart(int tier) => !InRun && tier >= 1 && tier <= HighestCleared + 1;
+        public bool CanStart(int tier) => !InRun && !AwaitingExit && tier >= 1 && tier <= HighestCleared + 1;
 
         public bool StartRun(int tier)
         {
@@ -103,9 +105,17 @@ namespace Combat.Runs
         {
             if (!InRun) return;
             Current = State.Cleared;
+            AwaitingExit = true;
             HighestCleared = Mathf.Max(HighestCleared, RunTier);
             Debug.Log($"[RunManager] Tier {RunTier} cleared with {TimeLeft:0}s left, {Deaths} deaths.");
             Cleared?.Invoke(this);
+        }
+
+        // Ends a cleared run once the player takes the exit.
+        public void ExitRun()
+        {
+            if (!AwaitingExit) return;
+            AwaitingExit = false;
             Ended?.Invoke(this);
         }
 
@@ -134,6 +144,7 @@ namespace Combat.Runs
         public void ReturnToIdle()
         {
             if (InRun) return;
+            ExitRun();
             Current = State.Idle;
         }
 
@@ -146,6 +157,9 @@ namespace Combat.Runs
 
         [ContextMenu("Clear run")]
         private void ForceClear() => ClearRun();
+
+        [ContextMenu("Take exit")]
+        private void TakeExit() => ExitRun();
 
         [ContextMenu("Fail run")]
         private void ForceFail() => FailRun();
