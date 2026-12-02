@@ -41,6 +41,15 @@ namespace Combat.Progression
             return gained;
         }
 
+        // Level and XP as saved, without level-up events.
+        public void Restore(int level, float xp)
+        {
+            this.level = Mathf.Max(1, level);
+            if (type != null && type.maxLevel > 0) this.level = Mathf.Min(this.level, type.maxLevel);
+            this.xp = Mathf.Max(0f, xp);
+            Changed?.Invoke(this);
+        }
+
         // Straight to a level with no XP; fires LevelledUp for each level passed.
         public void SetLevel(int target)
         {

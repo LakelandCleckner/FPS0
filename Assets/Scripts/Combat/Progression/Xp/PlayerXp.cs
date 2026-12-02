@@ -93,6 +93,16 @@ namespace Combat.Progression
 
         public void GrantLevels(int levels) => player.SetLevel(player.Level + levels);
 
+        // Level, XP and banked points as saved, without level-up rewards.
+        public void Restore(int level, float xp, int attribute, int talent, int nonCombat)
+        {
+            player.Restore(level, xp);
+            attributePoints = Mathf.Max(0, attribute);
+            talentPoints = Mathf.Max(0, talent);
+            nonCombatPoints = Mathf.Max(0, nonCombat);
+            PointsChanged?.Invoke();
+        }
+
         // 1 + the type's bonus stat on the player.
         public float Bonus(XpTypeSO type)
         {
