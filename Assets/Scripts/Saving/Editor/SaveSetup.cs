@@ -29,27 +29,6 @@ namespace Combat.Saving.EditorTools
             if (issues.Count > 0) Debug.LogWarning(text); else Debug.Log(text);
         }
 
-        [MenuItem("FPS0/Save/Open Save Folder", priority = 770)]
-        private static void OpenFolder()
-        {
-            System.IO.Directory.CreateDirectory(SaveFiles.Folder);
-            string file = SaveFiles.PathOf(SaveFiles.ActiveSlot);
-            EditorUtility.RevealInFinder(System.IO.File.Exists(file) ? file : SaveFiles.Folder);
-        }
-
-        [MenuItem("FPS0/Save/Delete Active Slot", priority = 771)]
-        private static void DeleteActive()
-        {
-            int slot = SaveFiles.ActiveSlot;
-            if (!SaveFiles.Exists(slot)) { Debug.Log($"[SaveSetup] Slot {slot} has no save."); return; }
-            if (!EditorUtility.DisplayDialog("Delete save", $"Delete slot {slot} and its backup?", "Delete", "Cancel")) return;
-            SaveFiles.Delete(slot);
-            Debug.Log($"[SaveSetup] Slot {slot} deleted.");
-        }
-
-        [MenuItem("FPS0/Save/Delete Active Slot", true)]
-        private static bool CanDelete() => !Application.isPlaying;
-
         // Creates the registry if needed, refills it from the project and returns its validation issues.
         public static List<string> Rebuild(List<string> log = null)
         {
