@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Text;
-using UnityEditor;
 using UnityEngine;
 using Combat.Armor;
 using Combat.Loadout;
@@ -11,11 +10,16 @@ namespace Combat.Saving.EditorTools
     // Play mode check: every item the player owns goes to save data, through JSON and back, and must match exactly.
     public static class SaveRoundTrip
     {
-        [MenuItem("FPS0/Save/Round-trip Test", priority = 761)]
-        private static void Run()
+        // Logs and returns the result; true when every item matches.
+        public static bool Run(out string summary)
         {
             var registry = SaveRegistry.Active;
-            if (registry == null) { Debug.LogError("[SaveRoundTrip] No save registry. Run FPS0/Save/Setup Save."); return; }
+            if (registry == null)
+            {
+                summary = "No save registry. Run FPS0/Save/Setup Save.";
+                Debug.LogError("[SaveRoundTrip] " + summary);
+                return false;
+            }
 
             var weapons = new List<WeaponInstance>();
             var armor = new List<ArmorInstance>();
@@ -37,13 +41,11 @@ namespace Combat.Saving.EditorTools
                 else Compare(a, back, diffs);
             }
 
-            string head = $"[SaveRoundTrip] {weapons.Count} weapons, {armor.Count} armor pieces: ";
-            if (diffs.Count == 0) Debug.Log(head + "all match.");
-            else Debug.LogError(head + diffs.Count + " differences.\n" + string.Join("\n", diffs));
+            summary = $"{weapons.Count} weapons, {armor.Count} armor pieces: " + (diffs.Count == 0 ? "all match." : diffs.Count + " differences (see console).");
+            if (diffs.Count == 0) Debug.Log("[SaveRoundTrip] " + summary);
+            else Debug.LogError("[SaveRoundTrip] " + summary + "\n" + string.Join("\n", diffs));
+            return diffs.Count == 0;
         }
-
-        [MenuItem("FPS0/Save/Round-trip Test", true)]
-        private static bool CanRun() => Application.isPlaying;
 
         // Equipped, carried and vault items, each once.
         private static void Collect(List<WeaponInstance> weapons, List<ArmorInstance> armor)

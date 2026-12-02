@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -87,6 +88,47 @@ namespace Combat.Saving
             catch (Exception e)
             {
                 Debug.LogError($"[Save] Couldn't write slot {slot}: {e.Message}");
+                return false;
+            }
+        }
+
+        // Slot numbers with a save or backup on disk, ascending.
+        public static List<int> Slots()
+        {
+            var slots = new List<int>();
+            if (!Directory.Exists(Folder)) return slots;
+            foreach (var f in Directory.GetFiles(Folder, "slot_*.json*"))
+            {
+                string name = Path.GetFileName(f);
+                int end = name.IndexOf(".json", StringComparison.Ordinal);
+                if (end > 5 && int.TryParse(name.Substring(5, end - 5), out int n) && n >= 1 && !slots.Contains(n)) slots.Add(n);
+            }
+            slots.Sort();
+            return slots;
+        }
+
+        public static int NextFree()
+        {
+            int n = 1;
+            while (Exists(n)) n++;
+            return n;
+        }
+
+        // Copies a slot's save and backup over another slot.
+        public static bool Copy(int from, int to)
+        {
+            if (from == to || !Exists(from)) return false;
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                Delete(to);
+                if (File.Exists(PathOf(from))) File.Copy(PathOf(from), PathOf(to));
+                if (File.Exists(BackupOf(from))) File.Copy(BackupOf(from), BackupOf(to));
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[Save] Couldn't copy slot {from} to {to}: {e.Message}");
                 return false;
             }
         }
