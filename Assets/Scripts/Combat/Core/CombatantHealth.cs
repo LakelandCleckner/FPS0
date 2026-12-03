@@ -41,6 +41,23 @@ public class CombatantHealth : MonoBehaviour, IPoolable
     // Rejects all damage while set (respawn grace).
     public bool Invulnerable { get; set; }
 
+    // Health stops at 1 and Kill does nothing while set (target dummy).
+    public bool CannotDie { get; set; }
+
+    // Fixed max health in place of the stat when above 0 (target dummy).
+    public float MaxHealthOverride
+    {
+        get => maxOverride;
+        set
+        {
+            maxOverride = Mathf.Max(0f, value);
+            cachedMaxVersion = int.MinValue;
+            RefreshMax();
+        }
+    }
+    private float maxOverride;
+    private const int OverrideVersion = int.MinValue + 1;
+
     // Body part of the most recent damage, so death reactions can tell a precision kill.
     public BodyPart LastHitPart { get; private set; } = BodyPart.Torso;
 
@@ -56,6 +73,9 @@ public class CombatantHealth : MonoBehaviour, IPoolable
 
     // (current, max). Fired on damage, heal, spawn and max-health changes.
     public event System.Action<float, float> HealthChanged;
+
+    // Damage past the absorber on each TakeDamage, before any CannotDie floor
+    public event System.Action<float> DamageTaken;
 
     // A damaging hit that left this combatant alive, after its damage applied
     public event System.Action<HitReport> Damaged;
@@ -118,16 +138,26 @@ public class CombatantHealth : MonoBehaviour, IPoolable
     private void RefreshMax()
     {
         var container = Container;
-        if (container == null || maxHealthStat == null)
+        int v;
+        float newMax;
+        if (maxOverride > 0f)
         {
-            if (cachedMaxVersion == int.MinValue) { cachedMax = 1f; cachedMaxVersion = 0; }
+            if (cachedMaxVersion == OverrideVersion) return;
+            v = OverrideVersion;
+            newMax = Mathf.Max(1f, maxOverride);
+        }
+        else if (container == null || maxHealthStat == null)
+        {
+            if (cachedMaxVersion == int.MinValue || cachedMaxVersion == OverrideVersion) { cachedMax = 1f; cachedMaxVersion = 0; }
             return;
         }
+        else
+        {
+            v = container.GetVersion(maxHealthStat);
+            if (v == cachedMaxVersion) return;
+            newMax = Mathf.Max(1f, container.Resolve(maxHealthStat));
+        }
 
-        int v = container.GetVersion(maxHealthStat);
-        if (v == cachedMaxVersion) return;
-
-        float newMax = Mathf.Max(1f, container.Resolve(maxHealthStat));
         float oldMax = cachedMax;
 
         cachedMax = newMax;
@@ -205,8 +235,10 @@ public class CombatantHealth : MonoBehaviour, IPoolable
             if (damage <= 0f) return;
         }
         RefreshMax();
-        lastHealthDamage = Mathf.Min(damage, currentHealth);
-        currentHealth = Mathf.Clamp(currentHealth - damage, 0f, cachedMax);
+        DamageTaken?.Invoke(damage);
+        float floor = CannotDie ? Mathf.Min(1f, currentHealth) : 0f;
+        lastHealthDamage = Mathf.Min(damage, currentHealth - floor);
+        currentHealth = Mathf.Clamp(currentHealth - damage, floor, cachedMax);
         NotifyHealth();
         if (currentHealth == 0f)
         {
@@ -218,7 +250,7 @@ public class CombatantHealth : MonoBehaviour, IPoolable
     // Dies now, skipping the absorber (self-detonation). Counts as a body kill, not a precision one.
     public void Kill()
     {
-        if (IsDying) return;
+        if (IsDying || CannotDie) return;
         LastHitPart = BodyPart.Torso;
         currentHealth = 0f;
         NotifyHealth();
