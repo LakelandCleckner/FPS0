@@ -135,6 +135,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "ResetDummy",
+                    "type": "Button",
+                    "id": "05061525-9904-47ad-a4dd-7bb902ad7e7d",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -432,6 +442,28 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "82376882-f2ab-4e92-a129-f890a3b809e2",
+                    "path": "<Keyboard>/backspace",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "ResetDummy",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e7c83096-dfdc-47a9-a02e-917c7fea01ab",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "ResetDummy",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

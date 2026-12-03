@@ -17,6 +17,9 @@ namespace Combat.Runs.EditorTools
     {
         private const string HubScene = "Assets/Scenes/Hub.unity";
         private const string DungeonScene = "Assets/Scenes/Dungeon.unity";
+        private const string DummyPrefab = "Assets/Prefabs/Enemies/EnemyRoot_Rifleman_Base.prefab";
+        private static readonly Vector3 DummySpot = new Vector3(5f, 0f, 5f);
+        private static readonly Vector3 SpawnSpot = new Vector3(0f, 1f, -6f);
         private const float Size = 25f;
         private const float WallHeight = 4f;
 
@@ -43,6 +46,7 @@ namespace Combat.Runs.EditorTools
             bool changed = created;
             if (created) Strip(scene);
             changed |= AddRoom(scene, log);
+            changed |= AddDummy(scene, log);
             changed |= AddInteractor(scene, log);
             changed |= AddHud<InteractPrompt>(scene, "interact prompt", log);
             changed |= AddHud<TierPicker>(scene, "tier picker", log);
@@ -111,10 +115,27 @@ namespace Combat.Runs.EditorTools
 
             foreach (var m in BootstrapScenes.InScene<PlayerMovement>(scene))
             {
-                m.transform.SetPositionAndRotation(new Vector3(0f, 1f, -6f), Quaternion.identity);
+                m.transform.SetPositionAndRotation(SpawnSpot, Quaternion.identity);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(m.transform);
             }
             log.Add("Added the hub room and Run Stone.");
+            return true;
+        }
+
+        // An enemy body beside the Run Stone, facing the spawn; TargetDummy turns it into a target.
+        private static bool AddDummy(Scene scene, List<string> log)
+        {
+            if (BootstrapScenes.InScene<TargetDummy>(scene).Count > 0) return false;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DummyPrefab);
+            if (prefab == null) { log.Add("No " + DummyPrefab + "; the target dummy wasn't added."); return false; }
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            go.name = "Target Dummy";
+            Vector3 face = SpawnSpot - DummySpot;
+            face.y = 0f;
+            go.transform.SetPositionAndRotation(DummySpot, Quaternion.LookRotation(face));
+            go.AddComponent<TargetDummy>();
+            log.Add("Added the target dummy.");
             return true;
         }
 
