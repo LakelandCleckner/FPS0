@@ -50,6 +50,7 @@ namespace Combat.Runs.EditorTools
             changed |= AddInteractor(scene, log);
             changed |= AddHud<InteractPrompt>(scene, "interact prompt", log);
             changed |= AddHud<TierPicker>(scene, "tier picker", log);
+            if (AddHud<TargetDummyPanel>(scene, "target dummy panel", log)) { changed = true; DrawAboveBars(scene); }
 
             if (changed) EditorSceneManager.SaveScene(scene);
             if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
@@ -175,6 +176,17 @@ namespace Combat.Runs.EditorTools
             players[0].gameObject.AddComponent<Interactor>();
             log.Add("Added an Interactor to the player.");
             return true;
+        }
+
+        // Right after the health bars: over them, under menus like the tier picker.
+        private static void DrawAboveBars(Scene scene)
+        {
+            var panels = BootstrapScenes.InScene<TargetDummyPanel>(scene);
+            var bars = BootstrapScenes.InScene<EnemyHealthBars>(scene);
+            if (panels.Count == 0) return;
+            var t = panels[0].transform;
+            if (bars.Count > 0 && bars[0].transform.parent == t.parent) t.SetSiblingIndex(bars[0].transform.GetSiblingIndex() + 1);
+            else t.SetSiblingIndex(0);
         }
 
         // A full-screen HUD element next to the pickup toast, using its style.
