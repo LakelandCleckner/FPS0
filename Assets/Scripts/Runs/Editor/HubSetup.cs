@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Combat.Encounters;
+using Combat.Interaction;
+using Combat.Spawning;
+using Combat.Stats.EditorTools;
+using Combat.UI;
+
+namespace Combat.Runs.EditorTools
+{
+    // Creates the Hub scene from a copy of Dungeon without its enemies and run parts, and adds both scenes to Build Settings.
+    // Safe to run again: an existing Hub only gets what it's missing.
+    public static class HubSetup
+    {
+        private const string HubScene = "Assets/Scenes/Hub.unity";
+        private const string DungeonScene = "Assets/Scenes/Dungeon.unity";
+        private const float Size = 25f;
+        private const float WallHeight = 4f;
+
+        [MenuItem("FPS0/Runs/Setup Hub", priority = 751)]
+        private static void Run()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("[HubSetup] Leave play mode first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var log = new List<string>();
+
+            bool created = AssetDatabase.LoadAssetAtPath<SceneAsset>(HubScene) == null;
+            if (created)
+            {
+                if (!AssetDatabase.CopyAsset(DungeonScene, HubScene)) { Debug.LogError("[HubSetup] Couldn't copy " + DungeonScene + "; run FPS0/Runs/Setup Runs first."); return; }
+                log.Add("Created " + HubScene + " from Dungeon.");
+            }
+            RunSetup.AddToBuild(HubScene, log);
+            RunSetup.AddToBuild(DungeonScene, log);
+
+            var scene = SceneManager.GetSceneByPath(HubScene);
+            bool wasOpen = scene.isLoaded;
+            if (!wasOpen) scene = EditorSceneManager.OpenScene(HubScene, OpenSceneMode.Additive);
+
+            bool changed = created;
+            if (created) Strip(scene);
+            changed |= AddRoom(scene, log);
+            changed |= AddInteractor(scene, log);
+            changed |= AddPrompt(scene, log);
+
+            if (changed) EditorSceneManager.SaveScene(scene);
+            if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
+
+            if (log.Count == 0) log.Add("Already set up.");
+            Debug.Log("[HubSetup] Done.\n" + string.Join("\n", log));
+        }
+
+        // Enemies, rooms and run parts; the RunManager stays for highest cleared.
+        private static void Strip(Scene scene)
+        {
+            foreach (var e in BootstrapScenes.InScene<Encounter>(scene)) if (e != null) Object.DestroyImmediate(e.gameObject);
+            foreach (var s in BootstrapScenes.InScene<EnemySpawner>(scene)) if (s != null) Object.DestroyImmediate(s.gameObject);
+            // Spawn keys need a spawner.
+            foreach (var p in BootstrapScenes.InScene<Combat.Testing.SpawnTestProbe>(scene))
+            {
+                p.enabled = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(p);
+            }
+            // RunRooms last: the others require it.
+            Remove<RunRewards>(scene);
+            Remove<PlayerRespawn>(scene);
+            Remove<RunDebugKeys>(scene);
+            Remove<RunRooms>(scene);
+        }
+
+        private static void Remove<T>(Scene scene) where T : Component
+        {
+            foreach (var c in BootstrapScenes.InScene<T>(scene)) Object.DestroyImmediate(c);
+        }
+
+        // Walls around the copied floor, the Run Stone, the player's spawn and spots for later stations.
+        private static bool AddRoom(Scene scene, List<string> log)
+        {
+            if (BootstrapScenes.InScene<RunStone>(scene).Count > 0) return false;
+
+            var root = new GameObject("Hub Room");
+            SceneManager.MoveGameObjectToScene(root, scene);
+            GameObject floor = null;
+            foreach (var go in scene.GetRootGameObjects()) if (go.name == "GroundBase") floor = go;
+            if (floor == null)
+            {
+                floor = Box(root.transform, "Floor", Vector3.zero, new Vector3(Size, 0.1f, Size), null);
+                floor.layer = LayerMask.NameToLayer("Ground");
+            }
+            var material = floor.GetComponent<Renderer>().sharedMaterial;
+
+            float half = Size * 0.5f, y = WallHeight * 0.5f;
+            Box(root.transform, "Wall N", new Vector3(0f, y, half), new Vector3(Size, WallHeight, 0.3f), material);
+            Box(root.transform, "Wall S", new Vector3(0f, y, -half), new Vector3(Size, WallHeight, 0.3f), material);
+            Box(root.transform, "Wall E", new Vector3(half, y, 0f), new Vector3(0.3f, WallHeight, Size), material);
+            Box(root.transform, "Wall W", new Vector3(-half, y, 0f), new Vector3(0.3f, WallHeight, Size), material);
+
+            Box(root.transform, "Run Stone", new Vector3(0f, 1.25f, 8f), new Vector3(1.2f, 2.4f, 0.5f), null).AddComponent<RunStone>();
+
+            for (int i = 0; i < 3; i++)
+            {
+                var spot = new GameObject("Station Spot " + (i + 1));
+                spot.transform.SetParent(root.transform, false);
+                spot.transform.localPosition = new Vector3(-9f, 0.05f, -5f + i * 5f);
+            }
+
+            foreach (var m in BootstrapScenes.InScene<PlayerMovement>(scene))
+            {
+                m.transform.SetPositionAndRotation(new Vector3(0f, 1f, -6f), Quaternion.identity);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(m.transform);
+            }
+            log.Add("Added the hub room and Run Stone.");
+            return true;
+        }
+
+        private static GameObject Box(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = size;
+            if (material != null) go.GetComponent<Renderer>().sharedMaterial = material;
+            return go;
+        }
+
+        private static bool AddInteractor(Scene scene, List<string> log)
+        {
+            if (BootstrapScenes.InScene<Interactor>(scene).Count > 0) return false;
+            var players = BootstrapScenes.InScene<PlayerMovement>(scene);
+            if (players.Count == 0) { log.Add("No player in Hub; add one and run this again."); return false; }
+            players[0].gameObject.AddComponent<Interactor>();
+            log.Add("Added an Interactor to the player.");
+            return true;
+        }
+
+        private static bool AddPrompt(Scene scene, List<string> log)
+        {
+            if (BootstrapScenes.InScene<InteractPrompt>(scene).Count > 0) return false;
+            var toasts = BootstrapScenes.InScene<PickupToast>(scene);
+            if (toasts.Count == 0) { log.Add("No HUD in Hub; the interact prompt wasn't added."); return false; }
+
+            var go = new GameObject("InteractPrompt", typeof(RectTransform));
+            go.transform.SetParent(toasts[0].transform.parent, false);
+            UIKit.Stretch((RectTransform)go.transform);
+            var so = new SerializedObject(go.AddComponent<InteractPrompt>());
+            so.FindProperty("style").objectReferenceValue = new SerializedObject(toasts[0]).FindProperty("style").objectReferenceValue;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            log.Add("Added the interact prompt to the HUD.");
+            return true;
+        }
+    }
+}

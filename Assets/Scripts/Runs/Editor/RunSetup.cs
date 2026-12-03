@@ -220,13 +220,13 @@ namespace Combat.Runs.EditorTools
             }
         }
 
-        private static void AddToBuild(string path, List<string> log)
+        internal static void AddToBuild(string path, List<string> log)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             foreach (var s in scenes) if (s.path == path) return;
             scenes.Add(new EditorBuildSettingsScene(path, true));
             EditorBuildSettings.scenes = scenes.ToArray();
-            log.Add("Added Dungeon to build settings.");
+            log.Add("Added " + path + " to build settings.");
         }
     }
 }
