@@ -23,9 +23,11 @@ namespace Combat.Runs
             r.SetPropertyBlock(block);
         }
 
-        // Launches the newest unlocked tier until the tier picker exists.
+        // Opens the tier picker; without one, launches the newest unlocked tier.
         public override void Interact(Interactor by)
         {
+            var picker = Combat.UI.TierPicker.Active;
+            if (picker != null) { picker.Open(); return; }
             var run = RunManager.Active;
             Launch(run != null ? run.HighestCleared + 1 : 1);
         }

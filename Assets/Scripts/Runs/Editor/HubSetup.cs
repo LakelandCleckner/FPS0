@@ -44,7 +44,8 @@ namespace Combat.Runs.EditorTools
             if (created) Strip(scene);
             changed |= AddRoom(scene, log);
             changed |= AddInteractor(scene, log);
-            changed |= AddPrompt(scene, log);
+            changed |= AddHud<InteractPrompt>(scene, "interact prompt", log);
+            changed |= AddHud<TierPicker>(scene, "tier picker", log);
 
             if (changed) EditorSceneManager.SaveScene(scene);
             if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
@@ -155,19 +156,20 @@ namespace Combat.Runs.EditorTools
             return true;
         }
 
-        private static bool AddPrompt(Scene scene, List<string> log)
+        // A full-screen HUD element next to the pickup toast, using its style.
+        private static bool AddHud<T>(Scene scene, string label, List<string> log) where T : MonoBehaviour
         {
-            if (BootstrapScenes.InScene<InteractPrompt>(scene).Count > 0) return false;
+            if (BootstrapScenes.InScene<T>(scene).Count > 0) return false;
             var toasts = BootstrapScenes.InScene<PickupToast>(scene);
-            if (toasts.Count == 0) { log.Add("No HUD in Hub; the interact prompt wasn't added."); return false; }
+            if (toasts.Count == 0) { log.Add($"No HUD in Hub; the {label} wasn't added."); return false; }
 
-            var go = new GameObject("InteractPrompt", typeof(RectTransform));
+            var go = new GameObject(typeof(T).Name, typeof(RectTransform));
             go.transform.SetParent(toasts[0].transform.parent, false);
             UIKit.Stretch((RectTransform)go.transform);
-            var so = new SerializedObject(go.AddComponent<InteractPrompt>());
+            var so = new SerializedObject(go.AddComponent<T>());
             so.FindProperty("style").objectReferenceValue = new SerializedObject(toasts[0]).FindProperty("style").objectReferenceValue;
             so.ApplyModifiedPropertiesWithoutUndo();
-            log.Add("Added the interact prompt to the HUD.");
+            log.Add($"Added the {label} to the HUD.");
             return true;
         }
     }
