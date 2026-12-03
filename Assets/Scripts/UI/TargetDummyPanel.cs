@@ -15,13 +15,13 @@ namespace Combat.UI
         [SerializeField] private UIStyleSO style;
 
         [Header("Layout")]
-        [SerializeField] private float columnWidth = 125f;
-        [SerializeField] private float columnGap = 14f;
+        [SerializeField] private float colWidth = 70f;
+        [SerializeField] private float colGap = 8f;
         [Tooltip("Gap to the screen's top and right edges.")]
-        [SerializeField] private float screenGap = 12f;
-        [SerializeField] private float boxPadding = 7f;
-        [SerializeField] private float fontSize = 11f;
-        [SerializeField] private float headingSize = 9f;
+        [SerializeField] private float edgeGap = 8f;
+        [SerializeField] private float pad = 4f;
+        [SerializeField] private float textSize = 8f;
+        [SerializeField] private float headSize = 7f;
         [Tooltip("Seconds between text refreshes.")]
         [Min(0f)] [SerializeField] private float refreshInterval = 0.1f;
 
@@ -116,23 +116,23 @@ namespace Combat.UI
         private void Build()
         {
             if (style == null) return;
-            rowHeight = UIKit.LineHeight(fontSize);
+            rowHeight = UIKit.LineHeight(textSize);
 
             var box = UIKit.Box(transform, "DummyReadout", style, style.panel, true, style.panelBorder, small: true);
             root = box.rectTransform;
             root.anchorMin = root.anchorMax = root.pivot = Vector2.one;
-            root.anchoredPosition = new Vector2(-screenGap, -screenGap);
-            root.sizeDelta = new Vector2(columnWidth * 2f + columnGap + (boxPadding + 2f) * 2f, 0f);
-            UIKit.VStack(box, 3f, UIKit.Pad(boxPadding + 2f, boxPadding + 2f, boxPadding, boxPadding));
+            root.anchoredPosition = new Vector2(-edgeGap, -edgeGap);
+            root.sizeDelta = new Vector2(colWidth * 2f + colGap + (pad + 2f) * 2f, 0f);
+            UIKit.VStack(box, 2f, UIKit.Pad(pad + 2f, pad + 2f, pad, pad));
             var fit = root.gameObject.AddComponent<ContentSizeFitter>();
             fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             var head = UIKit.Node(root, "Header");
-            UIKit.HStack(head, 6f);
-            UIKit.Size(head, height: UIKit.LineHeight(fontSize));
-            var title = UIKit.Text(head, "Title", style, "Target Dummy", fontSize, style.accent, heading: true);
+            UIKit.HStack(head, 4f);
+            UIKit.Size(head, height: UIKit.LineHeight(textSize));
+            var title = UIKit.Text(head, "Title", style, "Target Dummy", textSize, style.accent, heading: true);
             UIKit.Size(title, flexWidth: 1f);
-            hint = UIKit.Text(head, "Hint", style, "", headingSize, style.textFaint, TextAlignmentOptions.MidlineRight);
+            hint = UIKit.Text(head, "Hint", style, "", headSize, style.textFaint, TextAlignmentOptions.MidlineRight);
             UIKit.Size(hint, flexWidth: 1f);
 
             Columns("Stats", out var left, out var right);
@@ -168,7 +168,7 @@ namespace Combat.UI
         private void Columns(string name, out RectTransform left, out RectTransform right)
         {
             var row = UIKit.Node(root, name);
-            var h = UIKit.HStack(row, columnGap, null, TextAnchor.UpperLeft);
+            var h = UIKit.HStack(row, colGap, null, TextAnchor.UpperLeft);
             h.childForceExpandWidth = true;
             left = Column(row, "Left");
             right = Column(row, "Right");
@@ -178,14 +178,14 @@ namespace Combat.UI
         {
             var col = UIKit.Node(parent, name);
             UIKit.VStack(col, 0f);
-            UIKit.Size(col, width: columnWidth, flexWidth: 1f);
+            UIKit.Size(col, width: colWidth, flexWidth: 1f);
             return col;
         }
 
         private void Heading(RectTransform col, string label)
         {
-            var t = UIKit.Text(col, label, style, label, headingSize, style.accent, heading: true);
-            UIKit.Size(t, height: UIKit.LineHeight(headingSize) + 2f);
+            var t = UIKit.Text(col, label, style, label, headSize, style.accent, heading: true);
+            UIKit.Size(t, height: UIKit.LineHeight(headSize) + 2f);
             var rule = UIKit.Solid(col, "Rule", style.divider);
             UIKit.Size(rule, height: 1f);
         }
@@ -193,11 +193,11 @@ namespace Combat.UI
         private TMP_Text Row(RectTransform parent, string label, out TMP_Text labelText)
         {
             var line = UIKit.Node(parent, label);
-            UIKit.HStack(line, 4f);
+            UIKit.HStack(line, 2f);
             UIKit.Size(line, height: rowHeight);
-            labelText = UIKit.Text(line, "Label", style, label, fontSize, style.textMuted);
+            labelText = UIKit.Text(line, "Label", style, label, textSize, style.textMuted);
             UIKit.Size(labelText, flexWidth: 1f);
-            var value = UIKit.Text(line, "Value", style, "-", fontSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+            var value = UIKit.Text(line, "Value", style, "-", textSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             UIKit.Size(value, flexWidth: 1f);
             return value;
         }
@@ -206,14 +206,14 @@ namespace Combat.UI
         {
             var row = new TypeRow();
             var line = UIKit.Node(typeList, "Type");
-            UIKit.HStack(line, 4f);
+            UIKit.HStack(line, 2f);
             UIKit.Size(line, height: rowHeight);
             row.Go = line.gameObject;
             row.Swatch = UIKit.Solid(line, "Swatch", Color.white);
-            UIKit.Size(row.Swatch, 6f, 6f);
-            row.Label = UIKit.Text(line, "Label", style, "", fontSize, style.textMuted);
+            UIKit.Size(row.Swatch, 4f, 4f);
+            row.Label = UIKit.Text(line, "Label", style, "", textSize, style.textMuted);
             UIKit.Size(row.Label, flexWidth: 1f);
-            row.Value = UIKit.Text(line, "Value", style, "-", fontSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+            row.Value = UIKit.Text(line, "Value", style, "-", textSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             UIKit.Size(row.Value, flexWidth: 1f);
             typeRows.Add(row);
             return row;
