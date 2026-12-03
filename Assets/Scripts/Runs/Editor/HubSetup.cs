@@ -11,7 +11,7 @@ using Combat.UI;
 
 namespace Combat.Runs.EditorTools
 {
-    // Creates the Hub scene from a copy of Dungeon without its enemies and run parts, and adds both scenes to Build Settings.
+    // Creates the Hub scene from a copy of Dungeon without its enemies and run parts, adds RunReturn to Dungeon and both scenes to Build Settings.
     // Safe to run again: an existing Hub only gets what it's missing.
     public static class HubSetup
     {
@@ -48,6 +48,7 @@ namespace Combat.Runs.EditorTools
 
             if (changed) EditorSceneManager.SaveScene(scene);
             if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
+            AddReturn(log);
 
             if (log.Count == 0) log.Add("Already set up.");
             Debug.Log("[HubSetup] Done.\n" + string.Join("\n", log));
@@ -125,6 +126,23 @@ namespace Combat.Runs.EditorTools
             go.transform.localScale = size;
             if (material != null) go.GetComponent<Renderer>().sharedMaterial = material;
             return go;
+        }
+
+        // RunReturn on the Dungeon's RunManager, so launched runs come back here.
+        private static void AddReturn(List<string> log)
+        {
+            var scene = SceneManager.GetSceneByPath(DungeonScene);
+            bool wasOpen = scene.isLoaded;
+            if (!wasOpen) scene = EditorSceneManager.OpenScene(DungeonScene, OpenSceneMode.Additive);
+            var managers = BootstrapScenes.InScene<RunManager>(scene);
+            if (managers.Count == 0) log.Add("No RunManager in Dungeon; run FPS0/Runs/Setup Runs.");
+            else if (managers[0].GetComponent<RunReturn>() == null)
+            {
+                managers[0].gameObject.AddComponent<RunReturn>();
+                EditorSceneManager.SaveScene(scene);
+                log.Add("Added RunReturn to the Dungeon's RunManager.");
+            }
+            if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
         }
 
         private static bool AddInteractor(Scene scene, List<string> log)

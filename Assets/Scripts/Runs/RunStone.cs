@@ -10,6 +10,8 @@ namespace Combat.Runs
 
         [SerializeField] private Color color = new Color(0.4f, 0.8f, 1f, 1f);
 
+        public override bool CanInteract => base.CanInteract && !SceneLoader.Busy;
+
         private void Reset() => prompt = "Choose tier";
 
         private void Awake()
@@ -21,10 +23,21 @@ namespace Combat.Runs
             r.SetPropertyBlock(block);
         }
 
+        // Launches the newest unlocked tier until the tier picker exists.
         public override void Interact(Interactor by)
         {
             var run = RunManager.Active;
-            if (run != null) Debug.Log($"[RunStone] Tiers 1 to {run.HighestCleared + 1} unlocked.");
+            Launch(run != null ? run.HighestCleared + 1 : 1);
+        }
+
+        public static bool Launch(int tier)
+        {
+            var run = RunManager.Active;
+            if (run != null && !run.IsUnlocked(tier)) { Debug.LogWarning($"[RunStone] Tier {tier} is locked."); return false; }
+            RunLaunch.Request(tier);
+            if (SceneLoader.Travel(RunLaunch.DungeonScene)) return true;
+            RunLaunch.Clear();
+            return false;
         }
     }
 }
