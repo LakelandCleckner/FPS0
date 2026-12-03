@@ -1,11 +1,12 @@
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Combat.Enemies;
 using Combat.Runs;
 
 namespace Combat.Progression.EditorTools
 {
-    // Runs tab: run settings with a reward preview, and live run controls in play mode.
+    // Runs tab: hub travel and the target dummy, run settings with a reward preview, and live run controls in play mode.
     public partial class ProgressionLabWindow
     {
         private const string RunSettingsPath = "Assets/GameData/Runs/RunSettings.asset";
@@ -16,6 +17,7 @@ namespace Combat.Progression.EditorTools
         private int runPreviewTier = 1;
         private int runStartTier = 1;
         private int runHighestField;
+        private int hubLaunchTier = 1;
 
         private void RunsTab()
         {
@@ -29,6 +31,8 @@ namespace Combat.Progression.EditorTools
             }
             if (runSettings == null) { EditorGUILayout.HelpBox("No run settings. Run FPS0/Runs/Setup Runs.", MessageType.Warning); return; }
 
+            RunHub(run);
+            EditorGUILayout.Space();
             RunLive(run);
             EditorGUILayout.Space();
             RunPreview();
@@ -85,12 +89,57 @@ namespace Combat.Progression.EditorTools
                 }
         }
 
+        // ------------------------------------------------------------------ hub
+
+        private void RunHub(RunManager run)
+        {
+            EditorGUILayout.LabelField("Hub", EditorStyles.boldLabel);
+            if (!Application.isPlaying) { EditorGUILayout.HelpBox("Enter play mode to move between the Hub and the Dungeon and launch tiers.", MessageType.None); return; }
+
+            string scene = SceneManager.GetActiveScene().name;
+            bool busy = SceneLoader.Busy;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(busy || scene == RunLaunch.HubScene))
+                    if (GUILayout.Button("Go to Hub")) { RunLaunch.Clear(); SceneLoader.Travel(RunLaunch.HubScene); }
+                using (new EditorGUI.DisabledScope(busy || scene == RunLaunch.DungeonScene))
+                    if (GUILayout.Button("Go to Dungeon")) { RunLaunch.Clear(); SceneLoader.Travel(RunLaunch.DungeonScene); }
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                int top = run != null ? run.HighestCleared + 1 : 1;
+                EditorGUILayout.PrefixLabel("Launch tier");
+                hubLaunchTier = Mathf.Clamp(EditorGUILayout.IntField(hubLaunchTier, GUILayout.Width(60)), 1, top);
+                using (new EditorGUI.DisabledScope(busy))
+                    if (GUILayout.Button("Launch", GUILayout.Width(60))) RunStone.Launch(hubLaunchTier);
+                GUILayout.Label($"Up to tier {top}. Loads the Dungeon and starts the run.", EditorStyles.miniLabel);
+            }
+
+            var dummy = TargetDummy.Active.Count > 0 ? TargetDummy.Active[0] : null;
+            if (dummy == null || dummy.Health == null) return;
+            EditorGUILayout.Space();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Target dummy", EditorStyles.boldLabel, GUILayout.Width(EditorGUIUtility.labelWidth))) EditorGUIUtility.PingObject(dummy.gameObject);
+                GUILayout.Label($"{Short(dummy.Health.CurrentHealth)} / {Short(dummy.Health.MaxHealth)}");
+                if (GUILayout.Button("Reset", GUILayout.Width(60))) dummy.ResetDummy();
+            }
+            EditorGUILayout.LabelField("Last hit", dummy.LastHit > 0f ? Short(dummy.LastHit) : "-");
+            EditorGUILayout.LabelField($"Damage, last {dummy.Window:0.#} s", Short(dummy.RecentDamage));
+            EditorGUILayout.LabelField("DPS", Short(dummy.Dps));
+        }
+
         // ------------------------------------------------------------------ live
 
         private void RunLive(RunManager run)
         {
             EditorGUILayout.LabelField("Live", EditorStyles.boldLabel);
             if (!Application.isPlaying) { EditorGUILayout.HelpBox("Enter play mode in the Dungeon scene to start and drive runs. Alt+P starts the next tier, or takes the exit of a cleared run.", MessageType.None); return; }
+            if (SceneManager.GetActiveScene().name == RunLaunch.HubScene)
+            {
+                EditorGUILayout.HelpBox($"In the Hub; the RunManager here is idle. Highest cleared {(run != null ? run.HighestCleared : 0)}. Launch a tier above, or go to the Dungeon.", MessageType.None);
+                return;
+            }
             if (run == null) { EditorGUILayout.HelpBox("No RunManager in the scene. Open Dungeon (FPS0/Runs/Setup Runs).", MessageType.Warning); return; }
 
             var rooms = run.GetComponent<RunRooms>();
