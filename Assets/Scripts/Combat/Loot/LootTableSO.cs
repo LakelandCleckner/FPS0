@@ -80,7 +80,7 @@ namespace Combat.Loot
             if (mythic && w.Count == 0 && a.Count == 0)
             {
                 if (!warnedNoMythic) { warnedNoMythic = true; Debug.LogWarning($"[Loot] {name} rolled Mythic but has no Mythic items; dropping the best rarity below it."); }
-                r = progression != null ? progression.HighestUnlocked(GateTier(atTier), Rarity.Legendary) : Rarity.Legendary;
+                r = MythicFallback(atTier);
                 w = allW.FindAll(d => !d.mythic);
                 a = allA.FindAll(d => !d.mythic);
             }
@@ -105,6 +105,12 @@ namespace Combat.Loot
         // Rarity for a drop at a tier, through the gates when the table has them.
         public Rarity RollRarity(int atTier)
             => progression != null ? progression.Roll(rarity, GateTier(atTier)) : rarity.Roll();
+
+        // What a Mythic roll drops when the pools have no Mythic items.
+        public Rarity MythicFallback(int atTier)
+            => progression != null ? progression.HighestUnlocked(GateTier(atTier), Rarity.Legendary) : Rarity.Legendary;
+
+        public bool HasMythicItems() => Resolve(weapons).Exists(d => d.mythic) || Resolve(armor).Exists(d => d.mythic);
 
         // Drop odds per rarity at a tier (0 to 1), Common to Mythic.
         public void Odds(int atTier, float[] into)
