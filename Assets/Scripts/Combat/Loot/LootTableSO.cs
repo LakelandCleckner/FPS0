@@ -101,7 +101,8 @@ namespace Combat.Loot
             return ItemScaling.Clamp(atTier - below);
         }
 
-        private const int LevelBand = 2;
+        // Item levels a drop can roll below its tier.
+        public const int LevelBand = 2;
 
         private Vector3 Ground(Vector3 p)
         {
