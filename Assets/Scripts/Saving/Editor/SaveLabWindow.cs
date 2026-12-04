@@ -196,6 +196,14 @@ namespace Combat.Saving.EditorTools
             EditorGUILayout.LabelField("Player", $"Level {d.player.level}   {d.player.xp:0} XP   attribute {d.player.attributePoints}, talent {d.player.talentPoints}, non-combat {d.player.nonCombatPoints} unspent");
             EditorGUILayout.LabelField("Highest cleared", "Tier " + d.runs.highestCleared);
 
+            var coins = new List<string>();
+            foreach (var c in d.currencies)
+            {
+                var cur = reg != null ? reg.Currency(c.id) : null;
+                coins.Add((cur != null ? cur.DisplayName : c.id + " (missing)") + " " + c.amount.ToString("N0", CultureInfo.InvariantCulture));
+            }
+            EditorGUILayout.LabelField("Currencies", coins.Count > 0 ? string.Join(", ", coins) : "none");
+
             var attrs = new List<string>();
             foreach (var a in d.attributes) if (a.points > 0) attrs.Add(a.id + " " + a.points);
             EditorGUILayout.LabelField("Attributes", attrs.Count > 0 ? string.Join(", ", attrs) : "none spent");

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Combat.Economy;
 using Combat.Loadout;
 using Combat.Progression;
 
@@ -70,15 +72,18 @@ namespace Combat.Runs
             if (room == null) { Debug.LogWarning("[RunRewards] No boss room; no chest or exit."); return; }
             float back = room.depth * 0.5f - exitInset;
             float chestZ = Mathf.Max(0f, back - chestGap);
-            chest = RunChest.Create(room.transform, new Vector3(0f, 0.05f, chestZ), r.Settings.chestLoot, ChestDrops(r.Deaths), chestColor);
+            chest = RunChest.Create(room.transform, new Vector3(0f, 0.05f, chestZ), r.Settings.chestLoot, ChestDrops(r.Deaths), chestColor,
+                                    r.Settings.economy, r.RunTier, r.Deaths);
             RunExit.Create(room.transform, new Vector3(0f, 0.05f, back), exitColor, _ => r.ExitRun());
         }
 
-        // Chest drops still on the floor go to the player before the room is removed.
+        // Chest drops still on the floor go to the player before the room is removed; taking the exit also collects every coin pickup.
         private void HandleEnded(RunManager r)
         {
+            // Opened first so its coins are on the floor to collect.
+            if (chest != null && !chest.Opened) chest.Open();
+            if (r.Current == RunManager.State.Cleared) CollectCoins();
             if (chest == null) return;
-            if (!chest.Opened) chest.Open();
             var inventory = FindFirstObjectByType<PlayerInventory>();
             if (inventory != null)
             {
@@ -88,6 +93,17 @@ namespace Combat.Runs
                 if (collected > 0) Debug.Log($"[RunRewards] Collected {collected} chest drops left behind.");
             }
             chest = null;
+        }
+
+        private static void CollectCoins()
+        {
+            var wallet = FindFirstObjectByType<PlayerWallet>();
+            if (wallet == null) return;
+            int collected = 0;
+            var coins = new List<CoinDrop>(CoinDrop.Live);
+            foreach (var c in coins)
+                if (c != null && c.Collect(wallet)) collected++;
+            if (collected > 0) Debug.Log($"[RunRewards] Collected {collected} coin pickups left behind.");
         }
     }
 }

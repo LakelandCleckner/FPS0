@@ -440,3 +440,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e24b0bb7a5b5be1469c97ba354eb85ed, type: 2}
   - {fileID: 11400000, guid: 6d175cc7f54896343903db5490f4d52e, type: 2}
   - {fileID: 11400000, guid: 4bbb499c5674bb64dbcadfdc769b8a8c, type: 2}
+  currencies:
+  - {fileID: 11400000, guid: c0a59222344a8994ebe63d3d72fab967, type: 2}
+  - {fileID: 11400000, guid: 509ea3635c2b04e47915e2b93d65cff4, type: 2}
+  - {fileID: 11400000, guid: f5635e96b0f3e6a4790dfc7de317ffc5, type: 2}
+  - {fileID: 11400000, guid: 8b03ca70a3029bc44a5e3309e321ba63, type: 2}
+  - {fileID: 11400000, guid: 009fc9f67e2130a4ab072809dae8db24, type: 2}

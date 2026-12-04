@@ -1,0 +1,97 @@
+using UnityEngine;
+using Combat.Enemies;
+using Combat.Loot;
+using Combat.Perks;
+
+namespace Combat.Economy
+{
+    // Economy numbers: gear chance and Gold from enemies, and the run chest's currency. Built by Setup Economy.
+    [CreateAssetMenu(fileName = "EconomySettings", menuName = "Combat/Economy/Economy Settings")]
+    public class EconomySettingsSO : ScriptableObject
+    {
+        public CurrencyDatabaseSO currencies;
+
+        [Header("Gear from enemies")]
+        [Tooltip("Chance of a gear drop per kill by rank: Minor, Major, Elite, Miniboss. Bosses use their loot table and definition.")]
+        public float[] gearChanceByRank = { 0.02f, 0.1f, 0.2f, 1f };
+
+        [Header("Gold from enemies")]
+        [Range(0f, 1f)] public float goldChance = 1f;
+        [Tooltip("Gold per Minor kill at tier 1.")]
+        [Min(0f)] public float goldBase = 5f;
+        [Tooltip("Gold multiplier by rank: Minor, Major, Elite, Miniboss, Boss.")]
+        public float[] goldByRank = { 1f, 3f, 5f, 15f, 15f };
+        [Tooltip("Random spread on each drop (0.2 = +-20%).")]
+        [Range(0f, 1f)] public float goldSpread = 0.2f;
+        [Tooltip("Tier curve: rate^(tier - 1). Same rate as the upgrade cost.")]
+        [Min(1f)] public float tierRate = 1.08f;
+
+        [Header("Run chest")]
+        [Tooltip("Chest Gold, as this many average Minor kills at the run tier.")]
+        [Min(0f)] public float chestGoldKills = 30f;
+        [Tooltip("Coins of the best rarity the chest can drop at the tier.")]
+        [Min(0)] public int chestCoins = 1;
+        [Tooltip("Extra coins for a run with no deaths.")]
+        [Min(0)] public int deathlessExtraCoins = 1;
+
+        [Header("Pickups")]
+        public CoinDrop coinPrefab;
+        [Tooltip("What coin pickups land on.")]
+        public LayerMask groundMask = ~0;
+
+        public float TierCurve(int tier) => Mathf.Pow(tierRate, Mathf.Max(1, tier) - 1);
+
+        // Null for Boss: its loot table and definition decide.
+        public float? GearChance(EnemyRank rank)
+        {
+            int i = (int)rank;
+            if (rank == EnemyRank.Boss || gearChanceByRank == null || i >= gearChanceByRank.Length) return null;
+            return gearChanceByRank[i];
+        }
+
+        public float GoldMultiplier(EnemyRank rank)
+        {
+            if (goldByRank == null || goldByRank.Length == 0) return 1f;
+            return goldByRank[Mathf.Clamp((int)rank, 0, goldByRank.Length - 1)];
+        }
+
+        // Average Gold for a kill, before the spread.
+        public float GoldFor(EnemyRank rank, int tier) => goldBase * GoldMultiplier(rank) * TierCurve(tier);
+
+        // One kill's Gold with the spread, at least 1; 0 when the chance roll fails.
+        public int RollGold(EnemyRank rank, int tier)
+        {
+            if (Random.value >= goldChance) return 0;
+            float v = GoldFor(rank, tier) * Random.Range(1f - goldSpread, 1f + goldSpread);
+            return v <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(v));
+        }
+
+        public int ChestGold(int tier) => Mathf.RoundToInt(chestGoldKills * GoldFor(EnemyRank.Minor, tier));
+
+        public int ChestCoins(int deaths) => chestCoins + (deaths == 0 ? deathlessExtraCoins : 0);
+
+        // Coin of the best rarity the table can drop at the tier; null when that is Common.
+        public CurrencySO ChestCoin(LootTableSO table, int tier)
+        {
+            if (table == null || currencies == null) return null;
+            var odds = new float[5];
+            table.Odds(tier, odds);
+            int best = 0;
+            for (int i = odds.Length - 1; i > 0; i--) if (odds[i] > 0f) { best = i; break; }
+            var r = (Rarity)best;
+            if (r == Rarity.Mythic && !table.HasMythicItems()) r = table.MythicFallback(tier);
+            return currencies.CoinFor(r);
+        }
+
+        // Spawns a pickup carrying the amount; null when there is nothing to drop.
+        public CoinDrop SpawnCoins(Vector3 position, CurrencySO currency, int amount)
+        {
+            if (currency == null || amount <= 0) return null;
+            if (coinPrefab == null) { Debug.LogWarning($"[Economy] {name} has no coin prefab; run FPS0/Economy/Setup Economy."); return null; }
+            var at = Physics.Raycast(position + Vector3.up, Vector3.down, out var hit, 6f, groundMask, QueryTriggerInteraction.Ignore) ? hit.point : position;
+            var drop = Instantiate(coinPrefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            drop.Init(currency, amount);
+            return drop;
+        }
+    }
+}
