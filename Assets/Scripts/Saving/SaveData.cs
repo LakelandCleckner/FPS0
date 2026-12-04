@@ -26,6 +26,9 @@ namespace Combat.Saving
         public List<WeaponData> vaultWeapons = new List<WeaponData>();
         public List<ArmorData> vaultArmor = new List<ArmorData>();
 
+        [UnityEngine.Tooltip("Wallet amounts by currency id.")]
+        public List<AmountData> currencies = new List<AmountData>();
+
         public RunData runs = new RunData();
 
         // Items that didn't load (missing assets), kept as saved so they come back once the assets do.

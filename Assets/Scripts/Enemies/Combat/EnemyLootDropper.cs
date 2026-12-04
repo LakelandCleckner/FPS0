@@ -1,13 +1,17 @@
 using UnityEngine;
+using Combat.Economy;
 using Combat.Loot;
+using Combat.Progression;
 
 namespace Combat.Enemies
 {
-    // Rolls this enemy's loot table on death and drops the result at the body.
+    // On death: gear at the rank's chance (or the table's without economy settings), extra rolls, and Gold at the body.
     [RequireComponent(typeof(CombatantHealth))]
     public class EnemyLootDropper : MonoBehaviour
     {
         [SerializeField] private LootTableSO lootTable;
+        [Tooltip("Gear chance by rank and Gold drops. Empty = the table's drop chance and no Gold.")]
+        [SerializeField] private EconomySettingsSO economy;
         [Tooltip("Where the drop spawns. Empty = this object.")]
         [SerializeField] private Transform dropPoint;
 
@@ -15,11 +19,17 @@ namespace Combat.Enemies
         [SerializeField] private float extraDropSpread = 0.75f;
 
         private CombatantHealth health;
+        private EnemyDefinitionApplier definition;
         private LootTableSO tableOverride;
         private bool guaranteedDrop;
         private int extraDrops;
 
-        private void Awake() => health = GetComponent<CombatantHealth>();
+        private void Awake()
+        {
+            health = GetComponent<CombatantHealth>();
+            definition = GetComponentInParent<EnemyDefinitionApplier>();
+            if (definition == null) definition = transform.root.GetComponentInChildren<EnemyDefinitionApplier>(true);
+        }
 
         // Re-subscribed each life for pooled enemies.
         private void OnEnable() { if (health != null) health.OnDeath += HandleDeath; }
@@ -35,15 +45,24 @@ namespace Combat.Enemies
 
         private void HandleDeath()
         {
-            var table = tableOverride != null ? tableOverride : lootTable;
-            if (table == null) return;
             var at = dropPoint != null ? dropPoint : transform;
-            table.SpawnDrop(at.position, guaranteedDrop);
-            for (int i = 0; i < extraDrops; i++)
+            var rank = definition != null ? definition.Rank : EnemyRank.Minor;
+
+            var table = tableOverride != null ? tableOverride : lootTable;
+            if (table != null)
             {
-                Vector2 o = Random.insideUnitCircle * extraDropSpread;
-                table.SpawnDrop(at.position + new Vector3(o.x, 0f, o.y));
+                float? chance = economy != null ? economy.GearChance(rank) : null;
+                bool drops = guaranteedDrop || Random.value < (chance ?? table.dropChance);
+                if (drops) table.SpawnDrop(at.position, true);
+                for (int i = 0; i < extraDrops; i++)
+                {
+                    Vector2 o = Random.insideUnitCircle * extraDropSpread;
+                    table.SpawnDrop(at.position + new Vector3(o.x, 0f, o.y));
+                }
             }
+
+            if (economy != null && economy.currencies != null)
+                economy.SpawnCoins(at.position, economy.currencies.gold, economy.RollGold(rank, Tier.Current));
         }
     }
 }

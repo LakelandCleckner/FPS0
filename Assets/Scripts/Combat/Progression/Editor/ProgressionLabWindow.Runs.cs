@@ -78,6 +78,13 @@ namespace Combat.Progression.EditorTools
                 ? $"{Short(s.ClearXp(xpSettings, runPreviewTier, 1))}   deathless {Short(s.ClearXp(xpSettings, runPreviewTier, 0))}"
                 : "no XP settings");
             EditorGUILayout.LabelField("Chest drops", $"{s.ChestDrops(1)}   deathless {s.ChestDrops(0)}");
+            var eco = s.economy;
+            EditorGUILayout.LabelField("Chest Gold", eco != null ? eco.ChestGold(runPreviewTier).ToString("N0") : "no economy settings");
+            if (eco != null)
+            {
+                var coin = eco.ChestCoin(s.chestLoot, runPreviewTier);
+                EditorGUILayout.LabelField("Chest coin", coin != null ? $"{coin.DisplayName} x{eco.ChestCoins(1)}   deathless x{eco.ChestCoins(0)}" : "none (best rarity is Common)");
+            }
 
             using (new EditorGUI.DisabledScope(s.chestLoot == null))
                 if (GUILayout.Button(s.chestLoot != null ? "Roll the chest table in the Loot tab" : "No chest loot table"))

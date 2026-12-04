@@ -774,6 +774,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   lootTable: {fileID: 11400000, guid: 25be603a02a1e934392d259c03744a03, type: 2}
+  economy: {fileID: 11400000, guid: 410d568288e13ff4faa00db97eb113e4, type: 2}
   dropPoint: {fileID: 0}
   extraDropSpread: 0.75
 --- !u!114 &6583231121353774216

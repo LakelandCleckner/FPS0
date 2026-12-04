@@ -50,6 +50,7 @@ namespace Combat.Saving.EditorTools
             Fill(registry.archetypes, "Archetypes", log);
             Fill(registry.xpTypes, "XP types", log);
             Fill(registry.attributes, "Attributes", log);
+            Fill(registry.currencies, "Currencies", log);
 
             registry.Invalidate();
             EditorUtility.SetDirty(registry);

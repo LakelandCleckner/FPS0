@@ -1477,6 +1477,16 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""GrantCurrency"",
+                    ""type"": ""Button"",
+                    ""id"": ""0223e99b-1fe3-40f0-acc2-3b4db6cdd60f"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -2942,6 +2952,39 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""action"": ""StartRun"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt"",
+                    ""id"": ""1461dbdc-9039-48c4-88a2-d08c5eced4dd"",
+                    ""path"": ""OneModifier"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier"",
+                    ""id"": ""8aeb1efd-389f-4bba-9218-5d2c459b48bc"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""a77e731d-8327-4e9a-905a-32d1a70c67ed"",
+                    ""path"": ""<Keyboard>/g"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
                 }
             ]
         }
@@ -3030,6 +3073,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         m_Debug_TierUp = m_Debug.FindAction("TierUp", throwIfNotFound: true);
         m_Debug_TierDown = m_Debug.FindAction("TierDown", throwIfNotFound: true);
         m_Debug_StartRun = m_Debug.FindAction("StartRun", throwIfNotFound: true);
+        m_Debug_GrantCurrency = m_Debug.FindAction("GrantCurrency", throwIfNotFound: true);
     }
 
     ~@PlayerInputs()
@@ -3726,6 +3770,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
     private readonly InputAction m_Debug_TierUp;
     private readonly InputAction m_Debug_TierDown;
     private readonly InputAction m_Debug_StartRun;
+    private readonly InputAction m_Debug_GrantCurrency;
     /// <summary>
     /// Provides access to input actions defined in input action map "Debug".
     /// </summary>
@@ -3894,6 +3939,10 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @StartRun => m_Wrapper.m_Debug_StartRun;
         /// <summary>
+        /// Provides access to the underlying input action "Debug/GrantCurrency".
+        /// </summary>
+        public InputAction @GrantCurrency => m_Wrapper.m_Debug_GrantCurrency;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_Debug; }
@@ -4036,6 +4085,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @StartRun.started += instance.OnStartRun;
             @StartRun.performed += instance.OnStartRun;
             @StartRun.canceled += instance.OnStartRun;
+            @GrantCurrency.started += instance.OnGrantCurrency;
+            @GrantCurrency.performed += instance.OnGrantCurrency;
+            @GrantCurrency.canceled += instance.OnGrantCurrency;
         }
 
         /// <summary>
@@ -4164,6 +4216,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @StartRun.started -= instance.OnStartRun;
             @StartRun.performed -= instance.OnStartRun;
             @StartRun.canceled -= instance.OnStartRun;
+            @GrantCurrency.started -= instance.OnGrantCurrency;
+            @GrantCurrency.performed -= instance.OnGrantCurrency;
+            @GrantCurrency.canceled -= instance.OnGrantCurrency;
         }
 
         /// <summary>
@@ -4717,5 +4772,12 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnStartRun(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "GrantCurrency" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGrantCurrency(InputAction.CallbackContext context);
     }
 }

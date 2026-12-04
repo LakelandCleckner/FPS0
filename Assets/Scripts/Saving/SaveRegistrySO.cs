@@ -4,6 +4,7 @@ using UnityEngine;
 using Combat.Affixes;
 using Combat.Armor;
 using Combat.Attributes;
+using Combat.Economy;
 using Combat.Perks;
 using Combat.Progression;
 using Combat.Weapons;
@@ -24,6 +25,7 @@ namespace Combat.Saving
         public List<XpTypeSO> xpTypes = new List<XpTypeSO>();
         [Tooltip("Keyed by the attribute's stat id.")]
         public List<AttributeSO> attributes = new List<AttributeSO>();
+        public List<CurrencySO> currencies = new List<CurrencySO>();
 
         private Dictionary<string, WeaponSO> weaponIndex;
         private Dictionary<string, ArmorSO> armorIndex;
@@ -34,6 +36,7 @@ namespace Combat.Saving
         private Dictionary<string, WeaponArchetypeSO> archetypeIndex;
         private Dictionary<string, XpTypeSO> xpTypeIndex;
         private Dictionary<string, AttributeSO> attributeIndex;
+        private Dictionary<string, CurrencySO> currencyIndex;
 
         private void OnEnable() => Invalidate();
         private void OnValidate() => Invalidate();
@@ -52,6 +55,7 @@ namespace Combat.Saving
         public static string IdOf(WeaponArchetypeSO x) => x != null ? x.id : null;
         public static string IdOf(XpTypeSO x) => x != null ? x.id : null;
         public static string IdOf(AttributeSO x) => x != null && x.stat != null ? x.stat.id : null;
+        public static string IdOf(CurrencySO x) => x != null ? x.id : null;
 
         // ------------------------------------------------------------------ lookups (null when missing)
 
@@ -64,6 +68,7 @@ namespace Combat.Saving
         public WeaponArchetypeSO Archetype(string id) => Get(Ensure().archetypeIndex, id);
         public XpTypeSO XpType(string id) => Get(Ensure().xpTypeIndex, id);
         public AttributeSO Attribute(string id) => Get(Ensure().attributeIndex, id);
+        public CurrencySO Currency(string id) => Get(Ensure().currencyIndex, id);
 
         private static T Get<T>(Dictionary<string, T> index, string id) where T : class
             => !string.IsNullOrEmpty(id) && index.TryGetValue(id, out var x) ? x : null;
@@ -79,6 +84,7 @@ namespace Combat.Saving
             archetypeIndex = Index(archetypes, IdOf);
             xpTypeIndex = Index(xpTypes, IdOf);
             attributeIndex = Index(attributes, IdOf);
+            currencyIndex = Index(currencies, IdOf);
             weaponIndex = Index(weapons, IdOf);
             return this;
         }
@@ -110,6 +116,7 @@ namespace Combat.Saving
             Check("Archetype", archetypes, IdOf, issues);
             Check("XP type", xpTypes, IdOf, issues);
             Check("Attribute", attributes, IdOf, issues);
+            Check("Currency", currencies, IdOf, issues);
             return issues;
         }
 
