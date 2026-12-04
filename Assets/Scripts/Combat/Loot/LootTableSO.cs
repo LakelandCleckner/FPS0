@@ -28,10 +28,20 @@ namespace Combat.Loot
 
         [Header("Roll")]
         public RollMode rollMode = RollMode.Random;
-        [Tooltip("Mythic drops a hand-made Mythic from the pools; other rarities never pick one.")]
+        [Tooltip("Odds when the table has no rarity bands. Mythic drops a hand-made Mythic from the pools; other rarities never pick one.")]
         public RarityWeights rarity = RarityWeights.Default;
         [Tooltip("Tier drops roll for: item level from tier - 2 to tier, rarer drops toward the top. 0 = the current tier.")]
         [Min(0)] public int tier = 0;
+
+        [Header("Rarity bands")]
+        [Tooltip("Rarity bands by tier; they replace the weights above. Empty = the weights above at every tier.")]
+        public LootProgressionSO progression;
+        [Tooltip("Multiplier per rarity on the bands (0 = never drops from this table).")]
+        public RarityScale bandScale = RarityScale.One;
+        [Tooltip("Multiplier on the best rarity that can drop at the tier (reward chests). 1 = none.")]
+        [Min(0f)] public float topRarityBoost = 1f;
+        [Tooltip("Bands read this many tiers higher (reward chests). Item level stays at the tier.")]
+        [Min(0)] public int gateTierBonus = 0;
 
         [Header("Pools")]
         [Tooltip("Empty in the editor = every weapon in the project.")]
@@ -63,17 +73,18 @@ namespace Combat.Loot
 
             var allW = Resolve(weapons);
             var allA = Resolve(armor);
-            var r = rarity.Roll();
+            int atTier = RollTier;
+            var r = RollRarity(atTier);
 
             bool mythic = r == Rarity.Mythic;
             var w = allW.FindAll(d => d.mythic == mythic);
             var a = allA.FindAll(d => d.mythic == mythic);
 
-            // No hand-made Mythic to give: drop a Legendary instead.
+            // No hand-made Mythic to give: the best unlocked rarity below it instead.
             if (mythic && w.Count == 0 && a.Count == 0)
             {
-                if (!warnedNoMythic) { warnedNoMythic = true; Debug.LogWarning($"[Loot] {name} rolled Mythic but has no Mythic items; dropping Legendary."); }
-                r = Rarity.Legendary;
+                if (!warnedNoMythic) { warnedNoMythic = true; Debug.LogWarning($"[Loot] {name} rolled Mythic but has no Mythic items; dropping the best rarity below it."); }
+                r = MythicFallback(atTier);
                 w = allW.FindAll(d => !d.mythic);
                 a = allA.FindAll(d => !d.mythic);
             }
@@ -89,8 +100,34 @@ namespace Combat.Loot
             return true;
         }
 
+        // The table's tier, else the current one.
+        public int RollTier => tier > 0 ? tier : Tier.Current;
+
+        // Tier the rarity bands read: the roll tier plus the chest bonus.
+        public int GateTier(int atTier) => atTier + gateTierBonus;
+
+        // Rarity for a drop at a tier, from the bands when the table has them.
+        public Rarity RollRarity(int atTier)
+            => progression != null ? progression.Roll(bandScale, GateTier(atTier), topRarityBoost) : rarity.Roll();
+
+        // What a Mythic roll drops when the pools have no Mythic items.
+        public Rarity MythicFallback(int atTier)
+            => progression != null ? progression.HighestUnlocked(GateTier(atTier), Rarity.Legendary) : Rarity.Legendary;
+
+        public bool HasMythicItems() => Resolve(weapons).Exists(d => d.mythic) || Resolve(armor).Exists(d => d.mythic);
+
+        // Drop odds per rarity at a tier (0 to 1), Common to Mythic.
+        public void Odds(int atTier, float[] into)
+        {
+            if (progression != null) { progression.Odds(bandScale, GateTier(atTier), into, topRarityBoost); return; }
+            float total = rarity.common + rarity.uncommon + rarity.rare + rarity.legendary + rarity.mythic;
+            into[0] = rarity.common; into[1] = rarity.uncommon; into[2] = rarity.rare; into[3] = rarity.legendary; into[4] = rarity.mythic;
+            for (int i = 0; i < into.Length; i++) into[i] = total > 0f ? into[i] / total : 0f;
+            if (total <= 0f) into[0] = 1f;
+        }
+
         // Levels below the tier: Common and Uncommon roll evenly, Rare takes the better of two, Legendary and up are at the tier.
-        public int RollLevel(Rarity r) => RollLevel(r, tier > 0 ? tier : Tier.Current);
+        public int RollLevel(Rarity r) => RollLevel(r, RollTier);
 
         // Same roll at a given tier, for tools that simulate drops.
         public int RollLevel(Rarity r, int atTier)

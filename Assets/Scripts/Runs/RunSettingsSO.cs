@@ -55,6 +55,8 @@ namespace Combat.Runs
         [Min(0)] public int deathlessExtraDrops = 1;
         [Tooltip("What the reward chest rolls from, at the run tier.")]
         public Combat.Loot.LootTableSO chestLoot;
+        [Tooltip("Enemy drop table the Run Stone previews rarity odds from.")]
+        public Combat.Loot.LootTableSO enemyLoot;
 
         // Clear XP to the player: Minor kills at the tier (with the player's kill share), more for a deathless run.
         public float ClearXp(Combat.Progression.XpSettingsSO xp, int tier, int deaths)

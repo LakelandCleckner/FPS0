@@ -8,7 +8,7 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Creates the run settings, the Boss tier layer (from Miniboss), the chest loot table and the Dungeon scene (a copy of
+    // Creates the run settings, the Boss tier layer (from Miniboss), the chest loot table, the rarity gates and the Dungeon scene (a copy of
     // EncounterTest) with a RunManager, RunRooms, PlayerRespawn, RunRewards, RunDebugKeys, a boss health bar and the run HUD.
     // Safe to run again.
     public static class RunSetup
@@ -21,6 +21,8 @@ namespace Combat.Runs.EditorTools
         private const string BossTierPath = "Assets/GameData/Enemies/Modifiers/Tiers/Boss.asset";
         private const string DefaultLootPath = "Assets/GameData/Loot/LootTable_Default.asset";
         private const string ChestLootPath = Folder + "/RunChestLoot.asset";
+        private const string GatesPath = "Assets/GameData/Loot/LootProgression.asset";
+        private const float ChestTopBoost = 1.5f;
 
         [MenuItem("FPS0/Runs/Setup Runs", priority = 750)]
         private static void Run()
@@ -51,6 +53,7 @@ namespace Combat.Runs.EditorTools
 
             SetupBoss(settings, log);
             SetupChestLoot(settings, log);
+            SetupGates(settings, log);
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DungeonScene) == null)
             {
@@ -217,6 +220,48 @@ namespace Combat.Runs.EditorTools
                 settings.chestLoot = table;
                 EditorUtility.SetDirty(settings);
                 log.Add("Reward chest uses RunChestLoot.");
+            }
+        }
+
+        // Rarity bands on the enemy and chest tables; the chest boosts the best rarity. The Run Stone previews the enemy table.
+        private static void SetupGates(RunSettingsSO settings, List<string> log)
+        {
+            var gates = AssetDatabase.LoadAssetAtPath<LootProgressionSO>(GatesPath);
+            if (gates == null)
+            {
+                gates = ScriptableObject.CreateInstance<LootProgressionSO>();
+                AssetDatabase.CreateAsset(gates, GatesPath);
+                log.Add("Created " + GatesPath + ".");
+            }
+
+            var enemy = AssetDatabase.LoadAssetAtPath<LootTableSO>(DefaultLootPath);
+            if (enemy != null && enemy.progression == null)
+            {
+                enemy.progression = gates;
+                EditorUtility.SetDirty(enemy);
+                log.Add("LootTable_Default uses the rarity bands.");
+            }
+            var chest = settings.chestLoot;
+            if (chest != null && chest.progression == null)
+            {
+                chest.progression = gates;
+                EditorUtility.SetDirty(chest);
+                log.Add($"{chest.name} uses the rarity bands.");
+            }
+            // Chest: the enemy odds at the run tier, with a better chance at the best rarity; only while its boost is untouched.
+            if (chest != null && Mathf.Approximately(chest.topRarityBoost, 1f))
+            {
+                chest.topRarityBoost = ChestTopBoost;
+                chest.gateTierBonus = 0;
+                chest.bandScale = RarityScale.One;
+                EditorUtility.SetDirty(chest);
+                log.Add($"{chest.name}: same bands as enemies, best rarity x{ChestTopBoost}.");
+            }
+            if (settings.enemyLoot == null && enemy != null)
+            {
+                settings.enemyLoot = enemy;
+                EditorUtility.SetDirty(settings);
+                log.Add("Run Stone previews LootTable_Default.");
             }
         }
 
