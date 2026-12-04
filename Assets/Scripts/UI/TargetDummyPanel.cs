@@ -7,7 +7,7 @@ using Combat.Runs;
 
 namespace Combat.UI
 {
-    // Compact target dummy readout in the top-right corner: session stats, damage split, last direct hit, statuses and recent hits.
+    // Compact target dummy readout in the top-right corner: session stats, damage split, last direct hit, statuses, recent hits, time to kill and per weapon.
     // Shown while a dummy is in the scene and its readout is toggled on.
     [RequireComponent(typeof(RectTransform))]
     public class TargetDummyPanel : MonoBehaviour
@@ -43,7 +43,10 @@ namespace Combat.UI
         private readonly List<ListRow> recentRows = new List<ListRow>();
         private readonly List<Combat.Status.StatusSO> activeStatuses = new List<Combat.Status.StatusSO>();
         private TMP_Text lastDamage, lastFactors, lastBase;
-        private RectTransform statusList, recentList;
+        private RectTransform statusList, recentList, killList, weaponList;
+        private readonly List<ListRow> killRows = new List<ListRow>();
+        private readonly List<ListRow> weaponRows = new List<ListRow>();
+        private TMP_Text killHead;
         private float nextRefresh;
         private float rowHeight;
 
@@ -107,6 +110,52 @@ namespace Combat.UI
             FillLastHit(s);
             FillStatuses(d, s);
             FillRecent(s);
+            FillKill(d, s);
+            FillWeapons(s);
+        }
+
+        // Minor rank at highest cleared + 1: average DPS / best DPS, adjusted to each archetype's resistances.
+        private void FillKill(TargetDummy d, DummySession s)
+        {
+            int tier = TargetDummy.KillTier;
+            killHead.text = $"Kill T{tier} avg/best";
+            var arch = d.Archetypes;
+            int shown = Mathf.Max(1, arch.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                var row = i < killRows.Count ? killRows[i] : AddRow(killList, killRows, false);
+                var a = i < arch.Count ? arch[i] : null;
+                row.Go.SetActive(a != null || arch.Count == 0);
+                if (a == null) { row.Label.text = "No archetypes"; row.Value.text = ""; continue; }
+                float hp = d.HealthAt(a, tier);
+                float f = d.DamageFactorAgainst(a);
+                row.Label.text = a.StatSourceLabel;
+                row.Value.text = $"{Ttk(hp, s.AverageDps * f)}/{Ttk(hp, s.BestDps * f)}";
+            }
+            for (int i = shown; i < killRows.Count; i++) killRows[i].Go.SetActive(false);
+        }
+
+        private void FillWeapons(DummySession s)
+        {
+            var w = s.ByWeapon;
+            int shown = Mathf.Max(1, w.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                var row = i < weaponRows.Count ? weaponRows[i] : AddRow(weaponList, weaponRows, false);
+                row.Go.SetActive(true);
+                if (w.Count == 0) { row.Label.text = "None"; row.Value.text = ""; continue; }
+                row.Label.text = w[i].Name;
+                row.Value.text = $"{Num(w[i].Damage)} {Share(w[i].Damage, s.DirectDamage)}";
+            }
+            for (int i = shown; i < weaponRows.Count; i++) weaponRows[i].Go.SetActive(false);
+        }
+
+        // Seconds to kill, or "-" without damage.
+        private static string Ttk(float hp, float dps)
+        {
+            if (hp <= 0f || dps <= 0f) return "-";
+            float t = hp / dps;
+            return t >= 100f ? "99+" : t.ToString(t >= 10f ? "0" : "0.0");
         }
 
         private void FillLastHit(DummySession s)
@@ -264,6 +313,10 @@ namespace Combat.UI
             Heading(recentList, "Recent");
             for (int i = 0; i < DummySession.RecentCount; i++) AddRow(recentList, recentRows);
 
+            Columns("Kill", out killList, out weaponList);
+            killHead = Heading(killList, "Kill");
+            Heading(weaponList, "Per weapon");
+
             root.gameObject.SetActive(false);
         }
 
@@ -285,12 +338,13 @@ namespace Combat.UI
             return col;
         }
 
-        private void Heading(RectTransform col, string label)
+        private TMP_Text Heading(RectTransform col, string label)
         {
             var t = UIKit.Text(col, label, style, label, headSize, style.accent, heading: true);
             UIKit.Size(t, height: UIKit.LineHeight(headSize) + 2f);
             var rule = UIKit.Solid(col, "Rule", style.divider);
             UIKit.Size(rule, height: 1f);
+            return t;
         }
 
         private TMP_Text Row(RectTransform parent, string label, out TMP_Text labelText)
@@ -313,17 +367,20 @@ namespace Combat.UI
             Heading(root, label);
         }
 
-        // Swatch, label and value; pooled per list.
-        private ListRow AddRow(RectTransform parent, List<ListRow> into)
+        // Element icon, label and value; pooled per list.
+        private ListRow AddRow(RectTransform parent, List<ListRow> into, bool icon = true)
         {
             var row = new ListRow();
             var line = UIKit.Node(parent, "Row");
             UIKit.HStack(line, 2f);
             UIKit.Size(line, height: rowHeight);
             row.Go = line.gameObject;
-            row.Swatch = UIKit.Solid(line, "Icon", Color.white);
-            row.Swatch.preserveAspect = true;
-            UIKit.Size(row.Swatch, rowHeight, rowHeight);
+            if (icon)
+            {
+                row.Swatch = UIKit.Solid(line, "Icon", Color.white);
+                row.Swatch.preserveAspect = true;
+                UIKit.Size(row.Swatch, rowHeight, rowHeight);
+            }
             row.Label = UIKit.Text(line, "Label", style, "", textSize, style.textMuted);
             UIKit.Size(row.Label, flexWidth: 1f);
             row.Value = UIKit.Text(line, "Value", style, "-", textSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);

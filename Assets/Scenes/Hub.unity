@@ -316,6 +316,19 @@ MonoBehaviour:
   maxHealth: 5000
   refillDelay: 3
   window: 5
+  resistPreset: 0
+  archetypes:
+  - {fileID: 11400000, guid: 8fa0625f1cf517c419a1a444cfe9843d, type: 2}
+  - {fileID: 11400000, guid: f150ad1e4b4544ca86c39732f5aa8fc4, type: 2}
+  - {fileID: 11400000, guid: 3027274360ff4b568578412019dacbe0, type: 2}
+  damageTypes:
+  - {fileID: 11400000, guid: bb5cd7710169fec488edfdb57f9d8ade, type: 2}
+  - {fileID: 11400000, guid: 4e160728f4591b5449e17a7cceb05c43, type: 2}
+  - {fileID: 11400000, guid: 8337384683ac3314180ba08185f989f2, type: 2}
+  - {fileID: 11400000, guid: 912d69ba80026994590b8d44ba22f61c, type: 2}
+  - {fileID: 11400000, guid: 1b2eaa9ee1d78754f9e8def8f252f9e4, type: 2}
+  customResists: []
+  customGeneral: 0
 --- !u!1 &82426707
 GameObject:
   m_ObjectHideFlags: 0
@@ -1169,11 +1182,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   style: {fileID: 11400000, guid: 11f8fb84ae28be04cb6d108f753d4a35, type: 2}
-  panelWidth: 260
-  margin: 16
-  innerPadding: 10
-  headerSize: 12
-  rowSize: 13
+  colWidth: 70
+  colGap: 8
+  edgeGap: 8
+  pad: 4
+  textSize: 8
+  headSize: 7
   refreshInterval: 0.1
 --- !u!1 &604284272
 GameObject:
