@@ -1,11 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Combat.Affixes;
+using Combat.Armor;
 using Combat.Enemies;
 using Combat.Loot;
 using Combat.Perks;
+using Combat.Weapons;
 
 namespace Combat.Economy
 {
-    // Economy numbers: gear chance and Gold from enemies, and the run chest's currency. Built by Setup Economy.
+    // Economy numbers: gear chance and Gold from enemies, the run chest's currency and scrap. Built by Setup Economy.
     [CreateAssetMenu(fileName = "EconomySettings", menuName = "Combat/Economy/Economy Settings")]
     public class EconomySettingsSO : ScriptableObject
     {
@@ -33,6 +37,16 @@ namespace Combat.Economy
         [Min(0)] public int chestCoins = 1;
         [Tooltip("Extra coins for a run with no deaths.")]
         [Min(0)] public int deathlessExtraCoins = 1;
+
+        [Header("Scrap")]
+        [Tooltip("Gold for a Common item at level 1; x rate^(item level - 1) x the rarity multiplier.")]
+        [Min(0f)] public float scrapGoldBase = 10f;
+        [Tooltip("Scrap (and upgrade cost) multiplier by rarity: Common, Uncommon, Rare, Legendary, Mythic.")]
+        public float[] rarityMultiplier = { 1f, 2f, 4f, 8f, 16f };
+        [Tooltip("Coins of the item's rarity (Uncommon and up).")]
+        [Min(0)] public int scrapCoins = 1;
+        [Tooltip("Extra coins per greater affix.")]
+        [Min(0)] public int scrapCoinsPerGreater = 1;
 
         [Header("Pickups")]
         public CoinDrop coinPrefab;
@@ -81,6 +95,51 @@ namespace Combat.Economy
             var r = (Rarity)best;
             if (r == Rarity.Mythic && !table.HasMythicItems()) r = table.MythicFallback(tier);
             return currencies.CoinFor(r);
+        }
+
+        // What scrapping returns: Gold, plus coins of the item's rarity (none for Common).
+        public struct ScrapReturn
+        {
+            public int gold;
+            public CurrencySO coin;
+            public int coins;
+        }
+
+        public float RarityMultiplier(Rarity r)
+        {
+            if (rarityMultiplier == null || rarityMultiplier.Length == 0) return 1f;
+            return rarityMultiplier[Mathf.Clamp((int)r, 0, rarityMultiplier.Length - 1)];
+        }
+
+        // Weapons and armor; an empty return for anything else.
+        public ScrapReturn ScrapValue(object item)
+        {
+            var ret = new ScrapReturn();
+            Rarity rarity;
+            int level;
+            IReadOnlyList<AffixRoll> affixes;
+            if (item is WeaponInstance w) { rarity = w.Rarity; level = w.ItemLevel; affixes = w.Affixes; }
+            else if (item is ArmorInstance a) { rarity = a.Rarity; level = a.ItemLevel; affixes = a.Affixes; }
+            else return ret;
+
+            ret.gold = Mathf.Max(1, Mathf.RoundToInt(scrapGoldBase * TierCurve(level) * RarityMultiplier(rarity)));
+            ret.coin = currencies != null ? currencies.CoinFor(rarity) : null;
+            if (ret.coin != null)
+            {
+                int greater = 0;
+                if (affixes != null) foreach (var r in affixes) if (r != null && r.greater) greater++;
+                ret.coins = scrapCoins + greater * scrapCoinsPerGreater;
+            }
+            return ret;
+        }
+
+        // "+42 Gold, +1 Rare Coin".
+        public string Describe(ScrapReturn r)
+        {
+            string gold = currencies != null && currencies.gold != null ? currencies.gold.DisplayName : "Gold";
+            string s = "+" + PlayerWallet.Abbreviate(r.gold) + " " + gold;
+            if (r.coin != null && r.coins > 0) s += ", +" + r.coins + " " + r.coin.DisplayName;
+            return s;
         }
 
         // Spawns a pickup carrying the amount; null when there is nothing to drop.

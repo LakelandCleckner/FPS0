@@ -31,6 +31,15 @@ MonoBehaviour:
   chestGoldKills: 30
   chestCoins: 1
   deathlessExtraCoins: 1
+  scrapGoldBase: 10
+  rarityMultiplier:
+  - 1
+  - 2
+  - 4
+  - 8
+  - 16
+  scrapCoins: 1
+  scrapCoinsPerGreater: 1
   coinPrefab: {fileID: 3084355090758012325, guid: 24154875d44d1604180f48a5cdda050b, type: 3}
   groundMask:
     serializedVersion: 2
