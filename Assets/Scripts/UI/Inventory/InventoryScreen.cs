@@ -55,9 +55,9 @@ namespace Combat.UI
 
         [Header("Behaviour")]
         [SerializeField] private float messageTime = 2.5f;
-        [Tooltip("Seconds to hold delete on an item.")]
+        [Tooltip("Seconds to hold scrap on an item.")]
         [Min(0.1f)] [SerializeField] private float deleteHoldTime = 1f;
-        [Tooltip("Seconds to hold delete on items of Long Hold From rarity and up.")]
+        [Tooltip("Seconds to hold scrap on items of Long Hold From rarity and up.")]
         [Min(0.1f)] [SerializeField] private float longDeleteHoldTime = 2f;
         [SerializeField] private Rarity longHoldFrom = Rarity.Legendary;
 
@@ -104,7 +104,7 @@ namespace Combat.UI
         public object Shown { get; private set; }
         // Vault tab selection: pinned in the detail panel, and what Store and delete act on.
         public object Picked { get; private set; }
-        // Removed by the last delete, so its tile can flash red on the way out.
+        // Removed by the last scrap, so its tile can flash red on the way out.
         public object LastDeleted { get; private set; }
         public bool FullRebuild { get; private set; }
         public string Message { get; private set; } = "";
@@ -127,7 +127,7 @@ namespace Combat.UI
             }
         }
 
-        // What Store and delete act on: the hovered item, else the vault selection.
+        // What Store and scrap act on: the hovered item, else the vault selection.
         public object ActionTarget => Hovered ?? (Tab == InventoryTab.Vault ? Picked : null);
 
         // ------------------------------------------------------------------ lifecycle
@@ -312,9 +312,9 @@ namespace Combat.UI
             return first;
         }
 
-        // ------------------------------------------------------------------ store and delete
+        // ------------------------------------------------------------------ store and scrap
 
-        // Store moves the target between carried and vault; holding Delete removes it.
+        // Store moves the target between carried and vault; holding Delete scraps it.
         private void ItemKeys()
         {
             var item = ActionTarget;
@@ -325,9 +325,9 @@ namespace Combat.UI
             }
 
             if (input.UI.Delete.WasPressedThisFrame() && item != null && !CanDelete(item) && IsEquipped(item))
-                Say("Unequip it before deleting.");
+                Say("Unequip it before scrapping.");
 
-            // After a delete, the key must be let go before the next item can be held.
+            // After a scrap, the key must be let go before the next item can be held.
             if (waitRelease)
             {
                 if (!input.UI.Delete.IsPressed()) waitRelease = false;
@@ -402,11 +402,22 @@ namespace Combat.UI
             Request();
         }
 
+        // What scrapping the item returns; null without economy settings.
+        public EconomySettingsSO.ScrapReturn? ScrapValue(object item)
+        {
+            var eco = wallet != null ? wallet.Economy : null;
+            return eco != null ? eco.ScrapValue(item) : (EconomySettingsSO.ScrapReturn?)null;
+        }
+
+        // Scraps the item: removed, and its Gold and coins go to the wallet.
         public void Delete(object item)
         {
             ResetHold();
             waitRelease = true;
             if (!CanDelete(item)) return;
+            var eco = wallet != null ? wallet.Economy : null;
+            if (eco == null || eco.currencies == null) { Say("Scrapping is off: the wallet has no economy settings."); return; }
+            var value = eco.ScrapValue(item);
 
             bool gone = false;
             if (item is WeaponInstance w) gone = inventory.RemoveWeapon(w) || (vault != null && vault.RemoveWeapon(w));
@@ -417,7 +428,9 @@ namespace Combat.UI
             if (Hovered == item) Hovered = null;
             if (Shown == item) Shown = null;
             if (Picked == item) Picked = null;
-            Say("Deleted " + ItemText.Name(item));
+            wallet.Add(eco.currencies.gold, value.gold);
+            wallet.Add(value.coin, value.coins);
+            Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value));
         }
 
         // ------------------------------------------------------------------ actions

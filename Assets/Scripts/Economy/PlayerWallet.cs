@@ -9,12 +9,15 @@ namespace Combat.Economy
     public class PlayerWallet : MonoBehaviour
     {
         [SerializeField] private CurrencyDatabaseSO database;
+        [Tooltip("Scrap values. Empty = scrapping is off.")]
+        [SerializeField] private EconomySettingsSO economy;
 
         private readonly Dictionary<CurrencySO, int> amounts = new Dictionary<CurrencySO, int>();
 
         public event Action Changed;
 
         public CurrencyDatabaseSO Database => database;
+        public EconomySettingsSO Economy => economy;
         public IReadOnlyDictionary<CurrencySO, int> Amounts => amounts;
 
         public int Amount(CurrencySO currency) => currency != null && amounts.TryGetValue(currency, out var v) ? v : 0;
