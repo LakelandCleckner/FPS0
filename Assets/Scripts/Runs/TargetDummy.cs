@@ -36,6 +36,7 @@ namespace Combat.Runs
 
         public DummySession Session { get; private set; }
         public CombatantHealth Health => health;
+        public Combat.Status.StatusReceiver Statuses { get; private set; }
         public float Window => window;
         public float LastHit => Session.LastHit;
         public float RecentDamage => Session.RecentDamage;
@@ -50,6 +51,7 @@ namespace Combat.Runs
             if (prompt == "Use") prompt = "Show or hide readout";
             health = GetComponent<CombatantHealth>();
             stats = GetComponent<CombatantStats>();
+            Statuses = GetComponent<Combat.Status.StatusReceiver>();
             Session = new DummySession(window);
             Strip();
             applier = GetComponent<EnemyDefinitionApplier>();
@@ -99,6 +101,8 @@ namespace Combat.Runs
             bus = player.GetComponentInParent<WeaponEventBus>();
             if (bus == null) bus = player.GetComponentInChildren<WeaponEventBus>();
             if (bus == null) return;
+            var resolver = bus.GetComponentInChildren<Combat.Core.WeaponHitResolver>(true);
+            if (resolver != null) Session.Formula = resolver.Formula;
             bus.Subscribe(WeaponEventType.Hit, HandleHit, null, HitSourceMask.All);
             bus.Subscribe(WeaponEventType.ShotFired, HandleShot);
         }
