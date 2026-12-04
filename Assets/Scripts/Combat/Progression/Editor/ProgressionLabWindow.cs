@@ -320,7 +320,7 @@ namespace Combat.Progression.EditorTools
             int atTier = table.tier > 0 ? table.tier : simTier;
             for (int i = 0; i < simRolls; i++)
             {
-                var r = table.rarity.Roll();
+                var r = table.RollRarity(atTier);
                 int lv = table.RollLevel(r, atTier);
                 simLevels[lv] = simLevels.TryGetValue(lv, out int a) ? a + 1 : 1;
                 simRarity[r] = simRarity.TryGetValue(r, out int b) ? b + 1 : 1;

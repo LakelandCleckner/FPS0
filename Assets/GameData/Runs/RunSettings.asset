@@ -38,3 +38,4 @@ MonoBehaviour:
   rewardDrops: 3
   deathlessExtraDrops: 1
   chestLoot: {fileID: 11400000, guid: 8dd3b2bace51b0a4db9e0165205c0b95, type: 2}
+  enemyLoot: {fileID: 11400000, guid: 25be603a02a1e934392d259c03744a03, type: 2}

@@ -27,5 +27,7 @@ MonoBehaviour:
     legendary: 5
     mythic: 1
   tier: 0
+  progression: {fileID: 11400000, guid: df07122b29013b444b969bf08e7074d6, type: 2}
+  gateTierBonus: 0
   weapons: []
   armor: []

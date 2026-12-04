@@ -4,12 +4,14 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using Combat.Loot;
+using Combat.Perks;
 using Combat.Progression;
 using Combat.Runs;
 
 namespace Combat.UI
 {
-    // Run Stone panel: unlocked tiers, newest first, with enemy scaling and drop item levels. Start launches the selected tier.
+    // Run Stone panel: unlocked tiers, newest first, with enemy scaling, drop item levels and rarity odds. Start launches the selected tier.
     [RequireComponent(typeof(RectTransform))]
     public class TierPicker : MonoBehaviour
     {
@@ -17,7 +19,7 @@ namespace Combat.UI
 
         [Header("Layout")]
         [SerializeField] private float width = 640f;
-        [SerializeField] private float rowHeight = 64f;
+        [SerializeField] private float tierRowHeight = 80f;
         [SerializeField] private float footerHeight = 44f;
 
         public static TierPicker Active { get; private set; }
@@ -31,6 +33,9 @@ namespace Combat.UI
         private TMP_Text note;
         private TMP_Text hints;
         private int selected;
+        private readonly float[] odds = new float[LootProgressionSO.RarityCount];
+        private readonly float[] chestOdds = new float[LootProgressionSO.RarityCount];
+        private static readonly string[] Letters = { "C", "U", "R", "L", "M" };
 
         private void Awake() => Active = this;
 
@@ -182,7 +187,7 @@ namespace Combat.UI
             var s = style;
             var fill = UIKit.Box(list, "Tier " + tier, s, s.tile);
             UIKit.Shade(fill, s);
-            UIKit.Size(fill, height: rowHeight);
+            UIKit.Size(fill, height: tierRowHeight);
             var border = UIKit.Outline(fill.rectTransform, s, s.tileBorder);
 
             float inset = s.EdgeInset;
@@ -199,9 +204,12 @@ namespace Combat.UI
             }
 
             var enemies = UIKit.Text(fill.transform, "Enemies", s, EnemyLine(tier), s.smallSize, s.text, TextAlignmentOptions.MidlineRight);
-            UIKit.Anchor(enemies.rectTransform, new Vector2(0f, 0.5f), Vector2.one, new Vector2(180f, 0f), new Vector2(-18f, -6f));
+            UIKit.Anchor(enemies.rectTransform, new Vector2(0f, 0.64f), Vector2.one, new Vector2(180f, 0f), new Vector2(-18f, -6f));
             var drops = UIKit.Text(fill.transform, "Drops", s, DropLine(tier), s.smallSize, s.textMuted, TextAlignmentOptions.MidlineRight);
-            UIKit.Anchor(drops.rectTransform, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(180f, 6f), new Vector2(-18f, 0f));
+            UIKit.Anchor(drops.rectTransform, new Vector2(0f, 0.34f), new Vector2(1f, 0.64f), new Vector2(180f, 0f), new Vector2(-18f, 0f));
+            var rarity = UIKit.Text(fill.transform, "Rarity", s, RarityLine(tier), s.smallSize, s.textMuted, TextAlignmentOptions.MidlineRight);
+            rarity.richText = true;
+            UIKit.Anchor(rarity.rectTransform, Vector2.zero, new Vector2(1f, 0.34f), new Vector2(180f, 6f), new Vector2(-18f, 0f));
 
             var tile = fill.gameObject.AddComponent<UITile>();
             tile.Index = tier;
@@ -225,6 +233,42 @@ namespace Combat.UI
         }
 
         private static string Percent(float factor) => "+" + Mathf.RoundToInt((factor - 1f) * 100f) + "%";
+
+        // Best rarity enemies can drop, each unlocked rarity's odds, then the chest's best (coloured when it beats the enemies').
+        private string RarityLine(int tier)
+        {
+            var settings = RunManager.Active != null ? RunManager.Active.Settings : null;
+            var enemy = settings != null ? settings.enemyLoot : null;
+            if (enemy == null) return "";
+            enemy.Odds(tier, odds);
+            int best = Best(odds);
+            var sb = new System.Text.StringBuilder(160);
+            sb.Append(Colored((Rarity)best, ((Rarity)best).ToString())).Append("   ");
+            for (int i = 0; i < odds.Length; i++)
+            {
+                if (odds[i] <= 0f) continue;
+                float pct = odds[i] * 100f;
+                sb.Append(Colored((Rarity)i, Letters[i] + " " + (pct < 1f ? "<1" : Mathf.RoundToInt(pct).ToString()) + "%")).Append("  ");
+            }
+            var chest = settings.chestLoot;
+            if (chest != null)
+            {
+                chest.Odds(tier, chestOdds);
+                int cb = Best(chestOdds);
+                string label = "chest " + (Rarity)cb;
+                sb.Append(' ').Append(cb > best ? Colored((Rarity)cb, label) : label);
+            }
+            return sb.ToString().TrimEnd();
+        }
+
+        private static int Best(float[] o)
+        {
+            for (int i = o.Length - 1; i > 0; i--) if (o[i] > 0f) return i;
+            return 0;
+        }
+
+        private string Colored(Rarity r, string text)
+            => "<color=#" + ColorUtility.ToHtmlStringRGB(style.RarityColor(r)) + ">" + text + "</color>";
 
         private static string DropLine(int tier)
         {
