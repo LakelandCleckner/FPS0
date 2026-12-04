@@ -35,6 +35,13 @@ namespace Combat.Runs
             public int ShotId;
         }
 
+        public readonly struct WeaponShare
+        {
+            public readonly string Name;
+            public readonly float Damage;
+            public WeaponShare(string name, float damage) { Name = name; Damage = damage; }
+        }
+
         public const int RecentCount = 6;
 
         private static List<DamageFormulaLayer> defaultLayers;
@@ -47,6 +54,7 @@ namespace Combat.Runs
         private readonly Queue<(float time, float damage)> recent = new Queue<(float, float)>();
         private readonly HashSet<(IDamageSource, int)> shotsThatHit = new HashSet<(IDamageSource, int)>();
         private readonly List<TypeShare> byType = new List<TypeShare>();
+        private readonly List<WeaponShare> byWeapon = new List<WeaponShare>();
         private readonly float[] bySource = new float[3];
         private int lastHitFrame = -1;
 
@@ -68,6 +76,8 @@ namespace Combat.Runs
         // Damage of the last frame with a hit (pellets of one shot combine)
         public float LastHit { get; private set; }
         public IReadOnlyList<TypeShare> ByType => byType;
+        // Direct hit damage per weapon, by name
+        public IReadOnlyList<WeaponShare> ByWeapon => byWeapon;
 
         // Formula the player's resolver uses; null = the default layers.
         public DamageFormulaSO Formula { get; set; }
@@ -130,6 +140,7 @@ namespace Combat.Runs
             recent.Clear();
             shotsThatHit.Clear();
             byType.Clear();
+            byWeapon.Clear();
             for (int i = 0; i < bySource.Length; i++) bySource[i] = 0f;
             FirstHitTime = LastHitTime = -1f;
             Total = DirectDamage = BestDps = LastHit = critMultiplierSum = 0f;
@@ -170,6 +181,7 @@ namespace Combat.Runs
                 if (ctx.WasCrit) { Crits++; critMultiplierSum += ctx.CritMultiplier; }
                 if (ctx.BodyPartHit == BodyPart.Head) PrecisionHits++;
                 shotsThatHit.Add((ctx.DamageSource, ctx.Shot.ShotId));
+                AddWeapon(WeaponName(ctx.DamageSource), damage);
                 Explain(ctx);
             }
             if (ctx.SourceStatus != null)
@@ -257,6 +269,24 @@ namespace Combat.Runs
             };
             recentHead = (recentHead + 1) % RecentCount;
             if (recentStored < RecentCount) recentStored++;
+        }
+
+        private static string WeaponName(IDamageSource source)
+        {
+            if (source is WeaponDamageSource w && w.Weapon != null)
+                return string.IsNullOrEmpty(w.Weapon.displayName) ? w.Weapon.name : w.Weapon.displayName;
+            return source is Object o && o != null ? o.name : "Other";
+        }
+
+        private void AddWeapon(string name, float damage)
+        {
+            for (int i = 0; i < byWeapon.Count; i++)
+            {
+                if (byWeapon[i].Name != name) continue;
+                byWeapon[i] = new WeaponShare(name, byWeapon[i].Damage + damage);
+                return;
+            }
+            byWeapon.Add(new WeaponShare(name, damage));
         }
 
         private void AddType(DamageTypeSO type, float damage)

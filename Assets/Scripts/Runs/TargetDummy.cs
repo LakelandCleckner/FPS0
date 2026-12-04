@@ -6,6 +6,7 @@ using Combat.Core;
 using Combat.Enemies;
 using Combat.Events;
 using Combat.Interaction;
+using Combat.Progression;
 using Combat.Stats;
 
 namespace Combat.Runs
@@ -208,6 +209,54 @@ namespace Combat.Runs
         {
             float delta = value - c.GetBase(stat);
             if (!Mathf.Approximately(delta, 0f)) c.AddModifier(new StatModifier(stat, StatResolver.FLAT, delta), resistOwner);
+        }
+
+        // Tier the time to kill readout uses: highest cleared + 1.
+        public static int KillTier => (RunManager.Active != null ? RunManager.Active.HighestCleared : 0) + 1;
+
+        // An archetype's max health at a tier, Minor rank.
+        public float HealthAt(EnemyArchetypeSO arch, int tier)
+        {
+            var stat = health.MaxHealthStat;
+            if (arch == null || stat == null) return 0f;
+            float hp = BaseOf(arch, stat);
+            var scaling = Tier.Scaling;
+            return scaling != null ? hp * scaling.HealthFactor(tier) : hp;
+        }
+
+        // Session damage scaled from the dummy's preset resistances to an archetype's, as a factor of the total.
+        // Uses the preset's values, not live debuffs, so debuffs the player applies still count.
+        public float DamageFactorAgainst(EnemyArchetypeSO arch)
+        {
+            var s = Session;
+            if (arch == null || s.Total <= 0f) return 0f;
+            var taken = health.DefenseKeys != null ? health.DefenseKeys.damageTaken : null;
+            float gFrom = taken != null ? Mathf.Max(0f, 1f + PresetValue(taken)) : 1f;
+            float gTo = taken != null ? Mathf.Max(0f, 1f + BaseOf(arch, taken)) : 1f;
+            if (gFrom <= 0f) return 0f;
+            float sum = 0f;
+            foreach (var share in s.ByType)
+            {
+                var res = share.Type != null ? share.Type.resistanceStat : null;
+                float from = res != null ? Mathf.Max(0f, 1f - PresetValue(res)) : 1f;
+                float to = res != null ? Mathf.Max(0f, 1f - BaseOf(arch, res)) : 1f;
+                if (from > 0f) sum += share.Damage * to / from;
+            }
+            return sum * gTo / gFrom / s.Total;
+        }
+
+        // The dummy's value for a stat under its preset, without live debuffs.
+        private float PresetValue(StatDefinitionSO stat)
+        {
+            var arch = PresetArchetype;
+            if (arch != null) return BaseOf(arch, stat);
+            float v = stats.Container != null ? stats.Container.GetBase(stat) : stat.defaultValue;
+            if (resistPreset <= archetypes.Count) return v;
+            foreach (var a in customResists)
+                if (a != null && a.type != null && a.type.resistanceStat == stat) v += a.resist;
+            var taken = health.DefenseKeys != null ? health.DefenseKeys.damageTaken : null;
+            if (stat == taken) v -= customGeneral;
+            return v;
         }
 
         // An archetype's base for a stat: its own list, else its prefab's, else the stat's default.
