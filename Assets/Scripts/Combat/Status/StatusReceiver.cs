@@ -80,6 +80,13 @@ namespace Combat.Status
         // Ends every status now, lifting their stat changes.
         public void ClearStatuses() => ClearAllPools();
 
+        // Every status active now, for readouts. Clears the list first.
+        public void GetActive(List<StatusSO> into)
+        {
+            into.Clear();
+            foreach (var kv in pools) if (!kv.Value.Expired) into.Add(kv.Key);
+        }
+
         public int Stacks(StatusSO status) => status != null && pools.TryGetValue(status, out var p) && !p.Expired ? p.EntryCount : 0;
 
         public float Remaining(StatusSO status) => status != null && pools.TryGetValue(status, out var p) && !p.Expired ? p.Remaining : 0f;

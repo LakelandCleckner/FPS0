@@ -68,6 +68,16 @@ namespace Combat.Stats
                 health = GetComponent<CombatantHealth>();
         }
 
+        // Authored base for a stat; works on prefab assets too.
+        public bool TryGetBase(StatDefinitionSO stat, out float value)
+        {
+            value = 0f;
+            if (stat == null || baseStats == null) return false;
+            foreach (var b in baseStats)
+                if (b.stat == stat) { value = b.baseValue; return true; }
+            return false;
+        }
+
         public float Resolve(StatDefinitionSO stat)
             => container != null ? container.Resolve(stat) : (stat != null ? stat.defaultValue : 0f);
 

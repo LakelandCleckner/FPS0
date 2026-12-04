@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using Combat.Enemies;
 using Combat.Progression;
@@ -27,6 +28,11 @@ namespace Combat.Runs
         // Best tier cleared this session; the next one up is unlocked.
         public int HighestCleared { get; private set; }
 
+        // Started from a hub launch; its end returns to the hub.
+        public bool Launched { get; private set; }
+        // Scenes without run rooms (the hub) never start runs.
+        public bool HasRooms { get; private set; }
+
         public bool InRun => Current == State.Running || Current == State.Boss;
         // Cleared, with the player still in the boss room until they take the exit.
         public bool AwaitingExit { get; private set; }
@@ -48,18 +54,31 @@ namespace Combat.Runs
         {
             Active = this;
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
+            HasRooms = GetComponent<RunRooms>() != null;
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
+        }
+
+        // A frame after Start, so the save, HUD and respawn point are ready before a launched run begins.
+        private IEnumerator Start()
+        {
+            yield return null;
+            if (!HasRooms || !RunLaunch.TryTake(out int tier)) yield break;
+            if (StartRun(tier)) Launched = true;
+            else Debug.LogWarning($"[RunManager] Couldn't start launched tier {tier}; highest cleared is {HighestCleared}.");
         }
 
         private void OnDestroy() { if (Active == this) Active = null; }
         private void OnEnable() { if (xp != null) xp.KillAwarded += HandleKill; }
         private void OnDisable() { if (xp != null) xp.KillAwarded -= HandleKill; }
 
-        public bool CanStart(int tier) => !InRun && !AwaitingExit && tier >= 1 && tier <= HighestCleared + 1;
+        public bool IsUnlocked(int tier) => tier >= 1 && tier <= HighestCleared + 1;
+
+        public bool CanStart(int tier) => HasRooms && !InRun && !AwaitingExit && IsUnlocked(tier);
 
         public bool StartRun(int tier)
         {
             if (settings == null || !CanStart(tier)) return false;
+            Launched = false;
             RunTier = tier;
             Tier.Set(tier);
             TimeLeft = settings.timeLimit;
