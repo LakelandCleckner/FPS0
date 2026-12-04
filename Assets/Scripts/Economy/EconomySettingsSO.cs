@@ -1,9 +1,11 @@
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loot;
+using Combat.Perks;
 
 namespace Combat.Economy
 {
-    // Economy numbers: gear chance and Gold from enemies. Built by Setup Economy.
+    // Economy numbers: gear chance and Gold from enemies, and the run chest's currency. Built by Setup Economy.
     [CreateAssetMenu(fileName = "EconomySettings", menuName = "Combat/Economy/Economy Settings")]
     public class EconomySettingsSO : ScriptableObject
     {
@@ -23,6 +25,14 @@ namespace Combat.Economy
         [Range(0f, 1f)] public float goldSpread = 0.2f;
         [Tooltip("Tier curve: rate^(tier - 1). Same rate as the upgrade cost.")]
         [Min(1f)] public float tierRate = 1.08f;
+
+        [Header("Run chest")]
+        [Tooltip("Chest Gold, as this many average Minor kills at the run tier.")]
+        [Min(0f)] public float chestGoldKills = 30f;
+        [Tooltip("Coins of the best rarity the chest can drop at the tier.")]
+        [Min(0)] public int chestCoins = 1;
+        [Tooltip("Extra coins for a run with no deaths.")]
+        [Min(0)] public int deathlessExtraCoins = 1;
 
         [Header("Pickups")]
         public CoinDrop coinPrefab;
@@ -54,6 +64,23 @@ namespace Combat.Economy
             if (Random.value >= goldChance) return 0;
             float v = GoldFor(rank, tier) * Random.Range(1f - goldSpread, 1f + goldSpread);
             return v <= 0f ? 0 : Mathf.Max(1, Mathf.RoundToInt(v));
+        }
+
+        public int ChestGold(int tier) => Mathf.RoundToInt(chestGoldKills * GoldFor(EnemyRank.Minor, tier));
+
+        public int ChestCoins(int deaths) => chestCoins + (deaths == 0 ? deathlessExtraCoins : 0);
+
+        // Coin of the best rarity the table can drop at the tier; null when that is Common.
+        public CurrencySO ChestCoin(LootTableSO table, int tier)
+        {
+            if (table == null || currencies == null) return null;
+            var odds = new float[5];
+            table.Odds(tier, odds);
+            int best = 0;
+            for (int i = odds.Length - 1; i > 0; i--) if (odds[i] > 0f) { best = i; break; }
+            var r = (Rarity)best;
+            if (r == Rarity.Mythic && !table.HasMythicItems()) r = table.MythicFallback(tier);
+            return currencies.CoinFor(r);
         }
 
         // Spawns a pickup carrying the amount; null when there is nothing to drop.

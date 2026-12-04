@@ -33,6 +33,7 @@ namespace Combat.Economy.EditorTools
             SetupScene(db, log);
             var settings = Settings(db, CoinPrefab(log), log);
             SetupEnemyPrefabs(settings, log);
+            SetupRunSettings(settings, log);
 
             var issues = SaveSetup.Rebuild();
             log.Add("Save registry rebuilt" + (issues.Count == 0 ? "." : ", problems:\n" + string.Join("\n", issues)));
@@ -177,6 +178,20 @@ namespace Combat.Economy.EditorTools
             Object.DestroyImmediate(root);
             log.Add("Created " + CoinPath + ".");
             return saved.GetComponent<CoinDrop>();
+        }
+
+        // Every run settings asset without economy settings gets them, for the chest's Gold and coins.
+        private static void SetupRunSettings(EconomySettingsSO settings, List<string> log)
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:" + nameof(Combat.Runs.RunSettingsSO)))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var rs = AssetDatabase.LoadAssetAtPath<Combat.Runs.RunSettingsSO>(path);
+                if (rs == null || rs.economy != null) continue;
+                rs.economy = settings;
+                EditorUtility.SetDirty(rs);
+                log.Add("Economy settings on " + path + ".");
+            }
         }
 
         // ------------------------------------------------------------------ enemies

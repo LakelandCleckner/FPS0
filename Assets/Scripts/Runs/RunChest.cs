@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Economy;
 using Combat.Loot;
 
 namespace Combat.Runs
@@ -12,6 +13,8 @@ namespace Combat.Runs
 
         private LootTableSO table;
         private int drops;
+        private EconomySettingsSO economy;
+        private int tier, deaths;
         private Transform lidHinge;
         private bool opened;
         private float openTime = -1f;
@@ -20,7 +23,9 @@ namespace Combat.Runs
         public readonly List<ItemDrop> Spawned = new List<ItemDrop>();
 
         // Builds a chest from primitives under the parent, facing -Z local (toward the room's entrance).
-        public static RunChest Create(Transform parent, Vector3 localPosition, LootTableSO table, int drops, Color color)
+        // Economy (optional) adds Gold and a rarity coin for the run's tier and deaths.
+        public static RunChest Create(Transform parent, Vector3 localPosition, LootTableSO table, int drops, Color color,
+                                      EconomySettingsSO economy = null, int tier = 1, int deaths = 0)
         {
             var go = new GameObject("Reward Chest");
             go.transform.SetParent(parent, false);
@@ -30,6 +35,9 @@ namespace Combat.Runs
             var chest = go.AddComponent<RunChest>();
             chest.table = table;
             chest.drops = Mathf.Max(0, drops);
+            chest.economy = economy;
+            chest.tier = Mathf.Max(1, tier);
+            chest.deaths = deaths;
 
             Part(go.transform, "Body", new Vector3(0f, 0.35f, 0f), new Vector3(1.4f, 0.7f, 0.9f), color, true);
 
@@ -92,7 +100,26 @@ namespace Combat.Runs
                     Spawned.Add(drop);
                 }
             }
-            Debug.Log($"[RunChest] Opened: {Spawned.Count} drops.");
+            string coins = Currency();
+            Debug.Log($"[RunChest] Opened: {Spawned.Count} drops{coins}.");
+        }
+
+        // Gold and the rarity coin as pickups either side of the chest's front; they pull toward the player.
+        private string Currency()
+        {
+            if (economy == null || economy.currencies == null) return "";
+            int gold = economy.ChestGold(tier);
+            var coin = economy.ChestCoin(table, tier);
+            int count = coin != null ? economy.ChestCoins(deaths) : 0;
+            Coins(economy.currencies.gold, gold, new Vector3(-0.7f, 0f, -1.1f));
+            Coins(coin, count, new Vector3(0.7f, 0f, -1.1f));
+            return $", {gold} {(economy.currencies.gold != null ? economy.currencies.gold.DisplayName : "Gold")}" + (count > 0 ? $", {count} {coin.DisplayName}" : "");
+        }
+
+        private void Coins(CurrencySO currency, int amount, Vector3 local)
+        {
+            var c = economy.SpawnCoins(transform.TransformPoint(local), currency, amount);
+            if (c != null) c.transform.SetParent(transform.parent, true);
         }
 
         // Lid swings open over a short moment.

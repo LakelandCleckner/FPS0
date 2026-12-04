@@ -50,13 +50,15 @@ namespace Combat.Runs
         [Tooltip("Extra clear XP for a run with no deaths (0.25 = +25%).")]
         [Min(0f)] public float deathlessXpBonus = 0.25f;
         [Tooltip("Drops in the reward chest.")]
-        [Min(0)] public int rewardDrops = 3;
+        [Min(0)] public int rewardDrops = 5;
         [Tooltip("Extra drops for a run with no deaths.")]
         [Min(0)] public int deathlessExtraDrops = 1;
         [Tooltip("What the reward chest rolls from, at the run tier.")]
         public Combat.Loot.LootTableSO chestLoot;
         [Tooltip("Enemy drop table the Run Stone previews rarity odds from.")]
         public Combat.Loot.LootTableSO enemyLoot;
+        [Tooltip("Chest Gold and rarity coins. Empty = the chest drops gear only.")]
+        public Combat.Economy.EconomySettingsSO economy;
 
         // Clear XP to the player: Minor kills at the tier (with the player's kill share), more for a deathless run.
         public float ClearXp(Combat.Progression.XpSettingsSO xp, int tier, int deaths)
