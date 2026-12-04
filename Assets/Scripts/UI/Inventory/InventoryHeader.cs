@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using Combat.Economy;
 
 namespace Combat.UI
 {
@@ -24,12 +25,37 @@ namespace Combat.UI
             Tab(root, screen, "Vault", InventoryTab.Vault);
 
             UIKit.Spacer(root);
+            Currencies(root, screen);
 
             if (screen.View.Locked)
             {
                 var badge = UIKit.Box(root, "Locked", s, new Color(s.negative.r, s.negative.g, s.negative.b, 0.14f), true, s.negative, small: true);
                 UIKit.HStack(badge, 0f, UIKit.Pad(14f, 14f, 6f, 6f), TextAnchor.MiddleCenter);
                 UIKit.Text(badge.transform, "Text", s, "Loadout locked", s.labelSize + 1f, s.negative, TextAlignmentOptions.Center, heading: true);
+            }
+        }
+
+        // Gold always, then each other currency the player has, as a colour mark and amount.
+        private static void Currencies(RectTransform row, InventoryScreen screen)
+        {
+            var wallet = screen.Wallet;
+            var db = wallet != null ? wallet.Database : null;
+            if (db == null) return;
+            var s = screen.Style;
+
+            var node = UIKit.Node(row, "Currencies");
+            UIKit.HStack(node, s.gap * 1.6f, null, TextAnchor.MiddleRight);
+            foreach (var c in db.Sorted())
+            {
+                int amount = wallet.Amount(c);
+                if (amount <= 0 && c != db.gold) continue;
+
+                var chip = UIKit.Node(node, "Currency_" + c.DisplayName);
+                UIKit.HStack(chip, 6f, null, TextAnchor.MiddleLeft);
+                var mark = UIKit.Box(chip, "Mark", s, c.color, small: true);
+                if (c.icon != null) { mark.sprite = c.icon; mark.type = UnityEngine.UI.Image.Type.Simple; mark.preserveAspect = true; }
+                UIKit.Size(mark, 12f, 12f);
+                UIKit.Text(chip, "Amount", s, PlayerWallet.Abbreviate(amount), s.headingSize + 2f, amount > 0 ? s.text : s.textMuted, role: TextRole.Number);
             }
         }
 

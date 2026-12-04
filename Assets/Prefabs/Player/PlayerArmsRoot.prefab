@@ -1227,6 +1227,8 @@ GameObject:
   - component: {fileID: 981419240446868281}
   - component: {fileID: 1063168930511842724}
   - component: {fileID: 1484393401244464301}
+  - component: {fileID: 6738187528337567482}
+  - component: {fileID: 31452091248210456}
   m_Layer: 8
   m_Name: PlayerArmsRoot
   m_TagString: Player
@@ -1477,9 +1479,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   spawner: {fileID: 0}
-  enemyId: basic
-  variant: {fileID: 0}
-  variants: []
+  archetypes: []
+  layers: []
+  tiers:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   showOverlay: 1
   squads: []
   spawnDistance: 6
@@ -2376,6 +2381,34 @@ MonoBehaviour:
     lb: {x: -0.054343306, y: 0.06626797, z: 0.07123357}
     w: 0.18709138
   source: {fileID: 5535079229109002228}
+--- !u!114 &6738187528337567482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6041466214417116510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acc52ef27e5509b47ac499a9ae925ae6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  database: {fileID: 11400000, guid: 8c094b68ca35a6a42914585135500763, type: 2}
+--- !u!114 &31452091248210456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6041466214417116510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f528ddb60b260b947b0dcddf70641b96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  grantGold: 1000
+  grantCoins: 5
+  tierRate: 1.08
 --- !u!1 &6377282824227111301
 GameObject:
   m_ObjectHideFlags: 0
