@@ -7,7 +7,7 @@ using Combat.Runs;
 
 namespace Combat.UI
 {
-    // Compact target dummy readout in the top-right corner: two columns of session stats, then the damage split.
+    // Compact target dummy readout in the top-right corner: session stats, damage split, last direct hit, statuses and recent hits.
     // Shown while a dummy is in the scene and its readout is toggled on.
     [RequireComponent(typeof(RectTransform))]
     public class TargetDummyPanel : MonoBehaviour
@@ -25,10 +25,10 @@ namespace Combat.UI
         [Tooltip("Seconds between text refreshes.")]
         [Min(0f)] [SerializeField] private float refreshInterval = 0.1f;
 
-        private sealed class TypeRow
+        private sealed class ListRow
         {
             public GameObject Go;
-            public Image Swatch;
+            public Image Swatch;   // element icon
             public TMP_Text Label, Value;
         }
 
@@ -38,7 +38,12 @@ namespace Combat.UI
         private TMP_Text hits, shots, accuracy, critRate, critMult, precision, perShot;
         private TMP_Text direct, ticks, chains;
         private RectTransform typeList;
-        private readonly List<TypeRow> typeRows = new List<TypeRow>();
+        private readonly List<ListRow> typeRows = new List<ListRow>();
+        private readonly List<ListRow> statusRows = new List<ListRow>();
+        private readonly List<ListRow> recentRows = new List<ListRow>();
+        private readonly List<Combat.Status.StatusSO> activeStatuses = new List<Combat.Status.StatusSO>();
+        private TMP_Text lastDamage, lastFactors, lastBase;
+        private RectTransform statusList, recentList;
         private float nextRefresh;
         private float rowHeight;
 
@@ -87,15 +92,92 @@ namespace Combat.UI
             var types = s.ByType;
             for (int i = 0; i < types.Count; i++)
             {
-                var row = i < typeRows.Count ? typeRows[i] : AddTypeRow();
+                var row = i < typeRows.Count ? typeRows[i] : AddRow(typeList, typeRows);
                 row.Go.SetActive(true);
                 var t = types[i].Type;
                 row.Label.text = t != null ? t.displayName : "Untyped";
-                row.Swatch.color = t != null ? t.color : style.textMuted;
+                SetIcon(row.Swatch, t);
                 row.Value.text = Share(types[i].Damage, s.Total);
             }
             for (int i = types.Count; i < typeRows.Count; i++) typeRows[i].Go.SetActive(false);
+
+            FillLastHit(s);
+            FillStatuses(d, s);
+            FillRecent(s);
         }
+
+        private void FillLastHit(DummySession s)
+        {
+            if (!s.HasLastDirect) { lastDamage.text = "-"; lastFactors.text = ""; lastBase.text = "-"; return; }
+            var lt = s.LastDirectType;
+            string icon = lt != null && style.inlineIcons != null ? lt.InlineIcon() : "";
+            string type = lt == null ? "" : icon.Length > 0 ? icon : lt.displayName + " ";
+            lastDamage.text = type + Num(s.LastDirectDamage) + Tags(s.LastDirectCrit, s.LastDirectPrecision);
+            var sb = new System.Text.StringBuilder(64);
+            var f = s.LastFactors;
+            for (int i = 0; i < f.Count; i++)
+            {
+                if (i > 0) sb.Append("  ");
+                sb.Append(f[i].Name).Append(" x").Append(f[i].Value.ToString("0.00"));
+            }
+            lastFactors.text = f.Count > 0 ? sb.ToString() : "No multipliers";
+            lastBase.text = "~" + Num(s.LastDirectBase);
+        }
+
+        private void FillStatuses(TargetDummy d, DummySession s)
+        {
+            activeStatuses.Clear();
+            if (d.Statuses != null) d.Statuses.GetActive(activeStatuses);
+            int shown = Mathf.Max(1, activeStatuses.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                var row = i < statusRows.Count ? statusRows[i] : AddRow(statusList, statusRows);
+                row.Go.SetActive(true);
+                if (activeStatuses.Count == 0)
+                {
+                    SetIcon(row.Swatch, null, false);
+                    row.Label.text = "None";
+                    row.Value.text = "";
+                    continue;
+                }
+                var st = activeStatuses[i];
+                SetIcon(row.Swatch, st.damageType);
+                row.Label.text = $"{st.name} x{d.Statuses.Stacks(st)} {d.Statuses.Remaining(st):0.0}s";
+                float dmg = s.StatusDamage(st);
+                row.Value.text = dmg > 0f ? Num(dmg) : "-";
+            }
+            for (int i = shown; i < statusRows.Count; i++) statusRows[i].Go.SetActive(false);
+        }
+
+        private void FillRecent(DummySession s)
+        {
+            for (int i = 0; i < DummySession.RecentCount; i++)
+            {
+                var row = recentRows[i];
+                if (i >= s.RecentStored)
+                {
+                    SetIcon(row.Swatch, null, false);
+                    row.Label.text = i == 0 ? "None" : "";
+                    row.Value.text = "";
+                    continue;
+                }
+                var r = s.Recent(i);
+                SetIcon(row.Swatch, r.Type);
+                row.Label.text = r.Status != null ? r.Status.name : r.Source == HitSource.Chain ? "Chain" : "Hit";
+                row.Value.text = Num(r.Damage) + Tags(r.Crit, r.Precision);
+            }
+        }
+
+        // The type's icon in its colour; a plain block in its colour when it has no icon, nothing when hidden.
+        private void SetIcon(Image img, DamageTypeSO type, bool visible = true)
+        {
+            img.sprite = type != null ? type.icon : null;
+            img.color = !visible ? Color.clear : type != null ? type.color : style.textMuted;
+        }
+
+        // " C" for a crit, " P" for a precision hit
+        private static string Tags(bool crit, bool precision)
+            => (crit ? " C" : "") + (precision ? " P" : "");
 
         private static string Num(float v)
         {
@@ -161,6 +243,16 @@ namespace Combat.UI
             chains = Row(source, "Chains", out _);
             Heading(typeList, "Type");
 
+            Block("Last direct hit");
+            lastDamage = Row(root, "Damage", out _);
+            lastFactors = UIKit.Text(root, "Factors", style, "", headSize, style.textFaint, wrap: true);
+            lastBase = Row(root, "Base", out _);
+
+            Columns("Detail", out statusList, out recentList);
+            Heading(statusList, "Statuses");
+            Heading(recentList, "Recent");
+            for (int i = 0; i < DummySession.RecentCount; i++) AddRow(recentList, recentRows);
+
             root.gameObject.SetActive(false);
         }
 
@@ -202,20 +294,30 @@ namespace Combat.UI
             return value;
         }
 
-        private TypeRow AddTypeRow()
+        // Full-width heading between blocks.
+        private void Block(string label)
         {
-            var row = new TypeRow();
-            var line = UIKit.Node(typeList, "Type");
+            var gap = UIKit.Node(root, "Gap");
+            UIKit.Size(gap, height: 2f);
+            Heading(root, label);
+        }
+
+        // Swatch, label and value; pooled per list.
+        private ListRow AddRow(RectTransform parent, List<ListRow> into)
+        {
+            var row = new ListRow();
+            var line = UIKit.Node(parent, "Row");
             UIKit.HStack(line, 2f);
             UIKit.Size(line, height: rowHeight);
             row.Go = line.gameObject;
-            row.Swatch = UIKit.Solid(line, "Swatch", Color.white);
-            UIKit.Size(row.Swatch, 4f, 4f);
+            row.Swatch = UIKit.Solid(line, "Icon", Color.white);
+            row.Swatch.preserveAspect = true;
+            UIKit.Size(row.Swatch, rowHeight, rowHeight);
             row.Label = UIKit.Text(line, "Label", style, "", textSize, style.textMuted);
             UIKit.Size(row.Label, flexWidth: 1f);
             row.Value = UIKit.Text(line, "Value", style, "-", textSize, style.text, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             UIKit.Size(row.Value, flexWidth: 1f);
-            typeRows.Add(row);
+            into.Add(row);
             return row;
         }
     }

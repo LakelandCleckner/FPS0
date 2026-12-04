@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Events;
 using Combat.Sources;
 
 namespace Combat.Runs
@@ -15,6 +16,33 @@ namespace Combat.Runs
             public TypeShare(DamageTypeSO type, float damage) { Type = type; Damage = damage; }
         }
 
+        // One damage formula multiplier as it applied to a hit
+        public readonly struct Factor
+        {
+            public readonly string Name;
+            public readonly float Value;
+            public Factor(string name, float value) { Name = name; Value = value; }
+        }
+
+        public struct RecentHit
+        {
+            public float Damage;
+            public DamageTypeSO Type;
+            public HitSource Source;
+            public Combat.Status.StatusSO Status;
+            public bool Crit, Precision;
+            public IDamageSource From;
+            public int ShotId;
+        }
+
+        public const int RecentCount = 6;
+
+        private static List<DamageFormulaLayer> defaultLayers;
+
+        private readonly RecentHit[] recentHits = new RecentHit[RecentCount];
+        private int recentStored, recentHead;
+        private readonly List<Factor> lastFactors = new List<Factor>();
+        private readonly Dictionary<Combat.Status.StatusSO, float> statusDamage = new Dictionary<Combat.Status.StatusSO, float>();
         private readonly float window;
         private readonly Queue<(float time, float damage)> recent = new Queue<(float, float)>();
         private readonly HashSet<(IDamageSource, int)> shotsThatHit = new HashSet<(IDamageSource, int)>();
@@ -40,6 +68,26 @@ namespace Combat.Runs
         // Damage of the last frame with a hit (pellets of one shot combine)
         public float LastHit { get; private set; }
         public IReadOnlyList<TypeShare> ByType => byType;
+
+        // Formula the player's resolver uses; null = the default layers.
+        public DamageFormulaSO Formula { get; set; }
+
+        // Last direct hit, with the formula multipliers that applied to it
+        public bool HasLastDirect { get; private set; }
+        public float LastDirectDamage { get; private set; }
+        public DamageTypeSO LastDirectType { get; private set; }
+        public bool LastDirectCrit { get; private set; }
+        public bool LastDirectPrecision { get; private set; }
+        // Damage before the multipliers; approximate when a hit runs more than one damage effect
+        public float LastDirectBase { get; private set; }
+        public IReadOnlyList<Factor> LastFactors => lastFactors;
+
+        // Newest first; i below RecentStored.
+        public int RecentStored => recentStored;
+        public RecentHit Recent(int i) => recentHits[(recentHead - 1 - i + RecentCount * 2) % RecentCount];
+
+        public float StatusDamage(Combat.Status.StatusSO status)
+            => status != null && statusDamage.TryGetValue(status, out float d) ? d : 0f;
 
         private float critMultiplierSum;
 
@@ -87,6 +135,12 @@ namespace Combat.Runs
             Total = DirectDamage = BestDps = LastHit = critMultiplierSum = 0f;
             Hits = DirectHits = Crits = PrecisionHits = ShotsFired = 0;
             lastHitFrame = -1;
+            recentStored = recentHead = 0;
+            lastFactors.Clear();
+            statusDamage.Clear();
+            HasLastDirect = LastDirectCrit = LastDirectPrecision = false;
+            LastDirectDamage = LastDirectBase = 0f;
+            LastDirectType = null;
         }
 
         public void AddShot() => ShotsFired++;
@@ -116,12 +170,93 @@ namespace Combat.Runs
                 if (ctx.WasCrit) { Crits++; critMultiplierSum += ctx.CritMultiplier; }
                 if (ctx.BodyPartHit == BodyPart.Head) PrecisionHits++;
                 shotsThatHit.Add((ctx.DamageSource, ctx.Shot.ShotId));
+                Explain(ctx);
             }
+            if (ctx.SourceStatus != null)
+                statusDamage[ctx.SourceStatus] = StatusDamage(ctx.SourceStatus) + damage;
+            AddRecent(ctx);
 
             recent.Enqueue((now, damage));
             Trim();
             // Full windows only, so one opening hit can't set the record
             if (now - FirstHitTime >= window) BestDps = Mathf.Max(BestDps, RecentDamage / window);
+        }
+
+        // The formula's multipliers for this hit, read while the hit is live.
+        private void Explain(HitContext ctx)
+        {
+            var layers = Formula != null ? Formula.layers : (defaultLayers ??= DamageFormulaSO.DefaultLayers());
+            var mask = ctx.Source.ToMask();
+            var type = ctx.DamageType;
+            bool chain = ctx.ChainDepth > 0;
+            float product = 1f;
+            lastFactors.Clear();
+            for (int i = 0; i < layers.Count; i++)
+            {
+                var l = layers[i];
+                if (l == null || (l.appliesTo & mask) == 0) continue;
+                float f = l.layer == DamageLayer.Stat ? DamageFormulaSO.StatFactor(l, ctx, type)
+                                                      : DamageFormulaSO.Factor(l.layer, ctx, type, chain);
+                product *= f;
+                if (!Mathf.Approximately(f, 1f)) lastFactors.Add(new Factor(FactorName(l), f));
+            }
+            HasLastDirect = true;
+            LastDirectDamage = ctx.DamageDealt;
+            LastDirectType = type;
+            LastDirectCrit = ctx.WasCrit;
+            LastDirectPrecision = ctx.BodyPartHit == BodyPart.Head;
+            LastDirectBase = product > 0f ? ctx.DamageDealt / product : 0f;
+        }
+
+        private static string FactorName(DamageFormulaLayer l)
+        {
+            switch (l.layer)
+            {
+                case DamageLayer.Hitbox: return "Hitbox";
+                case DamageLayer.Crit: return "Crit";
+                case DamageLayer.Condition: return "Perks";
+                case DamageLayer.PelletShare: return "Pellet";
+                case DamageLayer.ElementIdentity: return "Element";
+                case DamageLayer.Precision: return "Precision";
+                case DamageLayer.RangeFalloff: return "Falloff";
+                case DamageLayer.ChainFalloff: return "Chain";
+                case DamageLayer.ElementDamage: return "Elem dmg";
+                case DamageLayer.Defense: return "Defense";
+                default: return l.Name;
+            }
+        }
+
+        // Pellets of one shot share a row.
+        private void AddRecent(HitContext ctx)
+        {
+            bool direct = ctx.Source == HitSource.Direct;
+            bool precision = direct && ctx.BodyPartHit == BodyPart.Head;
+            if (direct && recentStored > 0)
+            {
+                int last = (recentHead - 1 + RecentCount) % RecentCount;
+                var r = recentHits[last];
+                if (r.Source == HitSource.Direct && ReferenceEquals(r.From, ctx.DamageSource) && r.ShotId == ctx.Shot.ShotId)
+                {
+                    r.Damage += ctx.DamageDealt;
+                    r.Crit |= ctx.WasCrit;
+                    r.Precision |= precision;
+                    recentHits[last] = r;
+                    return;
+                }
+            }
+            recentHits[recentHead] = new RecentHit
+            {
+                Damage = ctx.DamageDealt,
+                Type = ctx.DamageType,
+                Source = ctx.Source,
+                Status = ctx.SourceStatus,
+                Crit = ctx.WasCrit,
+                Precision = precision,
+                From = ctx.DamageSource,
+                ShotId = ctx.Shot.ShotId
+            };
+            recentHead = (recentHead + 1) % RecentCount;
+            if (recentStored < RecentCount) recentStored++;
         }
 
         private void AddType(DamageTypeSO type, float damage)
