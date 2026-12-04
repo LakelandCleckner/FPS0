@@ -56,6 +56,9 @@ public class CombatantHealth : MonoBehaviour, IPoolable
         }
     }
     private float maxOverride;
+
+    public DefenseStatKeys DefenseKeys => defenseKeys;
+    public StatDefinitionSO MaxHealthStat => maxHealthStat;
     private const int OverrideVersion = int.MinValue + 1;
 
     // Body part of the most recent damage, so death reactions can tell a precision kill.

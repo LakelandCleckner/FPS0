@@ -47,6 +47,7 @@ namespace Combat.Runs.EditorTools
             if (created) Strip(scene);
             changed |= AddRoom(scene, log);
             changed |= AddDummy(scene, log);
+            changed |= FillDummy(scene, log);
             changed |= AddInteractor(scene, log);
             changed |= AddHud<InteractPrompt>(scene, "interact prompt", log);
             changed |= AddHud<TierPicker>(scene, "tier picker", log);
@@ -137,6 +138,38 @@ namespace Combat.Runs.EditorTools
             go.transform.SetPositionAndRotation(DummySpot, Quaternion.LookRotation(face));
             go.AddComponent<TargetDummy>();
             log.Add("Added the target dummy.");
+            return true;
+        }
+
+        // Every archetype and damage type in the project on the dummy, for its resistance presets.
+        private static bool FillDummy(Scene scene, List<string> log)
+        {
+            var dummies = BootstrapScenes.InScene<TargetDummy>(scene);
+            if (dummies.Count == 0) return false;
+            var so = new SerializedObject(dummies[0]);
+            bool changed = SetList<Combat.Enemies.EnemyArchetypeSO>(so.FindProperty("archetypes"));
+            changed |= SetList<Combat.Core.DamageTypeSO>(so.FindProperty("damageTypes"));
+            if (!changed) return false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            log.Add("Filled the target dummy's archetypes and damage types.");
+            return true;
+        }
+
+        // All assets of a type, by name; true when the list changed.
+        private static bool SetList<T>(SerializedProperty list) where T : Object
+        {
+            var all = new List<T>();
+            foreach (var guid in AssetDatabase.FindAssets("t:" + typeof(T).Name))
+            {
+                var a = AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guid));
+                if (a != null) all.Add(a);
+            }
+            all.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            bool same = list.arraySize == all.Count;
+            for (int i = 0; same && i < all.Count; i++) same = list.GetArrayElementAtIndex(i).objectReferenceValue == all[i];
+            if (same) return false;
+            list.arraySize = all.Count;
+            for (int i = 0; i < all.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = all[i];
             return true;
         }
 

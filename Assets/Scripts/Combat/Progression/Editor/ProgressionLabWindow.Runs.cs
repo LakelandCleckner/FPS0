@@ -124,6 +124,10 @@ namespace Combat.Progression.EditorTools
                 GUILayout.Label($"{Short(dummy.Health.CurrentHealth)} / {Short(dummy.Health.MaxHealth)}");
                 if (GUILayout.Button("Reset", GUILayout.Width(60))) dummy.ResetDummy();
             }
+            var presets = new string[dummy.PresetCount];
+            for (int i = 0; i < presets.Length; i++) presets[i] = dummy.PresetName(i);
+            int preset = EditorGUILayout.Popup("Resists", dummy.ResistPreset, presets);
+            if (preset != dummy.ResistPreset) dummy.ResistPreset = preset;
             EditorGUILayout.LabelField("Last hit", dummy.LastHit > 0f ? Short(dummy.LastHit) : "-");
             EditorGUILayout.LabelField($"Damage, last {dummy.Window:0.#} s", Short(dummy.RecentDamage));
             EditorGUILayout.LabelField("DPS", Short(dummy.Dps));
