@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Combat.Armor;
 using Combat.Attributes;
+using Combat.Economy;
 using Combat.Info;
 using Combat.Loadout;
 using Combat.Perks;
@@ -76,10 +77,11 @@ namespace Combat.UI
         private PlayerInputRouter input;
         private PlayerInventory inventory;
         private PlayerVault vault;
+        private PlayerWallet wallet;
         private object holdItem;
         private float held;
         private bool waitRelease;
-        private bool open, dirty = true, detailDirty, footerDirty, carriedDirty, building, previewBuilt, subscribed;
+        private bool open, dirty = true, detailDirty, footerDirty, carriedDirty, headerDirty, building, previewBuilt, subscribed;
         private float slotHoverClearAt = -1f;
         private float messageUntil;
 
@@ -87,6 +89,8 @@ namespace Combat.UI
         public StatSheetSO WeaponStatSheet => weaponStatSheet;
         public StatSheetSO CharacterStatSheet => characterStatSheet;
         public StatTooltip Tooltip => tooltip;
+        // Null in the edit-mode preview.
+        public PlayerWallet Wallet => wallet;
         public CombatantStats PlayerStats { get; private set; }
         public PlayerAttributes PlayerAttributes { get; private set; }
         public CombatantHealth PlayerHealth { get; private set; }
@@ -164,6 +168,7 @@ namespace Combat.UI
             loadout.EnsureInitialized();
             inventory = loadout.Inventory;
             vault = inventory != null ? inventory.GetComponent<PlayerVault>() : null;
+            wallet = inventory != null ? inventory.GetComponent<PlayerWallet>() : null;
             if (on)
             {
                 loadout.WeaponSlotChanged += HandleWeaponSlot;
@@ -171,6 +176,7 @@ namespace Combat.UI
                 loadout.LockChanged += HandleLock;
                 if (inventory != null) inventory.Changed += MarkDirty;
                 if (vault != null) vault.Changed += MarkDirty;
+                if (wallet != null) wallet.Changed += HandleWallet;
             }
             else
             {
@@ -179,8 +185,11 @@ namespace Combat.UI
                 loadout.LockChanged -= HandleLock;
                 if (inventory != null) inventory.Changed -= MarkDirty;
                 if (vault != null) vault.Changed -= MarkDirty;
+                if (wallet != null) wallet.Changed -= HandleWallet;
             }
         }
+
+        private void HandleWallet() => headerDirty = true;
 
         private void HandleWeaponSlot(int slot, WeaponInstance a, WeaponInstance b) => MarkDirty();
         private void HandleArmorSlot(ArmorSlotSO slot, ArmorInstance a, ArmorInstance b) => MarkDirty();
@@ -232,6 +241,7 @@ namespace Combat.UI
             if (dirty) RebuildAll();
             else
             {
+                if (headerDirty) { headerDirty = false; Build(header); }
                 if (detailDirty) RebuildDetail();
                 if (footerDirty) RebuildFooter();
                 if (carriedDirty && carriedPanel != null) carriedPanel.Rebuild(this);
@@ -724,7 +734,7 @@ namespace Combat.UI
 
         private void RebuildAll()
         {
-            dirty = detailDirty = footerDirty = false;
+            dirty = detailDirty = footerDirty = headerDirty = false;
             if (style == null) return;
 
             if (Application.isPlaying) view.FromLoadout(loadout);

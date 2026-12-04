@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Combat.Armor;
 using Combat.Attributes;
+using Combat.Economy;
 using Combat.Loadout;
 using Combat.Loot;
 using Combat.Progression;
@@ -29,6 +30,7 @@ namespace Combat.Saving
         private PlayerLoadout loadout;
         private PlayerInventory inventory;
         private PlayerVault vault;
+        private PlayerWallet wallet;
         private RunManager run;
 
         // Last loaded or saved data; sections with no component in this scene carry over unchanged.
@@ -65,6 +67,7 @@ namespace Combat.Saving
             loadout = FindFirstObjectByType<PlayerLoadout>();
             inventory = loadout != null && loadout.Inventory != null ? loadout.Inventory : FindFirstObjectByType<PlayerInventory>();
             vault = FindFirstObjectByType<PlayerVault>();
+            wallet = FindFirstObjectByType<PlayerWallet>();
 
             Slot = SaveFiles.ActiveSlot;
             var result = SaveFiles.Read(Slot, out var data, out var problem);
@@ -200,6 +203,20 @@ namespace Combat.Saving
                 foreach (var a in vault.Armor) d.vaultArmor.Add(ItemSaves.ToData(a));
             }
 
+            if (wallet != null)
+            {
+                // Amounts of currencies that didn't load stay in the save.
+                var reg = registry != null ? registry : SaveRegistry.Active;
+                var kept = d.currencies.FindAll(c => reg == null || reg.Currency(c.id) == null);
+                d.currencies.Clear();
+                foreach (var kv in wallet.Amounts)
+                {
+                    string id = SaveRegistrySO.IdOf(kv.Key);
+                    if (!string.IsNullOrEmpty(id) && kv.Value > 0) d.currencies.Add(new AmountData { id = id, amount = kv.Value });
+                }
+                d.currencies.AddRange(kept);
+            }
+
             if (run != null) d.runs.highestCleared = run.HighestCleared;
             return d;
         }
@@ -303,6 +320,14 @@ namespace Combat.Saving
                     else Debug.LogWarning($"[Save] Archetype '{m.id}' not found; its mastery is skipped.", this);
                 }
 
+            if (wallet != null && reg != null)
+                foreach (var c in data.currencies)
+                {
+                    var currency = reg.Currency(c.id);
+                    if (currency != null) wallet.Set(currency, c.amount);
+                    else Debug.LogWarning($"[Save] Currency '{c.id}' not found; its {c.amount} stay in the save.", this);
+                }
+
             if (run != null) run.SetHighestCleared(data.runs.highestCleared);
         }
 
@@ -332,6 +357,7 @@ namespace Combat.Saving
             if (on) ItemDrop.Collected += HandleCollected; else ItemDrop.Collected -= HandleCollected;
             if (inventory != null) { if (on) inventory.Changed += MarkDirty; else inventory.Changed -= MarkDirty; }
             if (vault != null) { if (on) vault.Changed += MarkDirty; else vault.Changed -= MarkDirty; }
+            if (wallet != null) { if (on) wallet.Changed += MarkDirty; else wallet.Changed -= MarkDirty; }
             if (attributes != null) { if (on) attributes.Changed += MarkDirty; else attributes.Changed -= MarkDirty; }
             if (loadout != null)
             {

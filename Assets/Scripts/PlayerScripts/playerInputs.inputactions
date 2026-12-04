@@ -1391,6 +1391,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "GrantCurrency",
+                    "type": "Button",
+                    "id": "0223e99b-1fe3-40f0-acc2-3b4db6cdd60f",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -2854,6 +2864,39 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "StartRun",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt",
+                    "id": "1461dbdc-9039-48c4-88a2-d08c5eced4dd",
+                    "path": "OneModifier",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "GrantCurrency",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier",
+                    "id": "8aeb1efd-389f-4bba-9218-5d2c459b48bc",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "GrantCurrency",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "a77e731d-8327-4e9a-905a-32d1a70c67ed",
+                    "path": "<Keyboard>/g",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "GrantCurrency",
                     "isComposite": false,
                     "isPartOfComposite": true
                 }
