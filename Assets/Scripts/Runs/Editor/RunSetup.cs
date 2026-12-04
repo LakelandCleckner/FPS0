@@ -22,7 +22,7 @@ namespace Combat.Runs.EditorTools
         private const string DefaultLootPath = "Assets/GameData/Loot/LootTable_Default.asset";
         private const string ChestLootPath = Folder + "/RunChestLoot.asset";
         private const string GatesPath = "Assets/GameData/Loot/LootProgression.asset";
-        private const int ChestGateBonus = 2;
+        private const float ChestTopBoost = 1.5f;
 
         [MenuItem("FPS0/Runs/Setup Runs", priority = 750)]
         private static void Run()
@@ -223,7 +223,7 @@ namespace Combat.Runs.EditorTools
             }
         }
 
-        // Rarity gates on the enemy and chest tables; the chest reads them 2 tiers higher. The Run Stone previews the enemy table.
+        // Rarity bands on the enemy and chest tables; the chest boosts the best rarity. The Run Stone previews the enemy table.
         private static void SetupGates(RunSettingsSO settings, List<string> log)
         {
             var gates = AssetDatabase.LoadAssetAtPath<LootProgressionSO>(GatesPath);
@@ -239,15 +239,23 @@ namespace Combat.Runs.EditorTools
             {
                 enemy.progression = gates;
                 EditorUtility.SetDirty(enemy);
-                log.Add("LootTable_Default uses the rarity gates.");
+                log.Add("LootTable_Default uses the rarity bands.");
             }
             var chest = settings.chestLoot;
             if (chest != null && chest.progression == null)
             {
                 chest.progression = gates;
-                chest.gateTierBonus = ChestGateBonus;
                 EditorUtility.SetDirty(chest);
-                log.Add($"{chest.name} uses the rarity gates, {ChestGateBonus} tiers higher.");
+                log.Add($"{chest.name} uses the rarity bands.");
+            }
+            // Chest: the enemy odds at the run tier, with a better chance at the best rarity; only while its boost is untouched.
+            if (chest != null && Mathf.Approximately(chest.topRarityBoost, 1f))
+            {
+                chest.topRarityBoost = ChestTopBoost;
+                chest.gateTierBonus = 0;
+                chest.bandScale = RarityScale.One;
+                EditorUtility.SetDirty(chest);
+                log.Add($"{chest.name}: same bands as enemies, best rarity x{ChestTopBoost}.");
             }
             if (settings.enemyLoot == null && enemy != null)
             {

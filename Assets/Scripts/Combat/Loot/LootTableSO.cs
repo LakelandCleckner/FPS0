@@ -28,15 +28,19 @@ namespace Combat.Loot
 
         [Header("Roll")]
         public RollMode rollMode = RollMode.Random;
-        [Tooltip("Mythic drops a hand-made Mythic from the pools; other rarities never pick one.")]
+        [Tooltip("Odds when the table has no rarity bands. Mythic drops a hand-made Mythic from the pools; other rarities never pick one.")]
         public RarityWeights rarity = RarityWeights.Default;
         [Tooltip("Tier drops roll for: item level from tier - 2 to tier, rarer drops toward the top. 0 = the current tier.")]
         [Min(0)] public int tier = 0;
 
-        [Header("Rarity gates")]
-        [Tooltip("Rarity unlocks by tier. Empty = the weights above at every tier.")]
+        [Header("Rarity bands")]
+        [Tooltip("Rarity bands by tier; they replace the weights above. Empty = the weights above at every tier.")]
         public LootProgressionSO progression;
-        [Tooltip("Gates read this many tiers higher (reward chests). Item level stays at the tier.")]
+        [Tooltip("Multiplier per rarity on the bands (0 = never drops from this table).")]
+        public RarityScale bandScale = RarityScale.One;
+        [Tooltip("Multiplier on the best rarity that can drop at the tier (reward chests). 1 = none.")]
+        [Min(0f)] public float topRarityBoost = 1f;
+        [Tooltip("Bands read this many tiers higher (reward chests). Item level stays at the tier.")]
         [Min(0)] public int gateTierBonus = 0;
 
         [Header("Pools")]
@@ -99,12 +103,12 @@ namespace Combat.Loot
         // The table's tier, else the current one.
         public int RollTier => tier > 0 ? tier : Tier.Current;
 
-        // Tier the rarity gates read: the roll tier plus the chest bonus.
+        // Tier the rarity bands read: the roll tier plus the chest bonus.
         public int GateTier(int atTier) => atTier + gateTierBonus;
 
-        // Rarity for a drop at a tier, through the gates when the table has them.
+        // Rarity for a drop at a tier, from the bands when the table has them.
         public Rarity RollRarity(int atTier)
-            => progression != null ? progression.Roll(rarity, GateTier(atTier)) : rarity.Roll();
+            => progression != null ? progression.Roll(bandScale, GateTier(atTier), topRarityBoost) : rarity.Roll();
 
         // What a Mythic roll drops when the pools have no Mythic items.
         public Rarity MythicFallback(int atTier)
@@ -115,7 +119,7 @@ namespace Combat.Loot
         // Drop odds per rarity at a tier (0 to 1), Common to Mythic.
         public void Odds(int atTier, float[] into)
         {
-            if (progression != null) { progression.Odds(rarity, GateTier(atTier), into); return; }
+            if (progression != null) { progression.Odds(bandScale, GateTier(atTier), into, topRarityBoost); return; }
             float total = rarity.common + rarity.uncommon + rarity.rare + rarity.legendary + rarity.mythic;
             into[0] = rarity.common; into[1] = rarity.uncommon; into[2] = rarity.rare; into[3] = rarity.legendary; into[4] = rarity.mythic;
             for (int i = 0; i < into.Length; i++) into[i] = total > 0f ? into[i] / total : 0f;

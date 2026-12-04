@@ -234,7 +234,7 @@ namespace Combat.UI
 
         private static string Percent(float factor) => "+" + Mathf.RoundToInt((factor - 1f) * 100f) + "%";
 
-        // Best rarity enemies can drop, each unlocked rarity's odds, then the chest's best (coloured when it beats the enemies').
+        // Best rarity enemies can drop, each rarity's odds, then the chest's chance at its best rarity.
         private string RarityLine(int tier)
         {
             var settings = RunManager.Active != null ? RunManager.Active.Settings : null;
@@ -255,8 +255,8 @@ namespace Combat.UI
             {
                 chest.Odds(tier, chestOdds);
                 int cb = Best(chestOdds);
-                string label = "chest " + (Rarity)cb;
-                sb.Append(' ').Append(cb > best ? Colored((Rarity)cb, label) : label);
+                float cp = chestOdds[cb] * 100f;
+                sb.Append(" chest ").Append(Colored((Rarity)cb, (Rarity)cb + " " + (cp < 1f ? "<1" : Mathf.RoundToInt(cp).ToString()) + "%"));
             }
             return sb.ToString().TrimEnd();
         }
