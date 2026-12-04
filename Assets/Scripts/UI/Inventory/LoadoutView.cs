@@ -62,7 +62,7 @@ namespace Combat.UI
             Locked = loadout.IsLocked;
         }
 
-        // Rolls fresh instances; the screen keeps the result so a preview doesn't reroll on every rebuild.
+        // Fresh instances (perks roll); the screen keeps the result so a preview doesn't reroll on every rebuild.
         public void FromStarting(StartingLoadoutSO start, IList<ArmorSlotSO> slots)
         {
             Clear();
@@ -73,22 +73,22 @@ namespace Combat.UI
             var mode = start.rollMode;
             if (start.equipped != null)
                 for (int i = 0; i < start.equipped.Length && i < Weapons.Length; i++)
-                    if (start.equipped[i] != null) Weapons[i] = new WeaponInstance(start.equipped[i], mode, start.RollRarity(), start.itemLevel);
+                    if (start.equipped[i] != null) Weapons[i] = new WeaponInstance(start.equipped[i], mode, start.rarity, start.itemLevel);
 
-            foreach (var w in start.carried) if (w != null) CarriedWeapons.Add(new WeaponInstance(w, mode, start.RollRarity(), start.itemLevel));
+            foreach (var w in start.carried) if (w != null) CarriedWeapons.Add(new WeaponInstance(w, mode, start.rarity, start.itemLevel));
 
             foreach (var a in start.equippedArmor)
             {
                 if (a == null) continue;
                 int idx = ArmorSlots.IndexOf(a.slot);
-                if (idx >= 0 && Armor[idx] == null) Armor[idx] = new ArmorInstance(a, mode, start.RollRarity(), start.itemLevel);
-                else CarriedArmor.Add(new ArmorInstance(a, mode, start.RollRarity(), start.itemLevel));
+                if (idx >= 0 && Armor[idx] == null) Armor[idx] = new ArmorInstance(a, mode, start.rarity, start.itemLevel);
+                else CarriedArmor.Add(new ArmorInstance(a, mode, start.rarity, start.itemLevel));
             }
-            foreach (var a in start.carriedArmor) if (a != null) CarriedArmor.Add(new ArmorInstance(a, mode, start.RollRarity(), start.itemLevel));
+            foreach (var a in start.carriedArmor) if (a != null) CarriedArmor.Add(new ArmorInstance(a, mode, start.rarity, start.itemLevel));
 
             // Sample vault so the vault tab has something to lay out.
-            foreach (var w in start.carried) if (w != null) VaultWeapons.Add(new WeaponInstance(w, mode, start.RollRarity(), start.itemLevel));
-            foreach (var a in start.carriedArmor) if (a != null) VaultArmor.Add(new ArmorInstance(a, mode, start.RollRarity(), start.itemLevel));
+            foreach (var w in start.carried) if (w != null) VaultWeapons.Add(new WeaponInstance(w, mode, start.rarity, start.itemLevel));
+            foreach (var a in start.carriedArmor) if (a != null) VaultArmor.Add(new ArmorInstance(a, mode, start.rarity, start.itemLevel));
         }
 
         public void Clear()
