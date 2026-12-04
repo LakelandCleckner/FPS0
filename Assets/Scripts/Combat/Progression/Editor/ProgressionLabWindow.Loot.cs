@@ -7,7 +7,7 @@ using Combat.Runs;
 
 namespace Combat.Progression.EditorTools
 {
-    // Loot tab: a table's rarity odds by tier, its rarity gates, and simulated drops.
+    // Loot tab: a table's rarity odds by tier, the rarity bands and its multipliers, and simulated drops.
     public partial class ProgressionLabWindow
     {
         private const int OddsTiers = 50;
@@ -26,7 +26,7 @@ namespace Combat.Progression.EditorTools
         private readonly float[] lootOdds = new float[LootProgressionSO.RarityCount];
         private Vector2 oddsScroll;
         private bool gatesOpen = true;
-        private SerializedObject gatesSo;
+        private SerializedObject gatesSo, tableSo;
         private LootTableSO mythicTable;
         private bool mythicItems;
 
@@ -62,54 +62,73 @@ namespace Combat.Progression.EditorTools
         private string Describe(LootTableSO t)
         {
             string tier = t.tier > 0 ? $"Always rolls at tier {t.tier}." : "Rolls at the current tier.";
-            if (t.progression == null) return tier + " Not gated: the same rarity odds at every tier.";
-            string bonus = t.gateTierBonus > 0 ? $", read {t.gateTierBonus} tiers higher (chest)" : "";
+            if (t.progression == null) return tier + " No rarity bands: the same rarity odds at every tier.";
+            string bonus = t.gateTierBonus > 0 ? $", read {t.gateTierBonus} tiers higher" : "";
+            if (t.topRarityBoost != 1f) bonus += $", best rarity x{t.topRarityBoost:0.##}";
             string mythic = MythicItems() ? "" : " No Mythic items, so Mythic rolls drop the best rarity below it.";
-            return $"{tier} Gated by {t.progression.name}{bonus}; item level stays at the tier.{mythic}";
+            return $"{tier} Rarity from the bands in {t.progression.name}{bonus}; item level stays at the tier.{mythic}";
         }
 
-        // ------------------------------------------------------------------ gates
+        // ------------------------------------------------------------------ bands
 
         private void Gates(LootProgressionSO gates)
         {
             if (gates == null) return;
             if (gatesSo == null || gatesSo.targetObject != gates) gatesSo = new SerializedObject(gates);
-            gatesOpen = EditorGUILayout.Foldout(gatesOpen, "Rarity gates (" + gates.name + ")", true);
+            if (tableSo == null || tableSo.targetObject != table) tableSo = new SerializedObject(table);
+            gatesOpen = EditorGUILayout.Foldout(gatesOpen, "Rarity bands (" + gates.name + ", shared)", true);
             if (!gatesOpen) return;
 
+            const float w = 62f;
             gatesSo.Update();
-            var list = gatesSo.FindProperty("gates");
+            tableSo.Update();
+            var list = gatesSo.FindProperty("bands");
+            var scale = tableSo.FindProperty("bandScale");
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("", GUILayout.Width(80));
-                GUILayout.Label("Unlocks", EditorStyles.miniBoldLabel, GUILayout.Width(70));
-                GUILayout.Label("Full weight", EditorStyles.miniBoldLabel, GUILayout.Width(70));
+                foreach (var h in new[] { "Unlocks", "Peak from", "Peak to", "Gone by", "Peak weight", "x " + table.name })
+                    GUILayout.Label(h, EditorStyles.miniBoldLabel, GUILayout.Width(h.StartsWith("x ") ? 120f : w));
             }
+            string[] scaleNames = { "common", "uncommon", "rare", "legendary", "mythic" };
             for (int i = 0; i < list.arraySize && i < LootProgressionSO.RarityCount; i++)
             {
-                var g = list.GetArrayElementAtIndex(i);
+                var b = list.GetArrayElementAtIndex(i);
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    var old = GUI.contentColor;
-                    GUI.contentColor = RarityColors[i];
-                    GUILayout.Label(((Rarity)i).ToString(), EditorStyles.boldLabel, GUILayout.Width(80));
-                    GUI.contentColor = old;
-                    var unlock = g.FindPropertyRelative("unlock");
-                    var full = g.FindPropertyRelative("full");
-                    unlock.intValue = Mathf.Max(1, EditorGUILayout.IntField(unlock.intValue, GUILayout.Width(70)));
-                    full.intValue = Mathf.Max(unlock.intValue, EditorGUILayout.IntField(full.intValue, GUILayout.Width(70)));
+                    ColoredLabel(((Rarity)i).ToString(), RarityColors[i], EditorStyles.boldLabel, 80f);
+                    var unlock = b.FindPropertyRelative("unlock");
+                    var from = b.FindPropertyRelative("peakFrom");
+                    var to = b.FindPropertyRelative("peakTo");
+                    var gone = b.FindPropertyRelative("goneBy");
+                    var weight = b.FindPropertyRelative("peakWeight");
+                    var band = new LootProgressionSO.Band
+                    {
+                        unlock = EditorGUILayout.IntField(unlock.intValue, GUILayout.Width(w)),
+                        peakFrom = EditorGUILayout.IntField(from.intValue, GUILayout.Width(w)),
+                        peakTo = EditorGUILayout.IntField(to.intValue, GUILayout.Width(w)),
+                        goneBy = Mathf.Max(0, EditorGUILayout.IntField(gone.intValue, GUILayout.Width(w))),
+                        peakWeight = EditorGUILayout.FloatField(weight.floatValue, GUILayout.Width(w))
+                    };
+                    band = LootProgressionSO.Clean(band);
+                    unlock.intValue = band.unlock;
+                    from.intValue = band.peakFrom;
+                    to.intValue = band.peakTo;
+                    gone.intValue = band.goneBy;
+                    weight.floatValue = band.peakWeight;
+                    var m = scale.FindPropertyRelative(scaleNames[i]);
+                    m.floatValue = Mathf.Max(0f, EditorGUILayout.FloatField(m.floatValue, GUILayout.Width(120f)));
                 }
             }
+            var boost = tableSo.FindProperty("topRarityBoost");
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label("Common fade", GUILayout.Width(80));
-                var start = gatesSo.FindProperty("commonFadeStart");
-                var end = gatesSo.FindProperty("commonFadeEnd");
-                start.intValue = Mathf.Max(1, EditorGUILayout.IntField(start.intValue, GUILayout.Width(70)));
-                end.intValue = Mathf.Max(start.intValue, EditorGUILayout.IntField(end.intValue, GUILayout.Width(70)));
-                GUILayout.Label("full weight up to, none from", EditorStyles.miniLabel);
+                GUILayout.Label("Best rarity boost", GUILayout.Width(80f + w * 5f + 16f));
+                boost.floatValue = Mathf.Max(0f, EditorGUILayout.FloatField(boost.floatValue, GUILayout.Width(120f)));
             }
+            EditorGUILayout.LabelField("Gone by 0 = stays at its peak. The bands are shared by every table that uses them; the last column is this table's multiplier (0 = never drops here).", EditorStyles.wordWrappedMiniLabel);
             gatesSo.ApplyModifiedProperties();
+            tableSo.ApplyModifiedProperties();
         }
 
         // ------------------------------------------------------------------ odds by tier
@@ -117,11 +136,12 @@ namespace Combat.Progression.EditorTools
         private void OddsByTier()
         {
             EditorGUILayout.LabelField("Odds by tier", EditorStyles.boldLabel);
-            const float tierW = 50f, colW = 54f;
+            const float tierW = 50f, colW = 54f, topW = 80f;
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Tier", EditorStyles.miniBoldLabel, GUILayout.Width(tierW));
                 for (int i = 0; i < RarityLetters.Length; i++) ColoredLabel(((Rarity)i).ToString(), RarityColors[i], EditorStyles.miniBoldLabel, colW);
+                GUILayout.Label("Most common", EditorStyles.miniBoldLabel, GUILayout.Width(topW));
             }
 
             var gates = table.progression;
@@ -129,24 +149,41 @@ namespace Combat.Progression.EditorTools
             for (int t = 1; t <= OddsTiers; t++)
             {
                 Odds(t, lootOdds);
-                int best = 0;
-                for (int i = lootOdds.Length - 1; i > 0; i--) if (lootOdds[i] > 0f) { best = i; break; }
+                int top = 0;
+                for (int i = 1; i < lootOdds.Length; i++) if (lootOdds[i] > lootOdds[top]) top = i;
                 var rect = EditorGUILayout.BeginHorizontal();
-                // Tinted where a rarity unlocks (stronger) or reaches full weight.
+                // Tinted where a rarity unlocks (stronger) or starts or ends its peak.
                 var step = Step(gates, table.GateTier(t));
                 if (step.color.a > 0f) EditorGUI.DrawRect(rect, step.color);
                 GUILayout.Label("T" + t, GUILayout.Width(tierW));
                 for (int i = 0; i < lootOdds.Length; i++)
                 {
                     string text = lootOdds[i] <= 0f ? "-" : lootOdds[i] < 0.01f ? "<1%" : Mathf.RoundToInt(lootOdds[i] * 100f) + "%";
-                    ColoredLabel(text, lootOdds[i] > 0f ? RarityColors[i] : Color.gray, i == best ? EditorStyles.boldLabel : EditorStyles.label, colW);
+                    ColoredLabel(text, lootOdds[i] > 0f ? RarityColors[i] : Color.gray, i == top ? EditorStyles.boldLabel : EditorStyles.label, colW);
                 }
+                ColoredLabel(((Rarity)top).ToString(), RarityColors[top], EditorStyles.boldLabel, topW);
                 GUILayout.Label(step.note, EditorStyles.miniLabel);
                 EditorGUILayout.EndHorizontal();
             }
             EditorGUILayout.EndScrollView();
         }
 
+        private static (Color color, string note) Step(LootProgressionSO gates, int gateTier)
+        {
+            if (gates == null || gates.bands == null) return (Color.clear, "");
+            var notes = new List<string>();
+            bool unlock = false;
+            for (int i = 0; i < gates.bands.Length && i < LootProgressionSO.RarityCount; i++)
+            {
+                var b = gates.bands[i];
+                if (i > 0 && b.unlock == gateTier) { notes.Add((Rarity)i + " unlocks"); unlock = true; }
+                if (b.peakFrom == gateTier && b.peakFrom != b.unlock) notes.Add((Rarity)i + " peaks");
+                if (b.goneBy > 0 && b.peakTo + 1 == gateTier) notes.Add((Rarity)i + " fades");
+                if (b.goneBy > 0 && b.goneBy == gateTier) notes.Add("no " + (Rarity)i);
+            }
+            if (notes.Count == 0) return (Color.clear, "");
+            return (new Color(1f, 1f, 1f, unlock ? 0.12f : 0.05f), string.Join(", ", notes));
+        }
         // The table's odds at a tier, with Mythic moved to its fallback when there are no Mythic items.
         private void Odds(int tier, float[] into)
         {
@@ -156,23 +193,6 @@ namespace Combat.Progression.EditorTools
                 into[(int)table.MythicFallback(tier)] += into[4];
                 into[4] = 0f;
             }
-        }
-
-        private static (Color color, string note) Step(LootProgressionSO gates, int gateTier)
-        {
-            if (gates == null || gates.gates == null) return (Color.clear, "");
-            var notes = new List<string>();
-            bool unlock = false;
-            for (int i = 0; i < gates.gates.Length && i < LootProgressionSO.RarityCount; i++)
-            {
-                var g = gates.gates[i];
-                if (i > 0 && g.unlock == gateTier) { notes.Add((Rarity)i + " unlocks"); unlock = true; }
-                if (i > 0 && g.full == gateTier && g.full != g.unlock) notes.Add((Rarity)i + " full");
-            }
-            if (gateTier == gates.commonFadeStart + 1) notes.Add("Commons fade");
-            if (gateTier == gates.commonFadeEnd) notes.Add("no Commons");
-            if (notes.Count == 0) return (Color.clear, "");
-            return (new Color(1f, 1f, 1f, unlock ? 0.12f : 0.05f), string.Join(", ", notes));
         }
 
         private static void ColoredLabel(string text, Color color, GUIStyle style, float width)

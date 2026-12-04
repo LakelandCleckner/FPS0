@@ -28,6 +28,13 @@ MonoBehaviour:
     mythic: 4
   tier: 0
   progression: {fileID: 11400000, guid: df07122b29013b444b969bf08e7074d6, type: 2}
-  gateTierBonus: 2
+  bandScale:
+    common: 1
+    uncommon: 1
+    rare: 1
+    legendary: 1
+    mythic: 1
+  topRarityBoost: 1.5
+  gateTierBonus: 0
   weapons: []
   armor: []
