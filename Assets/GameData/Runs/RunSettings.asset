@@ -35,7 +35,8 @@ MonoBehaviour:
   respawnInvulnerability: 2
   clearXpKills: 30
   deathlessXpBonus: 0.25
-  rewardDrops: 3
+  rewardDrops: 5
   deathlessExtraDrops: 1
   chestLoot: {fileID: 11400000, guid: 8dd3b2bace51b0a4db9e0165205c0b95, type: 2}
   enemyLoot: {fileID: 11400000, guid: 25be603a02a1e934392d259c03744a03, type: 2}
+  economy: {fileID: 11400000, guid: 410d568288e13ff4faa00db97eb113e4, type: 2}
