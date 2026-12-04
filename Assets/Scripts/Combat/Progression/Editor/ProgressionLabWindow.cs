@@ -42,12 +42,6 @@ namespace Combat.Progression.EditorTools
         private int rankOverride = -1;
         private int previewTier = 10;
 
-        // Loot
-        private LootTableSO table;
-        private int simTier = 10;
-        private int simRolls = 200;
-        private readonly SortedDictionary<int, int> simLevels = new SortedDictionary<int, int>();
-        private readonly Dictionary<Rarity, int> simRarity = new Dictionary<Rarity, int>();
 
         [MenuItem("FPS0/Progression/Progression Lab", priority = 710)]
         private static void Open() => GetWindow<ProgressionLabWindow>("Progression Lab");
@@ -287,56 +281,6 @@ namespace Combat.Progression.EditorTools
         }
 
         // ------------------------------------------------------------------ loot
-
-        private void LootTab()
-        {
-            table = (LootTableSO)EditorGUILayout.ObjectField("Loot table", table, typeof(LootTableSO), false);
-            using (new EditorGUI.DisabledScope(table != null && table.tier > 0))
-                simTier = Mathf.Max(1, EditorGUILayout.IntField(table != null && table.tier > 0 ? "Tier (table's own)" : "Tier", table != null && table.tier > 0 ? table.tier : simTier));
-            simRolls = Mathf.Clamp(EditorGUILayout.IntField("Rolls", simRolls), 1, 100000);
-
-            using (new EditorGUI.DisabledScope(table == null))
-                if (GUILayout.Button("Roll")) Simulate();
-
-            if (simLevels.Count == 0) return;
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Item level", EditorStyles.boldLabel);
-            int most = 1;
-            foreach (var kv in simLevels) most = Mathf.Max(most, kv.Value);
-            foreach (var kv in simLevels) Bar("Lv " + kv.Key, kv.Value, most);
-
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Rarity", EditorStyles.boldLabel);
-            most = 1;
-            foreach (var kv in simRarity) most = Mathf.Max(most, kv.Value);
-            foreach (Rarity r in System.Enum.GetValues(typeof(Rarity)))
-                if (simRarity.TryGetValue(r, out int n)) Bar(r.ToString(), n, most);
-        }
-
-        private void Simulate()
-        {
-            simLevels.Clear();
-            simRarity.Clear();
-            int atTier = table.tier > 0 ? table.tier : simTier;
-            for (int i = 0; i < simRolls; i++)
-            {
-                var r = table.RollRarity(atTier);
-                int lv = table.RollLevel(r, atTier);
-                simLevels[lv] = simLevels.TryGetValue(lv, out int a) ? a + 1 : 1;
-                simRarity[r] = simRarity.TryGetValue(r, out int b) ? b + 1 : 1;
-            }
-        }
-
-        private void Bar(string label, int count, int most)
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label(label, GUILayout.Width(80));
-                var r = GUILayoutUtility.GetRect(100, 16, GUILayout.ExpandWidth(true));
-                EditorGUI.DrawRect(new Rect(r.x, r.y + 2, r.width * count / most, r.height - 4), new Color(0.4f, 0.6f, 0.9f, 0.6f));
-                GUILayout.Label($"{count} ({100f * count / simRolls:0.#}%)", GUILayout.Width(90));
-            }
-        }
 
         // ------------------------------------------------------------------ xp
 
