@@ -33,7 +33,7 @@ namespace Combat.UI
         }
 
         private RectTransform root;
-        private TMP_Text hint, dpsLabel, bestLabel;
+        private TMP_Text hint, dpsLabel, bestLabel, resists, resistHint;
         private TMP_Text health, dps, best, average, total, time, lastHit;
         private TMP_Text hits, shots, accuracy, critRate, critMult, precision, perShot;
         private TMP_Text direct, ticks, chains;
@@ -65,6 +65,9 @@ namespace Combat.UI
             var s = d.Session;
             string key = d.ResetKeyName;
             hint.text = string.IsNullOrEmpty(key) ? "" : $"[{key}] reset";
+            resists.text = "Resists: " + d.PresetName(d.ResistPreset);
+            string rk = d.ResistKeyName;
+            resistHint.text = string.IsNullOrEmpty(rk) ? "" : $"[{rk}] change";
 
             string w = s.Window.ToString("0.#");
             dpsLabel.text = $"DPS {w}s";
@@ -216,6 +219,14 @@ namespace Combat.UI
             UIKit.Size(title, flexWidth: 1f);
             hint = UIKit.Text(head, "Hint", style, "", headSize, style.textFaint, TextAlignmentOptions.MidlineRight);
             UIKit.Size(hint, flexWidth: 1f);
+
+            var resistLine = UIKit.Node(root, "Resists");
+            UIKit.HStack(resistLine, 4f);
+            UIKit.Size(resistLine, height: rowHeight);
+            resists = UIKit.Text(resistLine, "Preset", style, "", textSize, style.textMuted);
+            UIKit.Size(resists, flexWidth: 2f);
+            resistHint = UIKit.Text(resistLine, "Hint", style, "", headSize, style.textFaint, TextAlignmentOptions.MidlineRight);
+            UIKit.Size(resistHint, flexWidth: 1f);
 
             Columns("Stats", out var left, out var right);
             Heading(left, "Damage");

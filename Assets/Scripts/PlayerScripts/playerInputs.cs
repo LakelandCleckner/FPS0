@@ -231,6 +231,16 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""DummyResist"",
+                    ""type"": ""Button"",
+                    ""id"": ""434efe56-8609-45eb-9649-368b732aad49"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -550,6 +560,28 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": "";Default"",
                     ""action"": ""ResetDummy"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""8ea87567-13d7-4299-a242-608249c3f514"",
+                    ""path"": ""<Keyboard>/t"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""DummyResist"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""12069f89-89f3-47bc-a44d-e336690b81b7"",
+                    ""path"": ""<Gamepad>/dpad/up"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""DummyResist"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -2938,6 +2970,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         m_Player_Slot3 = m_Player.FindAction("Slot3", throwIfNotFound: true);
         m_Player_Interact = m_Player.FindAction("Interact", throwIfNotFound: true);
         m_Player_ResetDummy = m_Player.FindAction("ResetDummy", throwIfNotFound: true);
+        m_Player_DummyResist = m_Player.FindAction("DummyResist", throwIfNotFound: true);
         // UI
         m_UI = asset.FindActionMap("UI", throwIfNotFound: true);
         m_UI_Navigate = m_UI.FindAction("Navigate", throwIfNotFound: true);
@@ -3094,6 +3127,7 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Slot3;
     private readonly InputAction m_Player_Interact;
     private readonly InputAction m_Player_ResetDummy;
+    private readonly InputAction m_Player_DummyResist;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -3162,6 +3196,10 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @ResetDummy => m_Wrapper.m_Player_ResetDummy;
         /// <summary>
+        /// Provides access to the underlying input action "Player/DummyResist".
+        /// </summary>
+        public InputAction @DummyResist => m_Wrapper.m_Player_DummyResist;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_Player; }
@@ -3229,6 +3267,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @ResetDummy.started += instance.OnResetDummy;
             @ResetDummy.performed += instance.OnResetDummy;
             @ResetDummy.canceled += instance.OnResetDummy;
+            @DummyResist.started += instance.OnDummyResist;
+            @DummyResist.performed += instance.OnDummyResist;
+            @DummyResist.canceled += instance.OnDummyResist;
         }
 
         /// <summary>
@@ -3282,6 +3323,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @ResetDummy.started -= instance.OnResetDummy;
             @ResetDummy.performed -= instance.OnResetDummy;
             @ResetDummy.canceled -= instance.OnResetDummy;
+            @DummyResist.started -= instance.OnDummyResist;
+            @DummyResist.performed -= instance.OnDummyResist;
+            @DummyResist.canceled -= instance.OnDummyResist;
         }
 
         /// <summary>
@@ -4271,6 +4315,13 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnResetDummy(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "DummyResist" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnDummyResist(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "UI" which allows adding and removing callbacks.

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Combat.AI;
+using Combat.Core;
 using Combat.Enemies;
 using Combat.Events;
 using Combat.Interaction;
@@ -11,6 +12,7 @@ namespace Combat.Runs
 {
     // An enemy body that only takes hits: AI, movement, attacks and loot off, never dies, refills after a pause.
     // Records the player's hits on it; Player/ResetDummy clears the record, interacting shows or hides the readout.
+    // Player/DummyResist cycles its resistance preset: none, each archetype, then custom.
     // Runs before the enemy scripts so their OnEnable and Start never happen.
     [DefaultExecutionOrder(-500)]
     [RequireComponent(typeof(CombatantHealth))]
@@ -22,6 +24,18 @@ namespace Combat.Runs
         [Tooltip("Seconds of damage the DPS readout sums.")]
         [Min(0.5f)] [SerializeField] private float window = 5f;
 
+        [Header("Resistances")]
+        [Tooltip("0 = none, then each archetype below in order, then Custom.")]
+        [Min(0)] [SerializeField] private int resistPreset;
+        [Tooltip("Archetypes offered as presets. Filled by Setup Hub.")]
+        [SerializeField] private List<EnemyArchetypeSO> archetypes = new List<EnemyArchetypeSO>();
+        [Tooltip("Damage types whose resistances an archetype preset copies. Filled by Setup Hub.")]
+        [SerializeField] private List<DamageTypeSO> damageTypes = new List<DamageTypeSO>();
+        [Tooltip("Custom preset: resist per damage type.")]
+        [SerializeField] private List<DamageAffinity> customResists = new List<DamageAffinity>();
+        [Tooltip("Custom preset: resist to all damage. 0.3 = takes 30% less, -0.3 = takes 30% more.")]
+        [SerializeField] private float customGeneral;
+
         public static readonly List<TargetDummy> Active = new List<TargetDummy>();
 
         // Readout panel shown; flipped by interacting with any dummy.
@@ -31,7 +45,8 @@ namespace Combat.Runs
         private CombatantStats stats;
         private EnemyDefinitionApplier applier;
         private WeaponEventBus bus;
-        private InputAction resetAction;
+        private InputAction resetAction, resistAction;
+        private readonly object resistOwner = new object();
         private float lastDamageTime = -999f;
 
         public DummySession Session { get; private set; }
@@ -43,6 +58,28 @@ namespace Combat.Runs
         public float Dps => Session.Dps;
         // Readable name of the reset binding, following rebinds.
         public string ResetKeyName => resetAction != null ? resetAction.GetBindingDisplayString(0) : "";
+        public string ResistKeyName => resistAction != null ? resistAction.GetBindingDisplayString(0) : "";
+
+        public IReadOnlyList<EnemyArchetypeSO> Archetypes => archetypes;
+        public IReadOnlyList<DamageTypeSO> DamageTypes => damageTypes;
+        public int PresetCount => archetypes.Count + 2;
+        // Archetype the current preset copies; null for None and Custom.
+        public EnemyArchetypeSO PresetArchetype
+            => resistPreset >= 1 && resistPreset <= archetypes.Count ? archetypes[resistPreset - 1] : null;
+
+        public int ResistPreset
+        {
+            get => resistPreset;
+            set { resistPreset = PresetCount > 0 ? (value % PresetCount + PresetCount) % PresetCount : 0; ApplyResists(); }
+        }
+
+        public string PresetName(int i)
+        {
+            if (i <= 0) return "None";
+            if (i > archetypes.Count) return "Custom";
+            var a = archetypes[i - 1];
+            return a == null ? "(missing)" : a.StatSourceLabel;
+        }
 
         private void Reset() => prompt = "Show or hide readout";
 
@@ -64,6 +101,7 @@ namespace Combat.Runs
         {
             Active.Add(this);
             health.DamageTaken += HandleDamage;
+            stats.ModifiersCleared += ApplyResists;
             Listen();
         }
 
@@ -71,6 +109,7 @@ namespace Combat.Runs
         {
             Active.Remove(this);
             health.DamageTaken -= HandleDamage;
+            stats.ModifiersCleared -= ApplyResists;
             if (bus != null)
             {
                 bus.Unsubscribe(WeaponEventType.Hit, HandleHit);
@@ -85,11 +124,16 @@ namespace Combat.Runs
             var input = PlayerInputRouter.Local;
             if (input != null) resetAction = input.Inputs.asset.FindAction("Player/ResetDummy");
             if (resetAction == null) Debug.LogWarning("[TargetDummy] ResetDummy missing from the Player input map.");
+            if (input != null) resistAction = input.Inputs.asset.FindAction("Player/DummyResist");
+            if (resistAction == null) Debug.LogWarning("[TargetDummy] DummyResist missing from the Player input map.");
+            ApplyResists();
         }
 
         private void OnValidate()
         {
-            if (Application.isPlaying && health != null) health.MaxHealthOverride = maxHealth;
+            if (!Application.isPlaying || health == null) return;
+            health.MaxHealthOverride = maxHealth;
+            ResistPreset = resistPreset;
         }
 
         // The player's own bus carries every hit it resolves: shots, status ticks and chains.
@@ -110,6 +154,7 @@ namespace Combat.Runs
         private void Update()
         {
             if (resetAction != null && resetAction.WasPressedThisFrame()) ResetDummy();
+            if (resistAction != null && resistAction.WasPressedThisFrame()) ResistPreset = resistPreset + 1;
             if (health.CurrentHealth < health.MaxHealth && Time.time - lastDamageTime >= refillDelay)
                 health.Heal(health.MaxHealth);
         }
@@ -132,6 +177,48 @@ namespace Combat.Runs
         }
 
         private void HandleShot(WeaponEvent evt) => Session.AddShot();
+
+        // Swaps the preset's stat modifiers onto the dummy; they go through the normal defense step.
+        private void ApplyResists()
+        {
+            var c = stats != null ? stats.Container : null;
+            if (c == null) return;
+            c.RemoveAllFromOwner(resistOwner);
+            var taken = health.DefenseKeys != null ? health.DefenseKeys.damageTaken : null;
+            var arch = PresetArchetype;
+            if (arch != null)
+            {
+                foreach (var type in damageTypes)
+                    if (type != null && type.resistanceStat != null) SetTo(c, type.resistanceStat, BaseOf(arch, type.resistanceStat));
+                if (taken != null) SetTo(c, taken, BaseOf(arch, taken));
+            }
+            else if (resistPreset > archetypes.Count)
+            {
+                foreach (var a in customResists)
+                    if (a != null && a.type != null && a.type.resistanceStat != null && a.resist != 0f)
+                        c.AddModifier(new StatModifier(a.type.resistanceStat, StatResolver.FLAT, a.resist), resistOwner);
+                if (taken != null && customGeneral != 0f)
+                    c.AddModifier(new StatModifier(taken, StatResolver.FLAT, -customGeneral), resistOwner);
+            }
+            Session.Reset();
+        }
+
+        // A flat modifier that moves the stat's base to the value.
+        private void SetTo(StatContainer c, StatDefinitionSO stat, float value)
+        {
+            float delta = value - c.GetBase(stat);
+            if (!Mathf.Approximately(delta, 0f)) c.AddModifier(new StatModifier(stat, StatResolver.FLAT, delta), resistOwner);
+        }
+
+        // An archetype's base for a stat: its own list, else its prefab's, else the stat's default.
+        public static float BaseOf(EnemyArchetypeSO arch, StatDefinitionSO stat)
+        {
+            foreach (var b in arch.baseStats)
+                if (b.stat == stat) return b.baseValue;
+            var prefab = arch.bodyPrefab != null ? arch.bodyPrefab.GetComponentInChildren<CombatantStats>(true) : null;
+            if (prefab != null && prefab.TryGetBase(stat, out float v)) return v;
+            return stat.defaultValue;
+        }
 
         private void HandleDamage(float damage)
         {

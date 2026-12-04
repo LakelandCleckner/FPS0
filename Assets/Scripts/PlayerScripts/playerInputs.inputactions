@@ -145,6 +145,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "DummyResist",
+                    "type": "Button",
+                    "id": "434efe56-8609-45eb-9649-368b732aad49",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -464,6 +474,28 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "ResetDummy",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "8ea87567-13d7-4299-a242-608249c3f514",
+                    "path": "<Keyboard>/t",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "DummyResist",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "12069f89-89f3-47bc-a44d-e336690b81b7",
+                    "path": "<Gamepad>/dpad/up",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "DummyResist",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }
