@@ -135,6 +135,16 @@ namespace Combat.Saving.EditorTools
                 using (new EditorGUI.DisabledScope(selected == active))
                     if (GUILayout.Button($"Set slot {selected} active")) SaveFiles.ActiveSlot = selected;
             }
+            // Deletes the selected slot so playing it next starts from the starter kit.
+            using (new EditorGUI.DisabledScope(Application.isPlaying || !SaveFiles.Exists(selected)))
+                if (GUILayout.Button($"Reset profile (delete slot {selected})")
+                    && EditorUtility.DisplayDialog("Reset profile", $"Delete slot {selected} and its backup? Playing it next starts from the starter kit.", "Reset", "Cancel"))
+                {
+                    SaveFiles.Delete(selected);
+                    Debug.Log($"[SaveLab] Profile reset: slot {selected} deleted.");
+                    cache.Clear();
+                }
+            if (Application.isPlaying) EditorGUILayout.HelpBox("Stop play mode to reset the profile.", MessageType.None);
             if (Application.isPlaying && SaveManager.Active != null && SaveFiles.ActiveSlot != SaveManager.Active.Slot)
                 EditorGUILayout.HelpBox($"This session is playing slot {SaveManager.Active.Slot}. Load (above) to switch to slot {SaveFiles.ActiveSlot}.", MessageType.Info);
         }
