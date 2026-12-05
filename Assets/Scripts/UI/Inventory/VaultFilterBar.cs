@@ -15,9 +15,12 @@ namespace Combat.UI
     {
         [SerializeField] private float searchWidth = 340f;
 
+        [Tooltip("Highest rarity bulk scrap offers.")]
+        [SerializeField] private Rarity bulkScrapMax = Rarity.Legendary;
+
         private TMP_InputField search;
         private InventoryScreen owner;
-        private bool expanded;
+        private bool expanded, scrapOpen;
 
         public bool SearchFocused => search != null && search.isFocused;
 
@@ -49,7 +52,9 @@ namespace Combat.UI
             Chip(top, s, ItemFilter.DirectionLabel(f.Sort, f.Descending), false, null, () => f.Descending = !f.Descending);
             Gap(top, s);
             int active = f.Rarities.Count + f.WeaponTypes.Count + f.WeaponSlots.Count + f.Elements.Count + f.ArmorSlots.Count;
-            Chip(top, s, active > 0 ? "Filters (" + active + ")" : "Filters", expanded || active > 0, null, () => expanded = !expanded);
+            Chip(top, s, active > 0 ? "Filters (" + active + ")" : "Filters", expanded || active > 0, null, () => { expanded = !expanded; scrapOpen = false; });
+            Gap(top, s);
+            Chip(top, s, "Scrap", scrapOpen, s.negative, () => { scrapOpen = !scrapOpen; expanded = false; });
             if (!f.IsDefault)
             {
                 Gap(top, s);
@@ -62,17 +67,46 @@ namespace Combat.UI
             UIKit.Spacer(top);
             UIKit.Size(UIKit.Node(top, "SearchSpace"), width: searchWidth);
 
-            if (expanded) Dropdown(screen, root, rowHeight);
+            if (screen.PendingScrap != null) { scrapOpen = expanded = false; Confirm(screen, root, rowHeight); }
+            else if (expanded) Dropdown(screen, root, rowHeight);
+            else if (scrapOpen) ScrapRow(screen, root, rowHeight);
             EnsureSearch(s, f);
         }
 
-        // Rarity, weapon and armor rows in a panel that drops over the grids below.
-        private void Dropdown(InventoryScreen screen, RectTransform root, float rowHeight)
+        // Rarity chips: scrap what the filters show at or below the one picked.
+        private void ScrapRow(InventoryScreen screen, RectTransform root, float rowHeight)
         {
             var s = screen.Style;
-            var f = screen.Filter;
-            var view = screen.View;
+            var panel = DropPanel(root, s, rowHeight);
+            var row = Row(panel, s, "Scrap");
+            UIKit.Label(row, "Hint", s, "At or below", s.textMuted);
+            Gap(row, s);
+            foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
+            {
+                if (r > bulkScrapMax) continue;
+                var rr = r;
+                Chip(row, s, r.ToString(), false, s.RarityColor(r), () => { scrapOpen = false; screen.AskBulkScrap(rr); });
+            }
+            UIKit.Spacer(row);
+            UIKit.Label(row, "Note", s, "Carried and vault items the filters show. Never equipped.", s.textFaint);
+        }
 
+        // Count and total return, with Scrap and Cancel.
+        private static void Confirm(InventoryScreen screen, RectTransform root, float rowHeight)
+        {
+            var s = screen.Style;
+            var bulk = screen.PendingScrap;
+            var db = screen.Wallet != null ? screen.Wallet.Database : null;
+            int n = bulk.Items.Count;
+            string title = "Scrap " + n + (n == 1 ? " item" : " items") + " at or below " + bulk.UpTo + "?";
+            string body = (db != null ? "You get " + InventoryScreen.ScrapTotal(bulk, db) + "." : "") + " This can't be undone.";
+            var card = UIDialog.Confirm(root, s, title, body.Trim(), "Scrap " + n, s.negative, screen.ConfirmBulkScrap, screen.CancelBulkScrap);
+            card.anchoredPosition = new Vector2(0f, -rowHeight - 6f);
+        }
+
+        // Panel that drops over the grids below, drawn and clicked above them.
+        private RectTransform DropPanel(RectTransform root, UIStyleSO s, float rowHeight)
+        {
             var bg = UIKit.Box(root, "Dropdown", s, s.panel, true, s.panelBorder);
             var panel = bg.rectTransform;
             panel.anchorMin = new Vector2(0f, 1f);
@@ -84,12 +118,21 @@ namespace Combat.UI
             bg.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             bg.raycastTarget = true;
 
-            // Its own canvas so it draws, and takes clicks, above the panels below.
             var parentCanvas = GetComponentInParent<Canvas>();
             var canvas = bg.gameObject.AddComponent<Canvas>();
             canvas.overrideSorting = true;
             canvas.sortingOrder = (parentCanvas != null ? parentCanvas.sortingOrder : 0) + 5;
             bg.gameObject.AddComponent<GraphicRaycaster>();
+            return panel;
+        }
+
+        // Rarity, weapon and armor rows in a panel that drops over the grids below.
+        private void Dropdown(InventoryScreen screen, RectTransform root, float rowHeight)
+        {
+            var s = screen.Style;
+            var f = screen.Filter;
+            var view = screen.View;
+            var panel = DropPanel(root, s, rowHeight);
 
             var rar = Row(panel, s, "Rarity");
             foreach (Rarity r in Enum.GetValues(typeof(Rarity)))
