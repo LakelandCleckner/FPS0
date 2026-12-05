@@ -14,7 +14,7 @@ namespace Combat.UI
 
             bool hasMessage = !string.IsNullOrEmpty(screen.Message);
             var msg = UIKit.Text(root, "Message", s, hasMessage ? screen.Message : "", s.bodySize - 2f,
-                                 s.negative, TextAlignmentOptions.MidlineLeft);
+                                 screen.MessageGood ? s.positive : s.negative, TextAlignmentOptions.MidlineLeft);
             UIKit.Size(msg, flexWidth: 1f);
 
             var input = screen.Input;

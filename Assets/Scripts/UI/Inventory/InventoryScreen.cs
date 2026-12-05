@@ -81,6 +81,7 @@ namespace Combat.UI
         private readonly LoadoutView view = new LoadoutView();
         private readonly WeaponStatPreview statPreview = new WeaponStatPreview();
         private readonly WeaponStatPreview comparePreview = new WeaponStatPreview();
+        private readonly WeaponStatPreview levelPreview = new WeaponStatPreview();
         private readonly object uiOwner = new object();
         private PlayerInputRouter input;
         private PlayerInventory inventory;
@@ -119,6 +120,7 @@ namespace Combat.UI
         public object LastDeleted { get; private set; }
         public bool FullRebuild { get; private set; }
         public string Message { get; private set; } = "";
+        public bool MessageGood { get; private set; }
         public bool IsOpen => open;
         public PlayerInputRouter Input => input;
         public bool IsLive => Application.isPlaying && !view.IsPreview;
@@ -400,7 +402,7 @@ namespace Combat.UI
 
         public bool CanDelete(object item) => IsLive && (view.IsCarried(item) || view.IsVaulted(item));
 
-        private bool IsEquipped(object item)
+        public bool IsEquipped(object item)
             => item is WeaponInstance w ? System.Array.IndexOf(view.Weapons, w) >= 0 : item is ArmorInstance a && view.Armor.Contains(a);
 
         public void MoveToVault(object item)
@@ -460,7 +462,7 @@ namespace Combat.UI
             if (!CanDelete(item)) return;
             var eco = wallet != null ? wallet.Economy : null;
             if (eco == null || eco.currencies == null) { Say("Scrapping is off: the wallet has no economy settings."); return; }
-            if (ScrapNow(item, eco, out var value)) Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value));
+            if (ScrapNow(item, eco, out var value)) Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value), true);
         }
 
         private bool ScrapNow(object item, EconomySettingsSO eco, out EconomySettingsSO.ScrapReturn value)
@@ -535,7 +537,7 @@ namespace Combat.UI
                 if (v.coin != null && v.coins > 0) got.Coins[v.coin] = (got.Coins.TryGetValue(v.coin, out var n) ? n : 0) + v.coins;
             }
             LastDeleted = null;
-            Say("Scrapped " + done + (done == 1 ? " item: " : " items: ") + ScrapTotal(got, eco.currencies));
+            Say("Scrapped " + done + (done == 1 ? " item: " : " items: ") + ScrapTotal(got, eco.currencies), done > 0);
             Request();
         }
 
@@ -624,7 +626,7 @@ namespace Combat.UI
             ItemUpgrade.Refresh(loadout, item);
             // Tiles are reused on refresh; a fresh build shows the new level.
             if (benchGrid != null) benchGrid.Clear();
-            Say("Upgraded " + ItemText.Name(item) + " to level " + plan.to + ": -" + ItemUpgrade.Describe(plan, eco.currencies));
+            Say("Upgraded " + ItemText.Name(item) + " to level " + plan.to + ": -" + ItemUpgrade.Describe(plan, eco.currencies), true);
             Request();
         }
 
@@ -859,9 +861,11 @@ namespace Combat.UI
             if (!Application.isPlaying) Request();
         }
 
-        public void Say(string message)
+        // Good messages (upgrades, scrap) show in the positive colour, the rest in the negative.
+        public void Say(string message, bool good = false)
         {
             Message = string.IsNullOrEmpty(message) ? "" : message;
+            MessageGood = good;
             messageUntil = Time.unscaledTime + messageTime;
             footerDirty = true;
         }
@@ -880,6 +884,14 @@ namespace Combat.UI
             if (!Application.isPlaying) StatBootstrap.EnsureRegistry();
             comparePreview.Build(weapon, view.EquippedArmor(), statKeys, PlayerAttributes);
             return comparePreview;
+        }
+
+        // Third preview: the weapon at another item level, for the bench.
+        public WeaponStatPreview LevelPreviewFor(WeaponInstance weapon, int level)
+        {
+            if (!Application.isPlaying) StatBootstrap.EnsureRegistry();
+            levelPreview.Build(weapon, view.EquippedArmor(), statKeys, PlayerAttributes, level);
+            return levelPreview;
         }
 
         public void ToggleCompare()
