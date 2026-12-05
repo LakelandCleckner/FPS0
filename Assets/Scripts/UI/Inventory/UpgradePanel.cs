@@ -1,15 +1,18 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using Combat.Affixes;
 using Combat.Armor;
 using Combat.Economy;
+using Combat.Perks;
 using Combat.Progression;
 using Combat.Runs;
 using Combat.Weapons;
 
 namespace Combat.UI
 {
-    // Bench tab: the picked item's level now and next, the cost against the wallet, and Upgrade / Upgrade max.
+    // Bench tab: the picked item's level now and next, what changes, the cost against the wallet, and Upgrade / Upgrade max.
     public class UpgradePanel : InventoryPanel
     {
         protected override void Build(InventoryScreen screen, RectTransform root)
@@ -47,6 +50,9 @@ namespace Combat.UI
             UIKit.Text(body, "Cap", s, max ? "Max level." : CapNote(cap), s.smallSize, capped ? s.negative : s.textFaint, wrap: true);
             if (max || capped) return;
 
+            Collect(screen, item, level, level + 1);
+            ChangeRows(body, s, level + 1);
+
             var eco = screen.Economy;
             if (eco == null || eco.currencies == null)
             {
@@ -76,11 +82,89 @@ namespace Combat.UI
             if (screen.PendingUpgrade.HasValue)
             {
                 var p = screen.PendingUpgrade.Value;
+                Collect(screen, item, p.from, p.to);
                 var card = UIDialog.Confirm(root, s, "Upgrade to level " + p.to + "?",
-                                            ItemText.Name(item) + " goes from level " + p.from + " to " + p.to + " for " + ItemUpgrade.Describe(p, db) + ".",
+                                            ItemText.Name(item) + " goes from level " + p.from + " to " + p.to + " for " + ItemUpgrade.Describe(p, db) + ".\n" + ChangeText(),
                                             "Upgrade", s.accent, screen.ConfirmUpgrade, screen.CancelUpgrade);
                 card.anchoredPosition = new Vector2(0f, -s.padding * 4f);
             }
+        }
+
+        // ------------------------------------------------------------------ changes
+
+        private struct Change
+        {
+            public string label, now, next;
+            public bool good;
+        }
+
+        private readonly List<Change> changes = new List<Change>();
+
+        // Weapon stat-sheet rows and affix values that differ between the two levels.
+        private void Collect(InventoryScreen screen, object item, int from, int to)
+        {
+            changes.Clear();
+            if (item is WeaponInstance w)
+            {
+                var sheet = screen.WeaponStatSheet;
+                var now = screen.PreviewFor(w);
+                var next = screen.LevelPreviewFor(w, to);
+                if (sheet != null && now.IsBuilt && next.IsBuilt)
+                    foreach (var g in sheet.groups)
+                        foreach (var e in g.entries)
+                        {
+                            if (e == null || e.stat == null) continue;
+                            float v0 = now.Get(e.stat).Final, v1 = next.Get(e.stat).Final;
+                            string t0 = StatFormat.Value(e, v0), t1 = StatFormat.Value(e, v1);
+                            if (t0 == t1) continue;
+                            changes.Add(new Change { label = e.Label, now = t0, next = t1, good = v1 > v0 != e.LowerIsBetter });
+                        }
+                AffixChanges(w.Affixes, w.Rarity, from, to);
+            }
+            else if (item is ArmorInstance piece) AffixChanges(piece.Affixes, piece.Rarity, from, to);
+        }
+
+        private void AffixChanges(IReadOnlyList<AffixRoll> rolls, Rarity rarity, int from, int to)
+        {
+            if (rolls == null) return;
+            foreach (var roll in rolls)
+            {
+                if (roll == null || roll.affix == null) continue;
+                var e0 = roll.affix.Entry(roll.Value(rarity, from));
+                var e1 = roll.affix.Entry(roll.Value(rarity, to));
+                string t0 = ItemText.Amount(e0), t1 = ItemText.Amount(e1);
+                if (t0 == t1 || e1 == null || e1.stat == null) continue;
+                changes.Add(new Change { label = ItemText.StatName(e1.stat) + " (affix)", now = t0, next = t1, good = e1.value > e0.value != e1.stat.lowerIsBetter });
+            }
+        }
+
+        private void ChangeRows(RectTransform body, UIStyleSO s, int to)
+        {
+            Heading(body, s, "At level " + to);
+            if (changes.Count == 0)
+            {
+                UIKit.Text(body, "NoChange", s, "Nothing on this item scales with item level.", s.smallSize, s.textFaint, wrap: true);
+                return;
+            }
+            foreach (var c in changes)
+            {
+                var row = UIKit.Node(body, "Change_" + c.label);
+                UIKit.HStack(row, 10f);
+                UIKit.Size(row, height: s.bodySize + 6f);
+                UIKit.Size(UIKit.Text(row, "Label", s, c.label, s.smallSize, s.textMuted), flexWidth: 1f);
+                UIKit.Text(row, "Now", s, c.now, s.bodySize - 1f, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+                UIKit.Text(row, "Arrow", s, "->", s.smallSize, s.textFaint);
+                UIKit.Text(row, "Next", s, c.next, s.bodySize - 1f, c.good ? s.positive : s.negative, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+            }
+        }
+
+        // One line per change, for the confirm card.
+        private string ChangeText()
+        {
+            if (changes.Count == 0) return "Nothing on this item scales with item level.";
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in changes) sb.Append('\n').Append(c.label).Append("  ").Append(c.now).Append(" -> ").Append(c.next);
+            return sb.ToString().TrimStart('\n');
         }
 
         // The detail panel's title banner and item XP bar.
