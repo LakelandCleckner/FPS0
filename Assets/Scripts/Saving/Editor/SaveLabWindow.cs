@@ -50,6 +50,8 @@ namespace Combat.Saving.EditorTools
             Selected();
             EditorGUILayout.Space();
             Checks();
+            EditorGUILayout.Space();
+            TestProfileSection();
             EditorGUILayout.EndScrollView();
         }
 
@@ -270,6 +272,80 @@ namespace Combat.Saving.EditorTools
             }
             if (roundTrip != null) EditorGUILayout.HelpBox("Round-trip: " + roundTrip, roundTripOk ? MessageType.Info : MessageType.Error);
             if (!Application.isPlaying) EditorGUILayout.HelpBox("The round-trip test checks the items the player owns, so it runs in play mode.", MessageType.None);
+        }
+
+        // ------------------------------------------------------------------ test profile
+
+        private static readonly string[] RarityNames = Enum.GetNames(typeof(Combat.Perks.Rarity));
+        [SerializeField] private TestProfile.Settings profile = new TestProfile.Settings();
+        private bool showProfile;
+        private int profileSlot;
+        private string profileResult;
+
+        // Writes a levelled, geared save to a slot for testing.
+        private void TestProfileSection()
+        {
+            showProfile = EditorGUILayout.Foldout(showProfile, "Test profile", true, EditorStyles.foldoutHeader);
+            if (!showProfile) return;
+            TestProfile.Defaults(profile);
+            var p = profile;
+
+            p.level = Mathf.Max(1, EditorGUILayout.IntField("Player level", p.level));
+            p.highestCleared = Mathf.Max(0, EditorGUILayout.IntField("Highest cleared tier", p.highestCleared));
+            p.attributePoints = Mathf.Max(0, EditorGUILayout.IntField("Unspent attribute points", p.attributePoints));
+            p.talentPoints = Mathf.Max(0, EditorGUILayout.IntField("Unspent talent points", p.talentPoints));
+            p.levelSpread = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("Item level spread", "Gear rolls item levels from highest cleared minus this, up to highest cleared."), p.levelSpread));
+            p.gold = Mathf.Max(0, EditorGUILayout.IntField("Gold", p.gold));
+            p.coins = Mathf.Max(0, EditorGUILayout.IntField("Each rarity coin", p.coins));
+
+            EditorGUILayout.LabelField("Gear per rarity", EditorStyles.miniBoldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(EditorGUIUtility.labelWidth - 60f);
+                foreach (var n in RarityNames) GUILayout.Label(n, EditorStyles.miniLabel, GUILayout.Width(62));
+            }
+            CountRow("Weapons", p.weapons);
+            CountRow("Armor", p.armor);
+
+            p.starter = (Combat.Loadout.StartingLoadoutSO)EditorGUILayout.ObjectField(new GUIContent("Equipped kit", "Equipped at Common and the highest cleared level, with its ammo."), p.starter, typeof(Combat.Loadout.StartingLoadoutSO), false);
+            p.pools = (Combat.Loot.LootTableSO)EditorGUILayout.ObjectField(new GUIContent("Gear pools", "Empty = every weapon and armor in the save registry."), p.pools, typeof(Combat.Loot.LootTableSO), false);
+
+            if (profileSlot < 1) profileSlot = SaveFiles.NextFree();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                profileSlot = Mathf.Max(1, EditorGUILayout.IntField("Slot", profileSlot));
+                if (GUILayout.Button("Next free", GUILayout.Width(80))) profileSlot = SaveFiles.NextFree();
+            }
+            using (new EditorGUI.DisabledScope(Application.isPlaying))
+                if (GUILayout.Button($"Write test profile to slot {profileSlot}")) WriteProfile();
+            if (Application.isPlaying) EditorGUILayout.HelpBox("Stop play mode to write a test profile.", MessageType.None);
+            if (profileResult != null) EditorGUILayout.HelpBox(profileResult, MessageType.Info);
+        }
+
+        private static void CountRow(string label, int[] counts)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(label, GUILayout.Width(EditorGUIUtility.labelWidth - 64f));
+                for (int i = 0; i < counts.Length; i++) counts[i] = Mathf.Max(0, EditorGUILayout.IntField(counts[i], GUILayout.Width(58)));
+            }
+        }
+
+        private void WriteProfile()
+        {
+            var reg = SaveRegistry.Active != null ? SaveRegistry.Active : AssetDatabase.LoadAssetAtPath<SaveRegistrySO>(SaveRegistry.AssetPath);
+            if (reg == null) { profileResult = "No save registry; run FPS0/Save/Setup Save."; return; }
+            if (SaveFiles.Exists(profileSlot) && !EditorUtility.DisplayDialog("Test profile", $"Slot {profileSlot} has a save. Replace it?", "Replace", "Cancel")) return;
+
+            var notes = new List<string>();
+            var data = TestProfile.Build(profile, reg, notes);
+            data.slot = profileSlot.ToString();
+            data.savedAt = DateTime.UtcNow.ToString("o");
+            if (!SaveFiles.Write(profileSlot, data)) { profileResult = "Couldn't write the slot; see the console."; return; }
+            cache.Clear();
+            selected = profileSlot;
+            profileResult = $"Slot {profileSlot} written. Set it active above, then play.\n" + string.Join("\n", notes);
+            Debug.Log("[SaveLab] Test profile: " + profileResult);
         }
 
         // ------------------------------------------------------------------ helpers
