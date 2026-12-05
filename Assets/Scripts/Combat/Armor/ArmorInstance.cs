@@ -32,6 +32,14 @@ namespace Combat.Armor
 
         public void SetItemLevel(int level) => itemLevel = ItemScaling.Clamp(level);
 
+        // Straight to a level, keeping the progress toward the next one as a fraction.
+        public void SetItemLevel(int level, XpTypeSO type)
+        {
+            int to = ItemScaling.Clamp(level);
+            if (type != null) itemXp = type.IsCapped(to) || type.IsCapped(ItemLevel) ? 0f : itemXp / type.Needed(ItemLevel) * type.Needed(to);
+            itemLevel = to;
+        }
+
         // Adds item XP; returns levels gained.
         public int AddXp(XpTypeSO type, float amount)
         {

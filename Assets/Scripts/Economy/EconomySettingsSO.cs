@@ -48,6 +48,12 @@ namespace Combat.Economy
         [Tooltip("Extra coins per greater affix.")]
         [Min(0)] public int scrapCoinsPerGreater = 1;
 
+        [Header("Upgrade bench")]
+        [Tooltip("Gold to raise a Common item from level 1; x rate^(item level - 1) x the rarity multiplier.")]
+        [Min(0f)] public float upgradeGoldBase = 50f;
+        [Tooltip("Coins of the item's rarity per level (Uncommon and up).")]
+        [Min(0)] public int upgradeCoins = 1;
+
         [Header("Pickups")]
         public CoinDrop coinPrefab;
         [Tooltip("What coin pickups land on.")]
@@ -132,6 +138,12 @@ namespace Combat.Economy
             }
             return ret;
         }
+
+        // Gold to raise an item of this rarity one level from the given level.
+        public int UpgradeGold(Rarity r, int level) => Mathf.Max(1, Mathf.RoundToInt(upgradeGoldBase * TierCurve(level) * RarityMultiplier(r)));
+
+        // Coins of the item's rarity per level; 0 for Common.
+        public int UpgradeCoins(Rarity r) => currencies != null && currencies.CoinFor(r) != null ? upgradeCoins : 0;
 
         // "+42 Gold, +1 Rare Coin".
         public string Describe(ScrapReturn r)

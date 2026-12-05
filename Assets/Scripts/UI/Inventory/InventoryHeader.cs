@@ -15,14 +15,19 @@ namespace Combat.UI
             var titleBlock = UIKit.Node(root, "TitleBlock");
             UIKit.VStack(titleBlock, 2f, null, TextAnchor.MiddleLeft);
             if (screen.View.IsPreview) UIKit.Label(titleBlock, "Eyebrow", s, "Edit-mode preview", s.accent);
-            UIKit.Text(titleBlock, "Title", s, "Inventory", s.titleSize, s.text, role: TextRole.Title);
+            bool bench = screen.Tab == InventoryTab.Bench;
+            UIKit.Text(titleBlock, "Title", s, bench ? "Upgrade bench" : "Inventory", s.titleSize, s.text, role: TextRole.Title);
 
-            var rule = UIKit.Solid(root, "Rule", s.divider);
-            UIKit.Size(rule, width: 1f, height: s.titleSize + 18f);
+            // The bench stands alone, without the menu tabs.
+            if (!bench)
+            {
+                var rule = UIKit.Solid(root, "Rule", s.divider);
+                UIKit.Size(rule, width: 1f, height: s.titleSize + 18f);
 
-            Tab(root, screen, "Loadout", InventoryTab.Loadout);
-            Tab(root, screen, "Character", InventoryTab.Character);
-            Tab(root, screen, "Vault", InventoryTab.Vault);
+                Tab(root, screen, "Loadout", InventoryTab.Loadout);
+                Tab(root, screen, "Character", InventoryTab.Character);
+                Tab(root, screen, "Vault", InventoryTab.Vault);
+            }
 
             UIKit.Spacer(root);
             Currencies(root, screen);

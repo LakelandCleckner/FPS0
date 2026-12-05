@@ -324,7 +324,7 @@ namespace Combat.UI
 
         // Banner with the rarity wash: name in its rarity colour, the kind line led by the rarity.
         // Progress to the next item level, from the item XP type.
-        private static void ItemXp(RectTransform body, InventoryScreen screen, int level, float xp)
+        internal static void ItemXp(RectTransform body, InventoryScreen screen, int level, float xp)
         {
             var px = screen.PlayerAttributes != null ? screen.PlayerAttributes.Xp : null;
             var type = px != null && px.Settings != null ? px.Settings.item : null;
@@ -374,7 +374,7 @@ namespace Combat.UI
             UIKit.Text(chip, "Text", s, PlayerWallet.Abbreviate(amount) + " " + c.DisplayName, s.smallSize, s.textMuted, role: TextRole.Number);
         }
 
-        private static void Title(RectTransform body, UIStyleSO s, object item, string kind, string element, Color elementColor = default,
+        internal static void Title(RectTransform body, UIStyleSO s, object item, string kind, string element, Color elementColor = default,
                                   Sprite elementIcon = null)
         {
             var rarity = ItemText.RarityOf(item);
