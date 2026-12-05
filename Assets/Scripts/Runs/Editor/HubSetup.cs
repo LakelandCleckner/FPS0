@@ -52,6 +52,8 @@ namespace Combat.Runs.EditorTools
             changed |= AddHud<InteractPrompt>(scene, "interact prompt", log);
             changed |= AddHud<TierPicker>(scene, "tier picker", log);
             if (AddHud<TargetDummyPanel>(scene, "target dummy panel", log)) { changed = true; DrawAboveBars(scene); }
+            changed |= AddBench(scene, log);
+            changed |= AddBenchTab(scene, log);
 
             if (changed) EditorSceneManager.SaveScene(scene);
             if (!wasOpen) EditorSceneManager.CloseScene(scene, true);
@@ -122,6 +124,28 @@ namespace Combat.Runs.EditorTools
             }
             log.Add("Added the hub room and Run Stone.");
             return true;
+        }
+
+        // The upgrade bench on the first station spot, along the west wall.
+        private static bool AddBench(Scene scene, List<string> log)
+        {
+            if (BootstrapScenes.InScene<Combat.Economy.UpgradeBench>(scene).Count > 0) return false;
+            Transform spot = null;
+            foreach (var t in BootstrapScenes.InScene<Transform>(scene)) if (t.name == "Station Spot 1") { spot = t; break; }
+            if (spot == null) { log.Add("No Station Spot 1 in Hub; the upgrade bench wasn't added."); return false; }
+
+            var bench = Box(spot.parent, "Upgrade Bench", spot.localPosition + new Vector3(0f, 0.5f, 0f), new Vector3(0.8f, 1f, 1.8f), null);
+            bench.AddComponent<Combat.Economy.UpgradeBench>();
+            log.Add("Added the upgrade bench at Station Spot 1.");
+            return true;
+        }
+
+        // The inventory screen's bench tab, which the upgrade bench opens.
+        private static bool AddBenchTab(Scene scene, List<string> log)
+        {
+            var screens = BootstrapScenes.InScene<InventoryScreen>(scene);
+            if (screens.Count == 0) { log.Add("No inventory screen in Hub; the bench tab wasn't added."); return false; }
+            return Combat.UI.EditorTools.InventoryScreenBuilder.AddBench(screens[0], log);
         }
 
         // An enemy body beside the Run Stone, facing the spawn; TargetDummy turns it into a target.

@@ -42,7 +42,8 @@ namespace Combat.UI
                 Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
-            Hint(root, s, tabs, "Tabs");
+            else if (screen.Tab == InventoryTab.Bench) Hint(root, s, "LMB", "Select");
+            if (screen.Tab != InventoryTab.Bench) Hint(root, s, tabs, "Tabs");
             Hint(root, s, string.IsNullOrEmpty(close) ? "Tab" : close, "Close");
             if (!string.IsNullOrEmpty(back) && back != close) Hint(root, s, back, "Back");
         }
