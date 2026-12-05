@@ -34,6 +34,7 @@ namespace Combat.Economy.EditorTools
             var settings = Settings(db, CoinPrefab(log), log);
             SetupEnemyPrefabs(settings, log);
             SetupRunSettings(settings, log);
+            SetupWallets(settings, log);
 
             var issues = SaveSetup.Rebuild();
             log.Add("Save registry rebuilt" + (issues.Count == 0 ? "." : ", problems:\n" + string.Join("\n", issues)));
@@ -192,6 +193,36 @@ namespace Combat.Economy.EditorTools
                 EditorUtility.SetDirty(rs);
                 log.Add("Economy settings on " + path + ".");
             }
+        }
+
+        // Wallets in player prefabs and the open scene get the economy settings, for scrap values.
+        private static void SetupWallets(EconomySettingsSO settings, List<string> log)
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { PlayerDir }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var root = PrefabUtility.LoadPrefabContents(path);
+                bool changed = false;
+                // Only wallets this prefab owns; nested ones are set in their own prefab.
+                foreach (var w in root.GetComponentsInChildren<PlayerWallet>(true))
+                    if (!PrefabUtility.IsPartOfPrefabInstance(w)) changed |= SetEconomy(w, settings, false);
+                if (changed) { PrefabUtility.SaveAsPrefabAsset(root, path); log.Add("Wallet economy settings in " + path + "."); }
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+            bool dirty = false;
+            foreach (var w in Object.FindObjectsByType<PlayerWallet>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                dirty |= SetEconomy(w, settings, true);
+            if (dirty) EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        }
+
+        private static bool SetEconomy(PlayerWallet w, EconomySettingsSO settings, bool undo)
+        {
+            var so = new SerializedObject(w);
+            var prop = so.FindProperty("economy");
+            if (prop == null || prop.objectReferenceValue != null) return false;
+            prop.objectReferenceValue = settings;
+            if (undo) so.ApplyModifiedProperties(); else so.ApplyModifiedPropertiesWithoutUndo();
+            return true;
         }
 
         // ------------------------------------------------------------------ enemies

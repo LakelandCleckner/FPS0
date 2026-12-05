@@ -31,7 +31,7 @@ namespace Combat.UI
                 Hint(root, s, "RMB", "Unequip");
                 Hint(root, s, "Drag", "Equip / Unequip");
                 Hint(root, s, store, "Store");
-                Hint(root, s, delete, "Delete");
+                Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
             else if (screen.Tab == InventoryTab.Vault)
@@ -39,7 +39,7 @@ namespace Combat.UI
                 Hint(root, s, "LMB", "Select");
                 Hint(root, s, "Double-click / Drag", "Move");
                 Hint(root, s, store, "Move");
-                Hint(root, s, delete, "Delete");
+                Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
             Hint(root, s, tabs, "Tabs");

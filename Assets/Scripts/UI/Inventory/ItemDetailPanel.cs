@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using Combat.Armor;
+using Combat.Economy;
 using Combat.Info;
 using Combat.Loadout;
 using Combat.Perks;
@@ -62,6 +63,7 @@ namespace Combat.UI
             var type = ItemText.ElementType(w);
             Title(body, s, w, ItemText.Kind(w), ItemText.Element(w), ItemText.ElementColor(w, s.accent), type != null ? type.icon : null);
             ItemXp(body, screen, w.ItemLevel, w.ItemXp);
+            Scrap(body, screen, w);
 
             // Slot rules
             var rules = UIKit.Node(body, "Slots");
@@ -102,6 +104,7 @@ namespace Combat.UI
             var s = screen.Style;
             Title(body, s, a, ItemText.Kind(a), null);
             ItemXp(body, screen, a.ItemLevel, a.ItemXp);
+            Scrap(body, screen, a);
 
             Affixes(body, s, a.Affixes, a.Rarity, a.ItemLevel);
             Effects(body, s, a, "Effects", CompareChip(screen));
@@ -341,6 +344,34 @@ namespace Combat.UI
             var t = UIKit.Text(row, "Text", s, capped ? "Max level" : $"{Mathf.FloorToInt(xp)} / {Mathf.CeilToInt(need)} XP",
                                s.labelSize, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             UIKit.Size(t, width: 120f);
+        }
+
+        // Carried and vault items: what scrapping returns, each currency in its colour.
+        private static void Scrap(RectTransform body, InventoryScreen screen, object item)
+        {
+            if (!screen.CanDelete(item)) return;
+            var value = screen.ScrapValue(item);
+            var db = screen.Wallet != null ? screen.Wallet.Database : null;
+            if (!value.HasValue || db == null) return;
+            var s = screen.Style;
+            var v = value.Value;
+
+            var row = UIKit.Node(body, "Scrap");
+            UIKit.HStack(row, 10f);
+            UIKit.Size(row, height: s.smallSize + 4f);
+            UIKit.Size(UIKit.Label(row, "Caption", s, "Scrap"), width: 44f);
+            Amount(row, s, db.gold, v.gold);
+            if (v.coin != null && v.coins > 0) Amount(row, s, v.coin, v.coins);
+            UIKit.Spacer(row);
+        }
+
+        private static void Amount(Transform row, UIStyleSO s, CurrencySO c, int amount)
+        {
+            if (c == null) return;
+            var chip = UIKit.Node(row, "Amount_" + c.DisplayName);
+            UIKit.HStack(chip, 5f);
+            UIKit.Size(UIKit.Box(chip, "Mark", s, c.color, small: true), 9f, 9f);
+            UIKit.Text(chip, "Text", s, PlayerWallet.Abbreviate(amount) + " " + c.DisplayName, s.smallSize, s.textMuted, role: TextRole.Number);
         }
 
         private static void Title(RectTransform body, UIStyleSO s, object item, string kind, string element, Color elementColor = default,

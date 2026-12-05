@@ -55,9 +55,9 @@ namespace Combat.UI
 
         [Header("Behaviour")]
         [SerializeField] private float messageTime = 2.5f;
-        [Tooltip("Seconds to hold delete on an item.")]
+        [Tooltip("Seconds to hold scrap on an item.")]
         [Min(0.1f)] [SerializeField] private float deleteHoldTime = 1f;
-        [Tooltip("Seconds to hold delete on items of Long Hold From rarity and up.")]
+        [Tooltip("Seconds to hold scrap on items of Long Hold From rarity and up.")]
         [Min(0.1f)] [SerializeField] private float longDeleteHoldTime = 2f;
         [SerializeField] private Rarity longHoldFrom = Rarity.Legendary;
 
@@ -104,7 +104,7 @@ namespace Combat.UI
         public object Shown { get; private set; }
         // Vault tab selection: pinned in the detail panel, and what Store and delete act on.
         public object Picked { get; private set; }
-        // Removed by the last delete, so its tile can flash red on the way out.
+        // Removed by the last scrap, so its tile can flash red on the way out.
         public object LastDeleted { get; private set; }
         public bool FullRebuild { get; private set; }
         public string Message { get; private set; } = "";
@@ -127,7 +127,7 @@ namespace Combat.UI
             }
         }
 
-        // What Store and delete act on: the hovered item, else the vault selection.
+        // What Store and scrap act on: the hovered item, else the vault selection.
         public object ActionTarget => Hovered ?? (Tab == InventoryTab.Vault ? Picked : null);
 
         // ------------------------------------------------------------------ lifecycle
@@ -210,9 +210,15 @@ namespace Combat.UI
                     if (input.UI.Cancel.WasPressedThisFrame()) filterBar.Unfocus();
                 }
                 else if (input.Menu.Inventory.WasPressedThisFrame()) SetOpen(!open);
-                else if (open && input.UI.Cancel.WasPressedThisFrame()) SetOpen(false);
+                else if (open && input.UI.Cancel.WasPressedThisFrame())
+                {
+                    if (PendingScrap != null) CancelBulkScrap();
+                    else SetOpen(false);
+                }
 
-                if (open && !typing)
+                // The bulk scrap confirm takes only its own buttons.
+                if (open && !typing && PendingScrap != null) ResetHold();
+                else if (open && !typing)
                 {
                     MenuKeys();
                     ItemKeys();
@@ -266,6 +272,7 @@ namespace Combat.UI
             }
             else
             {
+                PendingScrap = null;
                 if (input != null) input.PopUI(uiOwner);
                 EndDrag();
                 if (tooltip != null) tooltip.Hide();
@@ -312,9 +319,9 @@ namespace Combat.UI
             return first;
         }
 
-        // ------------------------------------------------------------------ store and delete
+        // ------------------------------------------------------------------ store and scrap
 
-        // Store moves the target between carried and vault; holding Delete removes it.
+        // Store moves the target between carried and vault; holding Delete scraps it.
         private void ItemKeys()
         {
             var item = ActionTarget;
@@ -325,9 +332,9 @@ namespace Combat.UI
             }
 
             if (input.UI.Delete.WasPressedThisFrame() && item != null && !CanDelete(item) && IsEquipped(item))
-                Say("Unequip it before deleting.");
+                Say("Unequip it before scrapping.");
 
-            // After a delete, the key must be let go before the next item can be held.
+            // After a scrap, the key must be let go before the next item can be held.
             if (waitRelease)
             {
                 if (!input.UI.Delete.IsPressed()) waitRelease = false;
@@ -402,22 +409,114 @@ namespace Combat.UI
             Request();
         }
 
+        // What scrapping the item returns; null without economy settings.
+        public EconomySettingsSO.ScrapReturn? ScrapValue(object item)
+        {
+            var eco = wallet != null ? wallet.Economy : null;
+            return eco != null ? eco.ScrapValue(item) : (EconomySettingsSO.ScrapReturn?)null;
+        }
+
+        // Scraps the item: removed, and its Gold and coins go to the wallet.
         public void Delete(object item)
         {
             ResetHold();
             waitRelease = true;
             if (!CanDelete(item)) return;
+            var eco = wallet != null ? wallet.Economy : null;
+            if (eco == null || eco.currencies == null) { Say("Scrapping is off: the wallet has no economy settings."); return; }
+            if (ScrapNow(item, eco, out var value)) Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value));
+        }
 
+        private bool ScrapNow(object item, EconomySettingsSO eco, out EconomySettingsSO.ScrapReturn value)
+        {
+            value = eco.ScrapValue(item);
             bool gone = false;
             if (item is WeaponInstance w) gone = inventory.RemoveWeapon(w) || (vault != null && vault.RemoveWeapon(w));
             else if (item is ArmorInstance a) gone = inventory.RemoveArmor(a) || (vault != null && vault.RemoveArmor(a));
-            if (!gone) return;
+            if (!gone) return false;
 
             LastDeleted = item;
             if (Hovered == item) Hovered = null;
             if (Shown == item) Shown = null;
             if (Picked == item) Picked = null;
-            Say("Deleted " + ItemText.Name(item));
+            wallet.Add(eco.currencies.gold, value.gold);
+            wallet.Add(value.coin, value.coins);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ bulk scrap
+
+        // A bulk scrap waiting for confirmation: the items and what they return in total.
+        public sealed class BulkScrap
+        {
+            public Rarity UpTo;
+            public readonly List<object> Items = new List<object>();
+            public int Gold;
+            public readonly Dictionary<CurrencySO, int> Coins = new Dictionary<CurrencySO, int>();
+        }
+
+        public BulkScrap PendingScrap { get; private set; }
+
+        // Carried and vault items the vault filters show at or below the rarity; never equipped ones.
+        public void AskBulkScrap(Rarity upTo)
+        {
+            var eco = wallet != null ? wallet.Economy : null;
+            if (!IsLive || eco == null || eco.currencies == null) { Say("Scrapping is off: the wallet has no economy settings."); return; }
+
+            var bulk = new BulkScrap { UpTo = upTo };
+            var shown = new List<object>();
+            Filter.Apply(view.CarriedWeapons, view.CarriedArmor, view.ArmorSlots, shown);
+            bulk.Items.AddRange(shown);
+            Filter.Apply(view.VaultWeapons, view.VaultArmor, view.ArmorSlots, shown);
+            bulk.Items.AddRange(shown);
+            bulk.Items.RemoveAll(i => !CanDelete(i) || IsEquipped(i) || (ItemText.RarityOf(i) ?? Rarity.Mythic) > upTo);
+            if (bulk.Items.Count == 0) { Say("Nothing shown at or below " + upTo + " to scrap."); return; }
+
+            foreach (var i in bulk.Items)
+            {
+                var v = eco.ScrapValue(i);
+                bulk.Gold += v.gold;
+                if (v.coin != null && v.coins > 0) bulk.Coins[v.coin] = (bulk.Coins.TryGetValue(v.coin, out var n) ? n : 0) + v.coins;
+            }
+            PendingScrap = bulk;
+            Request();
+        }
+
+        public void ConfirmBulkScrap()
+        {
+            var bulk = PendingScrap;
+            PendingScrap = null;
+            var eco = wallet != null ? wallet.Economy : null;
+            if (bulk == null || eco == null || eco.currencies == null) { Request(); return; }
+
+            var got = new BulkScrap();
+            int done = 0;
+            foreach (var i in bulk.Items)
+            {
+                if (!CanDelete(i) || IsEquipped(i) || !ScrapNow(i, eco, out var v)) continue;
+                done++;
+                got.Gold += v.gold;
+                if (v.coin != null && v.coins > 0) got.Coins[v.coin] = (got.Coins.TryGetValue(v.coin, out var n) ? n : 0) + v.coins;
+            }
+            LastDeleted = null;
+            Say("Scrapped " + done + (done == 1 ? " item: " : " items: ") + ScrapTotal(got, eco.currencies));
+            Request();
+        }
+
+        // "+840 Gold, +5 Uncommon Coin, +2 Rare Coin", coins in currency order.
+        public static string ScrapTotal(BulkScrap b, CurrencyDatabaseSO db)
+        {
+            var sb = new System.Text.StringBuilder("+" + PlayerWallet.Abbreviate(b.Gold) + " " + (db.gold != null ? db.gold.DisplayName : "Gold"));
+            foreach (var c in db.Sorted())
+                if (b.Coins.TryGetValue(c, out var n) && n > 0) sb.Append(", +").Append(n).Append(' ').Append(c.DisplayName);
+            return sb.ToString();
+        }
+
+        public void CancelBulkScrap()
+        {
+            if (PendingScrap == null) return;
+            PendingScrap = null;
+            Request();
         }
 
         // ------------------------------------------------------------------ actions
@@ -426,6 +525,7 @@ namespace Combat.UI
         {
             if (Tab == tab) return;
             Tab = tab;
+            PendingScrap = null;
             Hovered = Shown = null;
             if (tooltip != null) tooltip.Hide();
             Request();
