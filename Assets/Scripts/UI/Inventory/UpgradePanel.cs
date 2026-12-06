@@ -93,8 +93,8 @@ namespace Combat.UI
 
         // ------------------------------------------------------------------ rarity tab
 
-        // Rarity now and next, then keep and raise or reroll, each with its own price.
-        private static void BuildRarity(InventoryScreen screen, RectTransform root, RectTransform body, object item)
+        // Rarity now and next, then keep and raise or reroll, each with what it changes and its own price.
+        private void BuildRarity(InventoryScreen screen, RectTransform root, RectTransform body, object item)
         {
             var s = screen.Style;
             var cap = ItemUpgrade.RarityCap();
@@ -137,28 +137,38 @@ namespace Combat.UI
 
             var keep = screen.RarityPlan(item, true);
             var reroll = screen.RarityPlan(item, false);
-            Option(body, screen, "Keep and raise", "Perks step up to their " + keep.to + " tier. New perk columns and affix slots roll; everything else stays.", keep, item);
-            Option(body, screen, "Reroll", "Every perk and affix rerolls at " + reroll.to + ".", reroll, item);
+            var next = rarity + 1;
+            CollectRaise(item, rarity, next);
+
+            Heading(body, s, "Keep and raise");
+            UIKit.Text(body, "About", s, "Keeps every roll. At " + next + ":", s.smallSize, s.textMuted, wrap: true);
+            RaiseRows(body, screen, item);
+            Option(body, screen, keep, item);
+
+            Heading(body, s, "Reroll");
+            UIKit.Text(body, "About", s, "Every perk and affix rerolls. At " + next + " it gets:", s.smallSize, s.textMuted, wrap: true);
+            foreach (var line in RerollLines(item, next)) UIKit.Text(body, "Gets", s, line, s.smallSize, s.text, wrap: true);
+            Option(body, screen, reroll, item);
             UIKit.Text(body, "Keep", s, "Item level and its progress are kept either way.", s.smallSize, s.textFaint, wrap: true);
 
             if (screen.PendingRarity.HasValue)
             {
                 var p = screen.PendingRarity.Value;
                 string what = p.keep ? ", keeping its rolls" : ", with every perk and affix rerolled";
+                string lines = p.keep ? RaiseText() : string.Join("\n", RerollLines(item, p.to));
                 var card = UIDialog.Confirm(root, s, "Raise to " + p.to + "?",
-                                            ItemText.Name(item) + " becomes " + p.to + what + ", for " + ItemUpgrade.Describe(p, eco.currencies) + ". This can't be undone.",
+                                            ItemText.Name(item) + " becomes " + p.to + what + ", for " + ItemUpgrade.Describe(p, eco.currencies) + ". This can't be undone.\n" + lines,
                                             p.keep ? "Raise" : "Reroll", s.RarityColor(p.to), screen.ConfirmRarity, screen.CancelUpgrade);
                 card.anchoredPosition = new Vector2(0f, -s.padding * 4f);
             }
         }
 
-        // One way to raise rarity: what it does, its price against the wallet, and its button.
-        private static void Option(RectTransform body, InventoryScreen screen, string title, string about, ItemUpgrade.RarityPlan p, object item)
+        // One way to raise rarity: its price against the wallet and its button.
+        private static void Option(RectTransform body, InventoryScreen screen, ItemUpgrade.RarityPlan p, object item)
         {
             var s = screen.Style;
             var db = screen.Economy.currencies;
-            Heading(body, s, title);
-            UIKit.Text(body, "About", s, about, s.smallSize, s.textMuted, wrap: true);
+            string title = p.keep ? "Keep" : "Reroll";
             CostRow(body, s, db.gold, p.gold, screen.Wallet);
             if (p.coin != null && p.coins > 0) CostRow(body, s, p.coin, p.coins, screen.Wallet);
             var buttons = UIKit.Node(body, "Buttons_" + title);
@@ -173,6 +183,78 @@ namespace Combat.UI
         {
             if (cap <= Rarity.Common) return "Nothing above Common drops at your highest cleared tier yet, so the bench can't raise rarity.";
             return "Raises go up to " + cap + ", the best rarity that drops at your highest cleared tier.";
+        }
+
+        private readonly List<PerkRoll.Step> steps = new List<PerkRoll.Step>();
+        private readonly List<KeyValuePair<AffixGroup, int>> slots = new List<KeyValuePair<AffixGroup, int>>();
+        private readonly List<KeyValuePair<AffixGroup, int>> freshSlots = new List<KeyValuePair<AffixGroup, int>>();
+        private static readonly string[] Numerals = { "I", "II", "III", "IV", "V" };
+
+        // Keep and raise: perk tier ups and new columns, new affix slots, and affix values that follow rarity.
+        private void CollectRaise(object item, Rarity from, Rarity to)
+        {
+            changes.Clear();
+            ItemUpgrade.PerkSteps(item, to, steps);
+            ItemUpgrade.AffixSlots(item, to, true, slots);
+            if (item is WeaponInstance w) AffixChanges(w.Affixes, from, to, w.ItemLevel, w.ItemLevel);
+            else if (item is ArmorInstance a) AffixChanges(a.Affixes, from, to, a.ItemLevel, a.ItemLevel);
+        }
+
+        private bool RaiseChangesNothing => steps.Count == 0 && slots.Count == 0 && changes.Count == 0;
+
+        // Perk rows hover with the perk's description, like the chips.
+        private void RaiseRows(RectTransform body, InventoryScreen screen, object item)
+        {
+            var s = screen.Style;
+            if (RaiseChangesNothing)
+            {
+                UIKit.Text(body, "NoChange", s, "Nothing changes except the rarity.", s.smallSize, s.textFaint, wrap: true);
+                return;
+            }
+            var ctx = screen.ContextFor(item);
+            foreach (var st in steps)
+            {
+                if (st.from == null) { Row(body, s, st.label, "", "new perk (random)", true); continue; }
+                Row(body, s, st.label, ItemText.PerkName(st.from), ItemText.PerkName(st.to), true, out var now, out var next);
+                InfoHover.Attach(now, screen, ItemText.PerkName(st.from), s.accent, st.from, ctx);
+                InfoHover.Attach(next, screen, ItemText.PerkName(st.to), s.accent, st.to, ctx);
+            }
+            foreach (var g in slots) Row(body, s, g.Key + " affixes", "", "+" + g.Value + " (random)", true);
+            foreach (var c in changes) Row(body, s, c.label, c.now, c.next, c.good);
+        }
+
+        // The keep and raise rows as lines, for the confirm card.
+        private string RaiseText()
+        {
+            if (RaiseChangesNothing) return "Nothing changes except the rarity.";
+            var sb = new System.Text.StringBuilder();
+            foreach (var st in steps)
+            {
+                sb.Append('\n').Append(st.label).Append("  ");
+                if (st.from == null) sb.Append("new perk (random)");
+                else sb.Append(ItemText.PerkName(st.from)).Append(" -> ").Append(ItemText.PerkName(st.to));
+            }
+            foreach (var g in slots) sb.Append('\n').Append(g.Key).Append(" affixes  +").Append(g.Value).Append(" (random)");
+            foreach (var c in changes) sb.Append('\n').Append(c.label).Append("  ").Append(c.now).Append(" -> ").Append(c.next);
+            return sb.ToString().TrimStart('\n');
+        }
+
+        // What a reroll gives at the new rarity: perk columns and their tier, then affixes per group.
+        private List<string> RerollLines(object item, Rarity to)
+        {
+            var lines = new List<string>();
+            int columns = ItemUpgrade.OpenColumns(item, to);
+            int tier = Mathf.Clamp((int)to, 0, Numerals.Length - 1);
+            if (columns > 0) lines.Add(columns + (columns == 1 ? " perk" : " perks") + " at tier " + Numerals[tier] + ", all random");
+            ItemUpgrade.AffixSlots(item, to, false, freshSlots);
+            if (freshSlots.Count > 0)
+            {
+                var sb = new System.Text.StringBuilder("Affixes: ");
+                for (int i = 0; i < freshSlots.Count; i++) sb.Append(i > 0 ? ", " : "").Append(freshSlots[i].Key).Append(' ').Append(freshSlots[i].Value);
+                lines.Add(sb.ToString());
+            }
+            if (lines.Count == 0) lines.Add("No perks or affixes roll on this item.");
+            return lines;
         }
 
         // ------------------------------------------------------------------ changes
@@ -204,19 +286,20 @@ namespace Combat.UI
                             if (t0 == t1) continue;
                             changes.Add(new Change { label = e.Label, now = t0, next = t1, good = v1 > v0 != e.LowerIsBetter });
                         }
-                AffixChanges(w.Affixes, w.Rarity, from, to);
+                AffixChanges(w.Affixes, w.Rarity, w.Rarity, from, to);
             }
-            else if (item is ArmorInstance piece) AffixChanges(piece.Affixes, piece.Rarity, from, to);
+            else if (item is ArmorInstance piece) AffixChanges(piece.Affixes, piece.Rarity, piece.Rarity, from, to);
         }
 
-        private void AffixChanges(IReadOnlyList<AffixRoll> rolls, Rarity rarity, int from, int to)
+        // Affix values that differ between two rarities or item levels.
+        private void AffixChanges(IReadOnlyList<AffixRoll> rolls, Rarity r0, Rarity r1, int from, int to)
         {
             if (rolls == null) return;
             foreach (var roll in rolls)
             {
                 if (roll == null || roll.affix == null) continue;
-                var e0 = roll.affix.Entry(roll.Value(rarity, from));
-                var e1 = roll.affix.Entry(roll.Value(rarity, to));
+                var e0 = roll.affix.Entry(roll.Value(r0, from));
+                var e1 = roll.affix.Entry(roll.Value(r1, to));
                 string t0 = ItemText.Amount(e0), t1 = ItemText.Amount(e1);
                 if (t0 == t1 || e1 == null || e1.stat == null) continue;
                 changes.Add(new Change { label = ItemText.StatName(e1.stat) + " (affix)", now = t0, next = t1, good = e1.value > e0.value != e1.stat.lowerIsBetter });
@@ -231,16 +314,26 @@ namespace Combat.UI
                 UIKit.Text(body, "NoChange", s, "Nothing on this item scales with item level.", s.smallSize, s.textFaint, wrap: true);
                 return;
             }
-            foreach (var c in changes)
+            foreach (var c in changes) Row(body, s, c.label, c.now, c.next, c.good);
+        }
+
+        // Label, then now -> next; with no now, just the next value.
+        private static void Row(RectTransform body, UIStyleSO s, string label, string now, string next, bool good)
+            => Row(body, s, label, now, next, good, out _, out _);
+
+        private static void Row(RectTransform body, UIStyleSO s, string label, string now, string next, bool good, out TMP_Text nowText, out TMP_Text nextText)
+        {
+            nowText = null;
+            var row = UIKit.Node(body, "Change_" + label);
+            UIKit.HStack(row, 10f);
+            UIKit.Size(row, height: s.bodySize + 6f);
+            UIKit.Size(UIKit.Text(row, "Label", s, label, s.smallSize, s.textMuted), flexWidth: 1f);
+            if (!string.IsNullOrEmpty(now))
             {
-                var row = UIKit.Node(body, "Change_" + c.label);
-                UIKit.HStack(row, 10f);
-                UIKit.Size(row, height: s.bodySize + 6f);
-                UIKit.Size(UIKit.Text(row, "Label", s, c.label, s.smallSize, s.textMuted), flexWidth: 1f);
-                UIKit.Text(row, "Now", s, c.now, s.bodySize - 1f, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+                nowText = UIKit.Text(row, "Now", s, now, s.bodySize - 1f, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
                 UIKit.Text(row, "Arrow", s, "->", s.smallSize, s.textFaint);
-                UIKit.Text(row, "Next", s, c.next, s.bodySize - 1f, c.good ? s.positive : s.negative, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
             }
+            nextText = UIKit.Text(row, "Next", s, next, s.bodySize - 1f, good ? s.positive : s.negative, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
         }
 
         // One line per change, for the confirm card.
