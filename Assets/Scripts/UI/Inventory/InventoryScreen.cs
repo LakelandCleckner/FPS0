@@ -19,6 +19,9 @@ namespace Combat.UI
     // Bench is last and only opened from an upgrade bench.
     public enum InventoryTab { Loadout, Character, Vault, Bench }
 
+    // The bench's own tabs.
+    public enum BenchMode { Level, Rarity }
+
     // The inventory menu. Opens on Menu/Inventory, edits the live loadout, and previews in edit mode.
     [ExecuteAlways]
     public class InventoryScreen : MonoBehaviour
@@ -239,12 +242,12 @@ namespace Combat.UI
                 else if (open && input.UI.Cancel.WasPressedThisFrame())
                 {
                     if (PendingScrap != null) CancelBulkScrap();
-                    else if (PendingUpgrade.HasValue) CancelUpgrade();
+                    else if (PendingUpgrade.HasValue || PendingRarity.HasValue) CancelUpgrade();
                     else SetOpen(false);
                 }
 
                 // A confirm card takes only its own buttons; the bench has no store or scrap.
-                if (open && !typing && (PendingScrap != null || PendingUpgrade.HasValue)) ResetHold();
+                if (open && !typing && (PendingScrap != null || PendingUpgrade.HasValue || PendingRarity.HasValue)) ResetHold();
                 else if (open && !typing)
                 {
                     MenuKeys();
@@ -302,6 +305,7 @@ namespace Combat.UI
             {
                 PendingScrap = null;
                 PendingUpgrade = null;
+                PendingRarity = null;
                 if (Tab == InventoryTab.Bench) Tab = InventoryTab.Loadout;
                 if (input != null) input.PopUI(uiOwner);
                 EndDrag();
@@ -317,12 +321,14 @@ namespace Combat.UI
         // Tab cycling, compare, and the first focus for keyboard and gamepad navigation.
         private void MenuKeys()
         {
-            // The bench has no other tabs.
-            if (Tab != InventoryTab.Bench)
+            // At the bench the tab keys switch between its own two tabs.
+            if (Tab == InventoryTab.Bench)
             {
-                if (input.UI.PrevTab.WasPressedThisFrame()) SetTab(Cycle(-1));
-                else if (input.UI.NextTab.WasPressedThisFrame()) SetTab(Cycle(1));
+                if (input.UI.PrevTab.WasPressedThisFrame() || input.UI.NextTab.WasPressedThisFrame())
+                    SetBenchMode(BenchMode == BenchMode.Level ? BenchMode.Rarity : BenchMode.Level);
             }
+            else if (input.UI.PrevTab.WasPressedThisFrame()) SetTab(Cycle(-1));
+            else if (input.UI.NextTab.WasPressedThisFrame()) SetTab(Cycle(1));
             if (input.UI.Compare.WasPressedThisFrame()) ToggleCompare();
 
             var es = EventSystem.current;
@@ -442,8 +448,9 @@ namespace Combat.UI
         {
             if (item == null || Picked == item) return;
             Picked = item;
-            // A pending Upgrade max belongs to the item picked before.
+            // A pending confirm belongs to the item picked before.
             PendingUpgrade = null;
+            PendingRarity = null;
             Request();
         }
 
@@ -580,11 +587,62 @@ namespace Combat.UI
             if (!IsLive) return;
             if (benchTab == null || upgradePanel == null) { Debug.LogWarning("[Inventory] No bench tab; run FPS0/Runs/Setup Hub."); return; }
             Tab = InventoryTab.Bench;
+            BenchMode = BenchMode.Level;
             Picked = null;
             PendingScrap = null;
             PendingUpgrade = null;
+            PendingRarity = null;
             if (open) Request();
             else SetOpen(true);
+        }
+
+        public BenchMode BenchMode { get; private set; }
+
+        public void SetBenchMode(BenchMode mode)
+        {
+            if (BenchMode == mode) return;
+            BenchMode = mode;
+            PendingUpgrade = null;
+            PendingRarity = null;
+            Request();
+        }
+
+        // A rarity upgrade waiting for confirmation, and the item it's for.
+        public ItemUpgrade.RarityPlan? PendingRarity { get; private set; }
+
+        public ItemUpgrade.RarityPlan RarityPlan(object item, bool keep) => ItemUpgrade.ForRarity(Economy, item, keep);
+
+        public bool CanAfford(ItemUpgrade.RarityPlan plan) => ItemUpgrade.CanAfford(Economy, plan, wallet);
+
+        public void AskRarity(object item, bool keep)
+        {
+            var plan = RarityPlan(item, keep);
+            if (!plan.Valid) return;
+            if (!CanAfford(plan)) { Say("Not enough to raise its rarity."); return; }
+            PendingUpgrade = null;
+            PendingRarity = plan;
+            pendingItem = item;
+            Request();
+        }
+
+        public void ConfirmRarity()
+        {
+            var plan = PendingRarity;
+            var item = pendingItem;
+            PendingRarity = null;
+            pendingItem = null;
+            if (plan.HasValue && item != null && IsLive && view.Owns(item))
+            {
+                var eco = Economy;
+                if (!ItemUpgrade.ApplyRarity(eco, plan.Value, item, wallet)) Say("Not enough to raise its rarity.");
+                else
+                {
+                    ItemUpgrade.Refresh(loadout, item);
+                    if (benchGrid != null) benchGrid.Clear();
+                    Say("Raised " + ItemText.Name(item) + " to " + plan.Value.to + (plan.Value.keep ? "" : " (rerolled)") + ": -" + ItemUpgrade.Describe(plan.Value, eco.currencies), true);
+                }
+            }
+            Request();
         }
 
         // One level at any price, or as many as the wallet and the cap allow.
@@ -611,10 +669,13 @@ namespace Combat.UI
             Request();
         }
 
+        // Closes either bench confirm card.
         public void CancelUpgrade()
         {
-            if (!PendingUpgrade.HasValue) return;
+            if (!PendingUpgrade.HasValue && !PendingRarity.HasValue) return;
             PendingUpgrade = null;
+            PendingRarity = null;
+            pendingItem = null;
             Request();
         }
 
@@ -638,6 +699,7 @@ namespace Combat.UI
             Tab = tab;
             PendingScrap = null;
             PendingUpgrade = null;
+            PendingRarity = null;
             Hovered = Shown = null;
             if (tooltip != null) tooltip.Hide();
             Request();

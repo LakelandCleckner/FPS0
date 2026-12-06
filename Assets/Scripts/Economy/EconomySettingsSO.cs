@@ -54,6 +54,14 @@ namespace Combat.Economy
         [Tooltip("Coins of the item's rarity per level (Uncommon and up).")]
         [Min(0)] public int upgradeCoins = 1;
 
+        [Header("Rarity upgrade")]
+        [Tooltip("Gold to raise an item to Uncommon, Rare, Legendary at item level 1; x rate^(item level - 1).")]
+        public float[] rarityGold = { 500f, 1500f, 4000f };
+        [Tooltip("Coins of the target rarity.")]
+        [Min(0)] public int rarityCoins = 5;
+        [Tooltip("Price of the reroll option as a share of keep and raise, Gold and coins (rounded up).")]
+        [Range(0f, 1f)] public float rarityRerollShare = 0.5f;
+
         [Header("Pickups")]
         public CoinDrop coinPrefab;
         [Tooltip("What coin pickups land on.")]
@@ -144,6 +152,16 @@ namespace Combat.Economy
 
         // Coins of the item's rarity per level; 0 for Common.
         public int UpgradeCoins(Rarity r) => currencies != null && currencies.CoinFor(r) != null ? upgradeCoins : 0;
+
+        // Gold to raise an item at this level to the target rarity; 0 when the bench can't reach it.
+        public int RarityGold(Rarity to, int level, bool reroll)
+        {
+            int i = (int)to - 1;
+            if (rarityGold == null || i < 0 || i >= rarityGold.Length) return 0;
+            return Mathf.Max(1, Mathf.CeilToInt(rarityGold[i] * TierCurve(level) * (reroll ? rarityRerollShare : 1f)));
+        }
+
+        public int RarityCoins(bool reroll) => rarityCoins <= 0 ? 0 : reroll ? Mathf.Max(1, Mathf.CeilToInt(rarityCoins * rarityRerollShare)) : rarityCoins;
 
         // "+42 Gold, +1 Rare Coin".
         public string Describe(ScrapReturn r)
