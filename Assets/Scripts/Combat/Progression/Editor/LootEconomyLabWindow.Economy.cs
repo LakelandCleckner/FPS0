@@ -6,11 +6,12 @@ using Combat.Enemies;
 using Combat.Loot;
 using Combat.Perks;
 using Combat.Runs;
+using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
     // Economy tab: economy values, and per tier what a run earns against what upgrades cost.
-    public partial class ProgressionLabWindow
+    public partial class LootEconomyLabWindow
     {
         private const string EconomyPath = "Assets/GameData/Economy/EconomySettings.asset";
         private static readonly string[] MixRanks = { "Minor", "Major", "Elite", "Miniboss" };

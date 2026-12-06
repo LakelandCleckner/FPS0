@@ -4,19 +4,19 @@ using UnityEngine;
 using Combat.Loot;
 using Combat.Perks;
 using Combat.Runs;
+using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // Loot tab: a table's rarity odds by tier, the rarity bands and its multipliers, and simulated drops.
-    public partial class ProgressionLabWindow
+    // Loot tables (rarity bands, odds by tier, simulated drops) and the economy (values and a per-tier run table).
+    public partial class LootEconomyLabWindow : EditorWindow
     {
+        private const string RunSettingsPath = "Assets/GameData/Runs/RunSettings.asset";
         private const int OddsTiers = 50;
-        private static readonly string[] RarityLetters = { "C", "U", "R", "L", "M" };
-        private static readonly Color[] RarityColors =
-        {
-            new Color(0.72f, 0.76f, 0.8f), new Color(0.42f, 0.82f, 0.45f), new Color(0.38f, 0.62f, 1f),
-            new Color(0.72f, 0.45f, 1f), new Color(1f, 0.85f, 0.35f)
-        };
+        private static readonly string[] Tabs = { "Loot", "Economy" };
+
+        private int tab;
+        private Vector2 scroll;
 
         private LootTableSO table;
         private int simTier = 10;
@@ -29,6 +29,34 @@ namespace Combat.Progression.EditorTools
         private SerializedObject gatesSo, tableSo;
         private LootTableSO mythicTable;
         private bool mythicItems;
+
+        [MenuItem("FPS0/Progression/Loot & Economy Lab", priority = 711)]
+        private static void Open() => GetWindow<LootEconomyLabWindow>("Loot & Economy Lab");
+
+        // Opens the Loot tab on a table and simulates its drops at the tier.
+        public static void Open(LootTableSO lootTable, int tier)
+        {
+            var w = GetWindow<LootEconomyLabWindow>("Loot & Economy Lab");
+            w.tab = 0;
+            w.table = lootTable;
+            w.simTier = Mathf.Max(1, tier);
+            if (lootTable != null) w.Simulate();
+            w.Repaint();
+        }
+
+        private void OnFocus() => ecoDirty = true;
+
+        private void OnGUI()
+        {
+            tab = GUILayout.Toolbar(tab, Tabs);
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            switch (tab)
+            {
+                case 0: LootTab(); break;
+                case 1: EconomyTab(); break;
+            }
+            EditorGUILayout.EndScrollView();
+        }
 
         // Whether the table can drop a hand-made Mythic; cached, since empty pools scan the project.
         private bool MythicItems()
@@ -140,7 +168,7 @@ namespace Combat.Progression.EditorTools
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Tier", EditorStyles.miniBoldLabel, GUILayout.Width(tierW));
-                for (int i = 0; i < RarityLetters.Length; i++) ColoredLabel(((Rarity)i).ToString(), RarityColors[i], EditorStyles.miniBoldLabel, colW);
+                for (int i = 0; i < LootProgressionSO.RarityCount; i++) ColoredLabel(((Rarity)i).ToString(), RarityColors[i], EditorStyles.miniBoldLabel, colW);
                 GUILayout.Label("Most common", EditorStyles.miniBoldLabel, GUILayout.Width(topW));
             }
 
@@ -184,6 +212,7 @@ namespace Combat.Progression.EditorTools
             if (notes.Count == 0) return (Color.clear, "");
             return (new Color(1f, 1f, 1f, unlock ? 0.12f : 0.05f), string.Join(", ", notes));
         }
+
         // The table's odds at a tier, with Mythic moved to its fallback when there are no Mythic items.
         private void Odds(int tier, float[] into)
         {
@@ -193,14 +222,6 @@ namespace Combat.Progression.EditorTools
                 into[(int)table.MythicFallback(tier)] += into[4];
                 into[4] = 0f;
             }
-        }
-
-        private static void ColoredLabel(string text, Color color, GUIStyle style, float width)
-        {
-            var old = GUI.contentColor;
-            GUI.contentColor = color;
-            GUILayout.Label(text, style, GUILayout.Width(width));
-            GUI.contentColor = old;
         }
 
         // ------------------------------------------------------------------ simulate
@@ -215,11 +236,13 @@ namespace Combat.Progression.EditorTools
             if (GUILayout.Button($"Simulate {simRolls} drops at tier {atTier}")) Simulate();
 
             if (simLevels.Count == 0) return;
+            int total = 0;
+            foreach (var kv in simRarity) total += kv.Value;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Item level", EditorStyles.boldLabel);
             int most = 1;
             foreach (var kv in simLevels) most = Mathf.Max(most, kv.Value);
-            foreach (var kv in simLevels) Bar("Lv " + kv.Key, kv.Value, most, -1f);
+            foreach (var kv in simLevels) Bar("Lv " + kv.Key, kv.Value, most, total, -1f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Rarity (simulated, expected)", EditorStyles.boldLabel);
@@ -229,7 +252,7 @@ namespace Combat.Progression.EditorTools
             foreach (Rarity r in System.Enum.GetValues(typeof(Rarity)))
             {
                 simRarity.TryGetValue(r, out int n);
-                if (n > 0 || lootOdds[(int)r] > 0f) Bar(r.ToString(), n, most, lootOdds[(int)r]);
+                if (n > 0 || lootOdds[(int)r] > 0f) Bar(r.ToString(), n, most, total, lootOdds[(int)r]);
             }
         }
 
@@ -253,19 +276,6 @@ namespace Combat.Progression.EditorTools
                 int lv = table.RollLevel(r, atTier);
                 simLevels[lv] = simLevels.TryGetValue(lv, out int a) ? a + 1 : 1;
                 simRarity[r] = simRarity.TryGetValue(r, out int b) ? b + 1 : 1;
-            }
-        }
-
-        // expected < 0 = no expected column.
-        private void Bar(string label, int count, int most, float expected)
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label(label, GUILayout.Width(80));
-                var r = GUILayoutUtility.GetRect(100, 16, GUILayout.ExpandWidth(true));
-                EditorGUI.DrawRect(new Rect(r.x, r.y + 2, r.width * count / most, r.height - 4), new Color(0.4f, 0.6f, 0.9f, 0.6f));
-                GUILayout.Label($"{count} ({100f * count / simRolls:0.#}%)", GUILayout.Width(90));
-                if (expected >= 0f) GUILayout.Label($"{expected * 100f:0.#}%", EditorStyles.miniLabel, GUILayout.Width(50));
             }
         }
     }
