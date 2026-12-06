@@ -1,13 +1,11 @@
 using UnityEditor;
 using UnityEngine;
 using Combat.Enemies;
-using Combat.Loadout;
-using Combat.Weapons;
 using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // XP tab: kill XP settings, XP type curves, a simulated kill, and play-mode XP readouts and grants.
+    // XP tab: kill XP settings, XP type curves and a simulated kill.
     public partial class RunsXpLabWindow
     {
         private XpSettingsSO xpSettings;
@@ -16,7 +14,6 @@ namespace Combat.Progression.EditorTools
         private int xpStep = 10, xpTo = 100;
         private EnemyRank simRank = EnemyRank.Minor;
         private int simXpTier = 1, simPlayerLevel = 1, simItemLevel = 1;
-        private float grantXp = 1000f;
 
         private void XpTab()
         {
@@ -79,7 +76,6 @@ namespace Combat.Progression.EditorTools
             }
 
             SimulateKill(types);
-            LiveXp();
         }
 
         // One kill's XP to each track and the kills each needs for its next level.
@@ -106,44 +102,6 @@ namespace Combat.Progression.EditorTools
             float xp = kill * type.killShare * factor;
             string kills = type.IsCapped(level) ? "max level" : xp > 0f ? $"{Mathf.CeilToInt(type.Needed(level) / xp)} kills to next level" : "no XP";
             EditorGUILayout.LabelField(label, $"+{Short(xp)} XP   {kills}");
-        }
-
-        private void LiveXp()
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Live", EditorStyles.boldLabel);
-            if (!Application.isPlaying) { EditorGUILayout.HelpBox("Enter play mode to see and grant XP.", MessageType.None); return; }
-            var px = Object.FindFirstObjectByType<PlayerXp>();
-            if (px == null || px.Player == null) { EditorGUILayout.HelpBox("No PlayerXp in the scene.", MessageType.Warning); return; }
-
-            var t = px.Player;
-            EditorGUILayout.LabelField("Player", $"Level {t.Level}   {Short(t.Xp)} / {Short(t.Needed)} XP   unspent attribute {px.AttributePoints}, talent {px.TalentPoints}, non-combat {px.NonCombatPoints}");
-            float kill = xpSettings.KillXp(simRank, Tier.Current) * (xpSettings.player != null ? xpSettings.player.killShare : 1f);
-            if (kill > 0f) EditorGUILayout.LabelField("", $"~{Mathf.CeilToInt((t.Needed - t.Xp) / kill)} {simRank} kills to next level at tier {Tier.Current}");
-
-            var held = Object.FindFirstObjectByType<WeaponLoadout>();
-            var source = held != null && held.Active != null ? held.Active.DamageSource : null;
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button($"Kill ({simRank}, tier {Tier.Current})")) px.GrantKill(simRank, Tier.Current, source);
-                if (GUILayout.Button("+1 level")) px.GrantLevels(1);
-                if (GUILayout.Button("+10 levels")) px.GrantLevels(10);
-            }
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                grantXp = EditorGUILayout.FloatField("Add XP", grantXp);
-                if (GUILayout.Button("Add", GUILayout.Width(60))) px.AddXp(grantXp);
-            }
-
-            var gun = source != null ? source.Instance : null;
-            if (gun != null && xpSettings.item != null)
-                EditorGUILayout.LabelField("Held gun", $"{gun.Definition.name}  Lv {gun.ItemLevel}   {Short(gun.ItemXp)} / {Short(xpSettings.item.Needed(gun.ItemLevel))} XP");
-
-            var gear = px.GetComponent<GearXp>();
-            if (gear == null) return;
-            foreach (var m in gear.MasteryTracks)
-                if (m != null && m.archetype != null && m.track != null)
-                    EditorGUILayout.LabelField(m.archetype.name + " mastery", $"Level {m.track.Level}   {Short(m.track.Xp)} / {Short(m.track.Needed)} XP");
         }
     }
 }

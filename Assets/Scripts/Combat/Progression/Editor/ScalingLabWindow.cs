@@ -2,19 +2,18 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using Combat.Enemies;
-using Combat.Loadout;
 using Combat.Perks;
 using Combat.Stats;
 using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // Edits the item and tier curves, previews item level against tier and enemies at a tier, and drives the tier and held item level in play mode.
+    // Edits the item and tier curves, and previews item level against tier and enemies at a tier.
     public class ScalingLabWindow : EditorWindow
     {
         private const string ItemPath = "Assets/GameData/Progression/ItemScaling.asset";
         private const string TierPath = "Assets/GameData/Progression/TierScaling.asset";
-        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Live" };
+        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies" };
 
         private int tab;
         private Vector2 scroll;
@@ -40,7 +39,6 @@ namespace Combat.Progression.EditorTools
 
         private void OnEnable() => Load();
         private void OnFocus() => Load();
-        private void OnInspectorUpdate() { if (Application.isPlaying && tab == 2) Repaint(); }
 
         private void Load()
         {
@@ -65,7 +63,6 @@ namespace Combat.Progression.EditorTools
             {
                 case 0: CurvesTab(); break;
                 case 1: EnemiesTab(); break;
-                case 2: LiveTab(); break;
             }
             EditorGUILayout.EndScrollView();
         }
@@ -228,65 +225,6 @@ namespace Combat.Progression.EditorTools
         {
             if (list.Contains(s) || string.IsNullOrEmpty(s.id)) return;
             if (s.id.Contains("health") || s.id.Contains("damage")) list.Add(s);
-        }
-
-        // ------------------------------------------------------------------ live
-
-        private void LiveTab()
-        {
-            if (!Application.isPlaying) { EditorGUILayout.HelpBox("Enter play mode to change the tier and held item level.", MessageType.None); return; }
-            int step = Event.current.shift ? 10 : 1;
-            var keys = Object.FindFirstObjectByType<LoadoutDebugKeys>();
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel("Tier");
-                if (GUILayout.Button("-", GUILayout.Width(24))) SetTier(Tier.Current - step, keys);
-                int t = EditorGUILayout.DelayedIntField(Tier.Current, GUILayout.Width(60));
-                if (t != Tier.Current) SetTier(t, keys);
-                if (GUILayout.Button("+", GUILayout.Width(24))) SetTier(Tier.Current + step, keys);
-                GUILayout.Label($"health x{Short(tierCurve.HealthFactor(Tier.Current))}, damage x{Short(tierCurve.DamageFactor(Tier.Current))}");
-            }
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel("Held item level");
-                using (new EditorGUI.DisabledScope(keys == null))
-                {
-                    if (GUILayout.Button("-", GUILayout.Width(24))) keys.ChangeHeldLevel(-step);
-                    if (GUILayout.Button("+", GUILayout.Width(24))) keys.ChangeHeldLevel(step);
-                }
-                if (keys == null) GUILayout.Label("No LoadoutDebugKeys in the scene.");
-            }
-            EditorGUILayout.HelpBox("Shift-click for steps of 10.", MessageType.None);
-
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField($"Live enemies ({EnemyDefinitionApplier.Active.Count})", EditorStyles.boldLabel);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label("Enemy", EditorStyles.miniBoldLabel, GUILayout.Width(200));
-                GUILayout.Label("Health", EditorStyles.miniBoldLabel, GUILayout.Width(120));
-                GUILayout.Label("Tier damage", EditorStyles.miniBoldLabel, GUILayout.Width(90));
-            }
-            foreach (var e in EnemyDefinitionApplier.Active)
-            {
-                if (e == null || e.Stats == null) continue;
-                var c = e.Stats.Container;
-                string hp = e.Health != null ? $"{Short(e.Health.CurrentHealth)} / {Short(e.Health.MaxHealth)}" : "-";
-                string dmg = c != null && tierCurve.damageStat != null ? "x" + Short(c.Resolve(tierCurve.damageStat)) : "-";
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    if (GUILayout.Button(e.DisplayName, EditorStyles.label, GUILayout.Width(200))) EditorGUIUtility.PingObject(e.gameObject);
-                    GUILayout.Label(hp, GUILayout.Width(120));
-                    GUILayout.Label(dmg, GUILayout.Width(90));
-                }
-            }
-        }
-
-        private static void SetTier(int tier, LoadoutDebugKeys keys)
-        {
-            if (keys != null) keys.ChangeTier(Mathf.Max(1, tier) - Tier.Current);
-            else Tier.Set(tier);
         }
     }
 }
