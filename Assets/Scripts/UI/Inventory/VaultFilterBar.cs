@@ -53,8 +53,14 @@ namespace Combat.UI
             Gap(top, s);
             int active = f.Rarities.Count + f.WeaponTypes.Count + f.WeaponSlots.Count + f.Elements.Count + f.ArmorSlots.Count;
             Chip(top, s, active > 0 ? "Filters (" + active + ")" : "Filters", expanded || active > 0, null, () => { expanded = !expanded; scrapOpen = false; });
-            Gap(top, s);
-            Chip(top, s, "Scrap", scrapOpen, s.negative, () => { scrapOpen = !scrapOpen; expanded = false; });
+            // No scrapping at the bench.
+            bool bench = screen.Tab == InventoryTab.Bench;
+            if (bench) scrapOpen = false;
+            else
+            {
+                Gap(top, s);
+                Chip(top, s, "Scrap", scrapOpen, s.negative, () => { scrapOpen = !scrapOpen; expanded = false; });
+            }
             if (!f.IsDefault)
             {
                 Gap(top, s);
@@ -67,7 +73,7 @@ namespace Combat.UI
             UIKit.Spacer(top);
             UIKit.Size(UIKit.Node(top, "SearchSpace"), width: searchWidth);
 
-            if (screen.PendingScrap != null) { scrapOpen = expanded = false; Confirm(screen, root, rowHeight); }
+            if (screen.PendingScrap != null && !bench) { scrapOpen = expanded = false; Confirm(screen, root, rowHeight); }
             else if (expanded) Dropdown(screen, root, rowHeight);
             else if (scrapOpen) ScrapRow(screen, root, rowHeight);
             EnsureSearch(s, f);
@@ -148,6 +154,7 @@ namespace Combat.UI
                 var elements = new List<string>();
                 Collect(view.CarriedWeapons, types, elements);
                 Collect(view.VaultWeapons, types, elements);
+                if (screen.Tab == InventoryTab.Bench) Collect(view.Weapons, types, elements);
 
                 var wr = Row(panel, s, "Weapons");
                 foreach (var t in types)
@@ -220,6 +227,7 @@ namespace Combat.UI
         {
             foreach (var w in weapons)
             {
+                if (w == null) continue;
                 var t = ItemFilter.TypeOf(w);
                 if (t != null && !types.Contains(t)) types.Add(t);
                 string e = ItemText.Element(w);

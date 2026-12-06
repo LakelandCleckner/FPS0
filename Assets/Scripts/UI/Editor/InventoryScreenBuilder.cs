@@ -200,9 +200,41 @@ namespace Combat.UI.EditorTools
             SetMode(vault, ItemGridPanel.Mode.Vault);
         }
 
+        // Bench tab for the hub's upgrade bench: filter bar across the top, every item left, the upgrade panel right.
+        // Only what's missing is added; returns true when anything was.
+        public static bool AddBench(InventoryScreen screen, List<string> log)
+        {
+            var added = new List<string>();
+            var so = new SerializedObject(screen);
+            var content = so.FindProperty("content").objectReferenceValue as GameObject;
+            var contentT = content != null ? content.transform : screen.transform;
+
+            var tabProp = so.FindProperty("benchTab");
+            var tab = tabProp.objectReferenceValue as GameObject;
+            if (tab == null)
+            {
+                tab = Rect(contentT, "BenchTab", Vector2.zero, Vector2.one, new Vector2(72f, 96f), new Vector2(-72f, -140f)).gameObject;
+                tab.SetActive(false);
+                Undo.RegisterCreatedObjectUndo(tab, "Add Bench Tab");
+                tabProp.objectReferenceValue = tab;
+                added.Add("BenchTab");
+            }
+
+            const float bar = CompactBar;
+            var t = tab.transform;
+            Part<VaultFilterBar>(so, "benchFilterBar", t, "Filters", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, -bar), Vector2.zero, added, "Bench");
+            var grid = Part<ItemGridPanel>(so, "benchGrid", t, "Gear", Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-624f, -bar - 16f), added, "Bench");
+            Part<UpgradePanel>(so, "upgradePanel", t, "Upgrade", new Vector2(1f, 0f), Vector2.one, new Vector2(-600f, 0f), new Vector2(0f, -bar - 16f), added, "Bench");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            SetMode(grid, ItemGridPanel.Mode.All);
+
+            foreach (var a in added) log.Add("Added " + a + " to the inventory screen.");
+            return added.Count > 0;
+        }
+
         // The panel on the screen's field, else a new rect under the tab with that component.
         private static T Part<T>(SerializedObject so, string field, Transform parent, string name,
-                                 Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax, List<string> added) where T : Component
+                                 Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax, List<string> added, string group = "Vault") where T : Component
         {
             var prop = so.FindProperty(field);
             if (prop.objectReferenceValue is T existing) return existing;
@@ -211,7 +243,7 @@ namespace Combat.UI.EditorTools
             Undo.RegisterCreatedObjectUndo(rt.gameObject, "Add " + name);
             var c = rt.gameObject.AddComponent<T>();
             prop.objectReferenceValue = c;
-            added.Add("Vault " + name);
+            added.Add(group + " " + name);
             return c;
         }
 

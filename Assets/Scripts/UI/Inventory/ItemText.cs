@@ -129,22 +129,8 @@ namespace Combat.UI
         public static string Effect(ModifierEntry e, bool scoped)
         {
             if (e == null || e.stat == null) return "";
-            string stat = Pick(e.stat.displayName, e.stat.name);
-            string amount;
-            switch (e.bucket)
-            {
-                case ModifierBucket.Additive:
-                    amount = e.stat.resolutionMode == StatResolutionMode.ScaledBase
-                        ? Signed(e.value * 100f, "0.#") + "%"
-                        : SignedStat(e.stat, e.value);
-                    break;
-                case ModifierBucket.Multiplicative:
-                    amount = "x" + (1f + e.value).ToString("0.##");
-                    break;
-                default:
-                    amount = SignedStat(e.stat, e.value);
-                    break;
-            }
+            string stat = StatName(e.stat);
+            string amount = Amount(e);
 
             string scope = "";
             if (!scoped) return amount + " " + stat;
@@ -161,6 +147,25 @@ namespace Combat.UI
             if (e.scope == ActivityScope.InHands && e.target == ModifierTarget.Weapons) scope += "  while held";
             return amount + " " + stat + scope;
         }
+
+        // "+10%", "+5", "x1.2": the effect's amount without the stat name.
+        public static string Amount(ModifierEntry e)
+        {
+            if (e == null || e.stat == null) return "";
+            switch (e.bucket)
+            {
+                case ModifierBucket.Additive:
+                    return e.stat.resolutionMode == StatResolutionMode.ScaledBase
+                        ? Signed(e.value * 100f, "0.#") + "%"
+                        : SignedStat(e.stat, e.value);
+                case ModifierBucket.Multiplicative:
+                    return "x" + (1f + e.value).ToString("0.##");
+                default:
+                    return SignedStat(e.stat, e.value);
+            }
+        }
+
+        public static string StatName(StatDefinitionSO stat) => stat != null ? Pick(stat.displayName, stat.name) : "";
 
         // Does this effect help? Uses the stat's lower-is-better flag.
         public static bool IsGood(ModifierEntry e)
