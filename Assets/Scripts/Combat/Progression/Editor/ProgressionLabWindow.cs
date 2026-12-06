@@ -11,13 +11,13 @@ using Combat.Weapons;
 namespace Combat.Progression.EditorTools
 {
     // Edits the item and tier curves, previews item level against tier, enemies at a tier and loot level rolls,
-    // edits run settings, and drives the tier, held item level and runs in play mode.
+    // edits run and economy settings, and drives the tier, held item level and runs in play mode.
     public partial class ProgressionLabWindow : EditorWindow
     {
         private const string ItemPath = "Assets/GameData/Progression/ItemScaling.asset";
         private const string TierPath = "Assets/GameData/Progression/TierScaling.asset";
 
-        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Loot", "Live", "XP", "Runs" };
+        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Loot", "Live", "XP", "Runs", "Economy" };
         private const string XpSettingsPath = "Assets/GameData/Progression/Xp/XpSettings.asset";
         private static readonly Color Good = new Color(0.35f, 0.75f, 0.4f, 1f);
         private static readonly Color Warn = new Color(0.9f, 0.75f, 0.3f, 1f);
@@ -86,6 +86,7 @@ namespace Combat.Progression.EditorTools
                 case 4: XpTab(); break;
                 case 3: LiveTab(); break;
                 case 5: RunsTab(); break;
+                case 6: EconomyTab(); break;
             }
             EditorGUILayout.EndScrollView();
         }
