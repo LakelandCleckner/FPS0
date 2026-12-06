@@ -165,9 +165,102 @@ namespace Combat.Perks
             }
         }
 
-        // A random unused family, then its highest tier at or below the rarity (Common I, Uncommon II, Rare III, Legendary IV, Mythic V).
-        // A family with no tier that low gives its lowest.
-        private static PerkSO PickFamily(List<PerkSO> perks, Rarity rarity)
+        // Raises a rolled set to a higher rarity: each perk takes its family's best tier for that rarity,
+        // and columns the rarity newly opens roll an unused family. Nothing is removed.
+        public static void Raise(List<PerkColumn> columns, List<PerkSO> perks, IEnumerable<PerkSO> intrinsic = null, string owner = null,
+                                 Rarity rarity = Rarity.Common, Combat.Core.DamageTypeSO element = null)
+        {
+            if (columns == null || perks == null) return;
+            used.Clear();
+            rollElement = element;
+            if (intrinsic != null) foreach (var p in intrinsic) if (p != null) used.Add(Family(p));
+            foreach (var p in perks) if (p != null) used.Add(Family(p));
+            while (perks.Count < columns.Count) perks.Add(null);
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var col = columns[i];
+                if (col == null || col.minRarity > rarity) continue;
+                col.Gather(candidates, element);
+                var current = perks[i];
+                if (current != null) perks[i] = StepUp(current, candidates, rarity);
+                else
+                {
+                    var pick = PickFamily(candidates, rarity);
+                    if (pick == null) WarnEmpty(owner, col, i);
+                    else
+                    {
+                        used.Add(Family(pick));
+                        perks[i] = pick;
+                    }
+                }
+                candidates.Clear();
+            }
+        }
+
+        // One column's change in a raise: a perk stepping up a tier, or (from null) a column that rolls a new perk.
+        public struct Step
+        {
+            public int column;
+            public string label;
+            public PerkSO from, to;
+        }
+
+        // What Raise would change, without its random picks: perks that step up and columns that roll a new perk.
+        public static void PreviewRaise(List<PerkColumn> columns, IReadOnlyList<PerkSO> perks, IEnumerable<PerkSO> intrinsic,
+                                        Rarity rarity, Combat.Core.DamageTypeSO element, List<Step> into)
+        {
+            into.Clear();
+            if (columns == null || perks == null) return;
+            used.Clear();
+            rollElement = element;
+            if (intrinsic != null) foreach (var p in intrinsic) if (p != null) used.Add(Family(p));
+            foreach (var p in perks) if (p != null) used.Add(Family(p));
+
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var col = columns[i];
+                if (col == null || col.minRarity > rarity) continue;
+                col.Gather(candidates, element);
+                var current = i < perks.Count ? perks[i] : null;
+                string label = string.IsNullOrWhiteSpace(col.label) ? "Column " + (i + 1) : col.label;
+                if (current != null)
+                {
+                    var best = StepUp(current, candidates, rarity);
+                    if (best != current) into.Add(new Step { column = i, label = label, from = current, to = best });
+                }
+                else if (Families(candidates) > 0) into.Add(new Step { column = i, label = label });
+                candidates.Clear();
+            }
+            families.Clear();
+            familyKeys.Clear();
+        }
+
+        // Columns that can hold a perk at this rarity.
+        public static int OpenColumns(List<PerkColumn> columns, Rarity rarity)
+        {
+            int n = 0;
+            if (columns != null) foreach (var c in columns) if (c != null && c.minRarity <= rarity) n++;
+            return n;
+        }
+
+        // The current perk's family at its best tier for the rarity, never lower than it is now.
+        private static PerkSO StepUp(PerkSO current, List<PerkSO> candidates, Rarity rarity)
+        {
+            string family = Family(current);
+            int target = (int)rarity + 1;
+            var best = current;
+            foreach (var p in candidates)
+            {
+                if (p == null || Family(p) != family) continue;
+                int t = Tier(p);
+                if (t <= target && t > Tier(best)) best = p;
+            }
+            return best;
+        }
+
+        // Groups the candidates by unused family that fits the element; returns how many families there are.
+        private static int Families(List<PerkSO> perks)
         {
             families.Clear();
             familyKeys.Clear();
@@ -179,7 +272,14 @@ namespace Combat.Perks
                 if (!families.TryGetValue(f, out var list)) { families[f] = list = new List<PerkSO>(); familyKeys.Add(f); }
                 if (!list.Contains(p)) list.Add(p);
             }
-            if (familyKeys.Count == 0) return null;
+            return familyKeys.Count;
+        }
+
+        // A random unused family, then its highest tier at or below the rarity (Common I, Uncommon II, Rare III, Legendary IV, Mythic V).
+        // A family with no tier that low gives its lowest.
+        private static PerkSO PickFamily(List<PerkSO> perks, Rarity rarity)
+        {
+            if (Families(perks) == 0) return null;
 
             var tiers = families[familyKeys[UnityEngine.Random.Range(0, familyKeys.Count)]];
             int target = (int)rarity + 1;

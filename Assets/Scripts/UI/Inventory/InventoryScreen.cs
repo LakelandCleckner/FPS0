@@ -16,7 +16,11 @@ using UnityEditor;
 
 namespace Combat.UI
 {
-    public enum InventoryTab { Loadout, Character, Vault }
+    // Bench is last and only opened from an upgrade bench.
+    public enum InventoryTab { Loadout, Character, Vault, Bench }
+
+    // The bench's own tabs.
+    public enum BenchMode { Level, Rarity }
 
     // The inventory menu. Opens on Menu/Inventory, edits the live loadout, and previews in edit mode.
     [ExecuteAlways]
@@ -53,6 +57,13 @@ namespace Combat.UI
         [SerializeField] private ItemGridPanel vaultPanel;
         [SerializeField] private ItemDetailPanel vaultDetailPanel;
 
+        [Header("Bench tab")]
+        [Tooltip("Hub only; added by Setup Hub.")]
+        [SerializeField] private GameObject benchTab;
+        [SerializeField] private VaultFilterBar benchFilterBar;
+        [SerializeField] private ItemGridPanel benchGrid;
+        [SerializeField] private UpgradePanel upgradePanel;
+
         [Header("Behaviour")]
         [SerializeField] private float messageTime = 2.5f;
         [Tooltip("Seconds to hold scrap on an item.")]
@@ -73,6 +84,7 @@ namespace Combat.UI
         private readonly LoadoutView view = new LoadoutView();
         private readonly WeaponStatPreview statPreview = new WeaponStatPreview();
         private readonly WeaponStatPreview comparePreview = new WeaponStatPreview();
+        private readonly WeaponStatPreview levelPreview = new WeaponStatPreview();
         private readonly object uiOwner = new object();
         private PlayerInputRouter input;
         private PlayerInventory inventory;
@@ -84,6 +96,9 @@ namespace Combat.UI
         private bool open, dirty = true, detailDirty, footerDirty, carriedDirty, headerDirty, building, previewBuilt, subscribed;
         private float slotHoverClearAt = -1f;
         private float messageUntil;
+
+        // The scene's screen in play mode.
+        public static InventoryScreen Active { get; private set; }
 
         public UIStyleSO Style => style;
         public StatSheetSO WeaponStatSheet => weaponStatSheet;
@@ -108,6 +123,7 @@ namespace Combat.UI
         public object LastDeleted { get; private set; }
         public bool FullRebuild { get; private set; }
         public string Message { get; private set; } = "";
+        public bool MessageGood { get; private set; }
         public bool IsOpen => open;
         public PlayerInputRouter Input => input;
         public bool IsLive => Application.isPlaying && !view.IsPreview;
@@ -120,6 +136,7 @@ namespace Combat.UI
         {
             get
             {
+                if (Tab == InventoryTab.Bench) return Picked;
                 if (Hovered != null) return Hovered;
                 if (Tab == InventoryTab.Vault) return Picked ?? Shown;
                 if (Tab == InventoryTab.Loadout) return Shown ?? view.Equipped(Selected);
@@ -140,6 +157,7 @@ namespace Combat.UI
         private void Start()
         {
             if (!Application.isPlaying) return;
+            Active = this;
             input = PlayerInputRouter.Local;
             if (loadout == null && input != null) loadout = input.GetComponentInParent<PlayerLoadout>();
             if (loadout == null) loadout = FindFirstObjectByType<PlayerLoadout>();
@@ -159,6 +177,11 @@ namespace Combat.UI
                 if (open && input != null) input.PopUI(uiOwner);
                 open = false;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (Active == this) Active = null;
         }
 
         private void Subscribe(bool on)
@@ -189,7 +212,12 @@ namespace Combat.UI
             }
         }
 
-        private void HandleWallet() => headerDirty = true;
+        // The bench's costs turn red or clear as the wallet changes.
+        private void HandleWallet()
+        {
+            headerDirty = true;
+            if (Tab == InventoryTab.Bench) dirty = true;
+        }
 
         private void HandleWeaponSlot(int slot, WeaponInstance a, WeaponInstance b) => MarkDirty();
         private void HandleArmorSlot(ArmorSlotSO slot, ArmorInstance a, ArmorInstance b) => MarkDirty();
@@ -201,27 +229,30 @@ namespace Combat.UI
             if (!Application.isPlaying) return;
 
             if (input == null) input = PlayerInputRouter.Local;
-            bool typing = open && filterBar != null && filterBar.SearchFocused;
+            var bar = Tab == InventoryTab.Bench ? benchFilterBar : filterBar;
+            bool typing = open && bar != null && bar.SearchFocused;
             if (input != null)
             {
                 // While typing in search, keys go to the text; Cancel just leaves the field.
                 if (typing)
                 {
-                    if (input.UI.Cancel.WasPressedThisFrame()) filterBar.Unfocus();
+                    if (input.UI.Cancel.WasPressedThisFrame()) bar.Unfocus();
                 }
                 else if (input.Menu.Inventory.WasPressedThisFrame()) SetOpen(!open);
                 else if (open && input.UI.Cancel.WasPressedThisFrame())
                 {
                     if (PendingScrap != null) CancelBulkScrap();
+                    else if (PendingUpgrade.HasValue || PendingRarity.HasValue) CancelUpgrade();
                     else SetOpen(false);
                 }
 
-                // The bulk scrap confirm takes only its own buttons.
-                if (open && !typing && PendingScrap != null) ResetHold();
+                // A confirm card takes only its own buttons; the bench has no store or scrap.
+                if (open && !typing && (PendingScrap != null || PendingUpgrade.HasValue || PendingRarity.HasValue)) ResetHold();
                 else if (open && !typing)
                 {
                     MenuKeys();
-                    ItemKeys();
+                    if (Tab == InventoryTab.Bench) ResetHold();
+                    else ItemKeys();
                 }
                 else ResetHold();
             }
@@ -273,10 +304,14 @@ namespace Combat.UI
             else
             {
                 PendingScrap = null;
+                PendingUpgrade = null;
+                PendingRarity = null;
+                if (Tab == InventoryTab.Bench) Tab = InventoryTab.Loadout;
                 if (input != null) input.PopUI(uiOwner);
                 EndDrag();
                 if (tooltip != null) tooltip.Hide();
                 if (filterBar != null) filterBar.Unfocus();
+                if (benchFilterBar != null) benchFilterBar.Unfocus();
                 Hovered = Shown = null;
                 Message = "";
                 ResetHold();
@@ -286,7 +321,13 @@ namespace Combat.UI
         // Tab cycling, compare, and the first focus for keyboard and gamepad navigation.
         private void MenuKeys()
         {
-            if (input.UI.PrevTab.WasPressedThisFrame()) SetTab(Cycle(-1));
+            // At the bench the tab keys switch between its own two tabs.
+            if (Tab == InventoryTab.Bench)
+            {
+                if (input.UI.PrevTab.WasPressedThisFrame() || input.UI.NextTab.WasPressedThisFrame())
+                    SetBenchMode(BenchMode == BenchMode.Level ? BenchMode.Rarity : BenchMode.Level);
+            }
+            else if (input.UI.PrevTab.WasPressedThisFrame()) SetTab(Cycle(-1));
             else if (input.UI.NextTab.WasPressedThisFrame()) SetTab(Cycle(1));
             if (input.UI.Compare.WasPressedThisFrame()) ToggleCompare();
 
@@ -300,14 +341,15 @@ namespace Combat.UI
 
         private InventoryTab Cycle(int step)
         {
-            int n = System.Enum.GetValues(typeof(InventoryTab)).Length;
+            // The menu tabs only; Bench is last.
+            int n = (int)InventoryTab.Bench;
             return (InventoryTab)(((int)Tab + step + n) % n);
         }
 
         // Where keyboard focus starts: the selected slot card, else the first tile on the open tab.
         private UITile FirstFocus()
         {
-            var tab = Tab == InventoryTab.Loadout ? loadoutTab : Tab == InventoryTab.Vault ? vaultTab : characterTab;
+            var tab = Tab == InventoryTab.Loadout ? loadoutTab : Tab == InventoryTab.Vault ? vaultTab : Tab == InventoryTab.Bench ? benchTab : characterTab;
             if (tab == null) return null;
             UITile first = null;
             foreach (var t in tab.GetComponentsInChildren<UITile>())
@@ -366,7 +408,7 @@ namespace Combat.UI
 
         public bool CanDelete(object item) => IsLive && (view.IsCarried(item) || view.IsVaulted(item));
 
-        private bool IsEquipped(object item)
+        public bool IsEquipped(object item)
             => item is WeaponInstance w ? System.Array.IndexOf(view.Weapons, w) >= 0 : item is ArmorInstance a && view.Armor.Contains(a);
 
         public void MoveToVault(object item)
@@ -406,6 +448,9 @@ namespace Combat.UI
         {
             if (item == null || Picked == item) return;
             Picked = item;
+            // A pending confirm belongs to the item picked before.
+            PendingUpgrade = null;
+            PendingRarity = null;
             Request();
         }
 
@@ -424,7 +469,7 @@ namespace Combat.UI
             if (!CanDelete(item)) return;
             var eco = wallet != null ? wallet.Economy : null;
             if (eco == null || eco.currencies == null) { Say("Scrapping is off: the wallet has no economy settings."); return; }
-            if (ScrapNow(item, eco, out var value)) Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value));
+            if (ScrapNow(item, eco, out var value)) Say("Scrapped " + ItemText.Name(item) + ": " + eco.Describe(value), true);
         }
 
         private bool ScrapNow(object item, EconomySettingsSO eco, out EconomySettingsSO.ScrapReturn value)
@@ -499,7 +544,7 @@ namespace Combat.UI
                 if (v.coin != null && v.coins > 0) got.Coins[v.coin] = (got.Coins.TryGetValue(v.coin, out var n) ? n : 0) + v.coins;
             }
             LastDeleted = null;
-            Say("Scrapped " + done + (done == 1 ? " item: " : " items: ") + ScrapTotal(got, eco.currencies));
+            Say("Scrapped " + done + (done == 1 ? " item: " : " items: ") + ScrapTotal(got, eco.currencies), done > 0);
             Request();
         }
 
@@ -519,6 +564,140 @@ namespace Combat.UI
             Request();
         }
 
+        // ------------------------------------------------------------------ upgrade bench
+
+        public EconomySettingsSO Economy => wallet != null ? wallet.Economy : null;
+
+        // An Upgrade max waiting for confirmation, and the item it's for.
+        public ItemUpgrade.Plan? PendingUpgrade { get; private set; }
+        private object pendingItem;
+
+        public Combat.Progression.XpTypeSO ItemXpType
+        {
+            get
+            {
+                var px = PlayerAttributes != null ? PlayerAttributes.Xp : null;
+                return px != null && px.Settings != null ? px.Settings.item : null;
+            }
+        }
+
+        // Opens the screen on the bench tab; only an upgrade bench calls this.
+        public void OpenBench()
+        {
+            if (!IsLive) return;
+            if (benchTab == null || upgradePanel == null) { Debug.LogWarning("[Inventory] No bench tab; run FPS0/Runs/Setup Hub."); return; }
+            Tab = InventoryTab.Bench;
+            BenchMode = BenchMode.Level;
+            Picked = null;
+            PendingScrap = null;
+            PendingUpgrade = null;
+            PendingRarity = null;
+            if (open) Request();
+            else SetOpen(true);
+        }
+
+        public BenchMode BenchMode { get; private set; }
+
+        public void SetBenchMode(BenchMode mode)
+        {
+            if (BenchMode == mode) return;
+            BenchMode = mode;
+            PendingUpgrade = null;
+            PendingRarity = null;
+            Request();
+        }
+
+        // A rarity upgrade waiting for confirmation, and the item it's for.
+        public ItemUpgrade.RarityPlan? PendingRarity { get; private set; }
+
+        public ItemUpgrade.RarityPlan RarityPlan(object item, bool keep) => ItemUpgrade.ForRarity(Economy, item, keep);
+
+        public bool CanAfford(ItemUpgrade.RarityPlan plan) => ItemUpgrade.CanAfford(Economy, plan, wallet);
+
+        public void AskRarity(object item, bool keep)
+        {
+            var plan = RarityPlan(item, keep);
+            if (!plan.Valid) return;
+            if (!CanAfford(plan)) { Say("Not enough to raise its rarity."); return; }
+            PendingUpgrade = null;
+            PendingRarity = plan;
+            pendingItem = item;
+            Request();
+        }
+
+        public void ConfirmRarity()
+        {
+            var plan = PendingRarity;
+            var item = pendingItem;
+            PendingRarity = null;
+            pendingItem = null;
+            if (plan.HasValue && item != null && IsLive && view.Owns(item))
+            {
+                var eco = Economy;
+                if (!ItemUpgrade.ApplyRarity(eco, plan.Value, item, wallet)) Say("Not enough to raise its rarity.");
+                else
+                {
+                    ItemUpgrade.Refresh(loadout, item);
+                    Changed();
+                    Say("Raised " + ItemText.Name(item) + " to " + plan.Value.to + (plan.Value.keep ? "" : " (rerolled)") + ": -" + ItemUpgrade.Describe(plan.Value, eco.currencies), true);
+                }
+            }
+            Request();
+        }
+
+        // One level at any price, or as many as the wallet and the cap allow.
+        public ItemUpgrade.Plan UpgradePlan(object item, bool max)
+            => ItemUpgrade.For(Economy, item, ItemUpgrade.Cap(), max ? int.MaxValue : 1, max ? wallet : null);
+
+        public void Upgrade(object item) => DoUpgrade(item, UpgradePlan(item, false));
+
+        public void AskUpgradeMax(object item)
+        {
+            var plan = UpgradePlan(item, true);
+            if (plan.Levels <= 0) { Say("Not enough to upgrade it."); return; }
+            PendingUpgrade = plan;
+            pendingItem = item;
+            Request();
+        }
+
+        public void ConfirmUpgrade()
+        {
+            var plan = PendingUpgrade;
+            PendingUpgrade = null;
+            if (plan.HasValue && pendingItem != null) DoUpgrade(pendingItem, plan.Value);
+            pendingItem = null;
+            Request();
+        }
+
+        // An item changed in place: cards are only rebuilt when their item moves, so every panel builds fresh,
+        // the other tabs' included.
+        private void Changed()
+        {
+            FullRebuild = true;
+            Request();
+        }
+
+        // Closes either bench confirm card.
+        public void CancelUpgrade()
+        {
+            if (!PendingUpgrade.HasValue && !PendingRarity.HasValue) return;
+            PendingUpgrade = null;
+            PendingRarity = null;
+            pendingItem = null;
+            Request();
+        }
+
+        private void DoUpgrade(object item, ItemUpgrade.Plan plan)
+        {
+            if (!IsLive || plan.Levels <= 0 || !view.Owns(item)) return;
+            var eco = Economy;
+            if (!ItemUpgrade.Apply(eco, plan, item, wallet, ItemXpType)) { Say("Not enough to upgrade it."); return; }
+            ItemUpgrade.Refresh(loadout, item);
+            Changed();
+            Say("Upgraded " + ItemText.Name(item) + " to level " + plan.to + ": -" + ItemUpgrade.Describe(plan, eco.currencies), true);
+            Request();
+        }
+
         // ------------------------------------------------------------------ actions
 
         public void SetTab(InventoryTab tab)
@@ -526,6 +705,8 @@ namespace Combat.UI
             if (Tab == tab) return;
             Tab = tab;
             PendingScrap = null;
+            PendingUpgrade = null;
+            PendingRarity = null;
             Hovered = Shown = null;
             if (tooltip != null) tooltip.Hide();
             Request();
@@ -595,7 +776,7 @@ namespace Combat.UI
 
         public bool BeginDrag(object item, SlotRef? from, RectTransform source, Vector2 pointer)
         {
-            if (!IsLive || item == null || content == null || style == null) return false;
+            if (!IsLive || item == null || content == null || style == null || Tab == InventoryTab.Bench) return false;
             EndDrag();
             Dragging = item;
             dragFrom = from;
@@ -749,9 +930,11 @@ namespace Combat.UI
             if (!Application.isPlaying) Request();
         }
 
-        public void Say(string message)
+        // Good messages (upgrades, scrap) show in the positive colour, the rest in the negative.
+        public void Say(string message, bool good = false)
         {
             Message = string.IsNullOrEmpty(message) ? "" : message;
+            MessageGood = good;
             messageUntil = Time.unscaledTime + messageTime;
             footerDirty = true;
         }
@@ -770,6 +953,14 @@ namespace Combat.UI
             if (!Application.isPlaying) StatBootstrap.EnsureRegistry();
             comparePreview.Build(weapon, view.EquippedArmor(), statKeys, PlayerAttributes);
             return comparePreview;
+        }
+
+        // Third preview: the weapon at another item level, for the bench.
+        public WeaponStatPreview LevelPreviewFor(WeaponInstance weapon, int level)
+        {
+            if (!Application.isPlaying) StatBootstrap.EnsureRegistry();
+            levelPreview.Build(weapon, view.EquippedArmor(), statKeys, PlayerAttributes, level);
+            return levelPreview;
         }
 
         public void ToggleCompare()
@@ -849,6 +1040,7 @@ namespace Combat.UI
             if (loadoutTab != null) loadoutTab.SetActive(Tab == InventoryTab.Loadout);
             if (characterTab != null) characterTab.SetActive(Tab == InventoryTab.Character);
             if (vaultTab != null) vaultTab.SetActive(Tab == InventoryTab.Vault);
+            if (benchTab != null) benchTab.SetActive(Tab == InventoryTab.Bench);
 
             Build(header);
             if (Tab == InventoryTab.Loadout)
@@ -863,6 +1055,12 @@ namespace Combat.UI
                 Build(vaultCarriedPanel);
                 Build(vaultPanel);
                 Build(vaultDetailPanel);
+            }
+            else if (Tab == InventoryTab.Bench)
+            {
+                Build(benchFilterBar);
+                Build(benchGrid);
+                Build(upgradePanel);
             }
             else Build(characterPanel);
             Build(footer);
@@ -905,7 +1103,8 @@ namespace Combat.UI
 
         private void ClearAll()
         {
-            foreach (var p in new InventoryPanel[] { header, slotsPanel, carriedPanel, detailPanel, footer, characterPanel, filterBar, vaultCarriedPanel, vaultPanel, vaultDetailPanel })
+            foreach (var p in new InventoryPanel[] { header, slotsPanel, carriedPanel, detailPanel, footer, characterPanel, filterBar, vaultCarriedPanel, vaultPanel, vaultDetailPanel,
+                                                     benchFilterBar, benchGrid, upgradePanel })
                 if (p != null) p.Clear();
         }
 

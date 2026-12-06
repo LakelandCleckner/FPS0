@@ -29,6 +29,11 @@ namespace Combat.Affixes
         [Min(1f)] public float greaterMultiplier = 1.5f;
 
         private static readonly List<AffixSO> pool = new List<AffixSO>();
+        private static readonly List<AffixRoll> sorted = new List<AffixRoll>();
+        private static readonly AffixGroup[] Order = { AffixGroup.Stat, AffixGroup.Defense, AffixGroup.Damage, AffixGroup.Element };
+
+        // The groups in the order they roll and list.
+        public static IReadOnlyList<AffixGroup> RollOrder => Order;
 
         public int CountFor(AffixGroup group, Rarity rarity)
         {
@@ -43,24 +48,56 @@ namespace Combat.Affixes
         public void Roll(WeaponSO weapon, Rarity rarity, List<AffixRoll> into) => Roll(a => a.CanRollOn(weapon), rarity, into);
         public void Roll(ArmorSO armor, Rarity rarity, List<AffixRoll> into) => Roll(a => a.CanRollOn(armor), rarity, into);
 
+        public void Raise(WeaponSO weapon, Rarity rarity, List<AffixRoll> into) => Raise(a => a.CanRollOn(weapon), rarity, into);
+        public void Raise(ArmorSO armor, Rarity rarity, List<AffixRoll> into) => Raise(a => a.CanRollOn(armor), rarity, into);
+
         // Stat, defense, damage, then element affixes, each group filling its own slots.
         private void Roll(Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
         {
             into.Clear();
-            RollGroup(AffixGroup.Stat, eligible, rarity, into);
-            RollGroup(AffixGroup.Defense, eligible, rarity, into);
-            RollGroup(AffixGroup.Damage, eligible, rarity, into);
-            RollGroup(AffixGroup.Element, eligible, rarity, into);
+            foreach (var g in Order) RollGroup(g, eligible, rarity, into);
         }
 
-        // Weighted picks from the group's eligible affixes, no repeats, each rolling for greater.
-        private void RollGroup(AffixGroup group, Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
+        // Keeps every roll and fills the extra slots of a higher rarity, then puts the groups back in roll order.
+        private void Raise(Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
+        {
+            foreach (var g in Order) RollGroup(g, eligible, rarity, into);
+            sorted.Clear();
+            foreach (var g in Order)
+                foreach (var r in into) if (r != null && r.affix != null && r.affix.group == g) sorted.Add(r);
+            foreach (var r in into) if (!sorted.Contains(r)) sorted.Add(r);
+            into.Clear();
+            into.AddRange(sorted);
+            sorted.Clear();
+        }
+
+        public int OpenSlots(WeaponSO weapon, Rarity rarity, IReadOnlyList<AffixRoll> have, AffixGroup group) => OpenSlots(group, a => a.CanRollOn(weapon), rarity, have);
+        public int OpenSlots(ArmorSO armor, Rarity rarity, IReadOnlyList<AffixRoll> have, AffixGroup group) => OpenSlots(group, a => a.CanRollOn(armor), rarity, have);
+
+        // How many new affixes the group would roll at this rarity on top of the ones it has.
+        private int OpenSlots(AffixGroup group, Predicate<AffixSO> eligible, Rarity rarity, IReadOnlyList<AffixRoll> have)
+        {
+            int count = FillPool(group, eligible, have);
+            int open = Mathf.Clamp(CountFor(group, rarity) - count, 0, pool.Count);
+            pool.Clear();
+            return open;
+        }
+
+        // The group's eligible affixes not already on the item go in the pool; returns how many of the group it has.
+        private int FillPool(AffixGroup group, Predicate<AffixSO> eligible, IReadOnlyList<AffixRoll> have)
         {
             pool.Clear();
+            int count = 0;
+            foreach (var r in have) if (r != null && r.affix != null && r.affix.group == group) count++;
             foreach (var a in affixes)
-                if (a != null && a.group == group && a.weight > 0f && eligible(a) && !pool.Contains(a)) pool.Add(a);
+                if (a != null && a.group == group && a.weight > 0f && eligible(a) && !pool.Contains(a) && !Has(have, a)) pool.Add(a);
+            return count;
+        }
 
-            int count = CountFor(group, rarity);
+        // Weighted picks from the group's eligible affixes up to its count, skipping ones already on the item; each rolls for greater.
+        private void RollGroup(AffixGroup group, Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
+        {
+            int count = CountFor(group, rarity) - FillPool(group, eligible, into);
             for (int n = 0; n < count && pool.Count > 0; n++)
             {
                 float total = 0f;
@@ -76,6 +113,12 @@ namespace Combat.Affixes
                 pool.RemoveAt(pick);
             }
             pool.Clear();
+        }
+
+        private static bool Has(IReadOnlyList<AffixRoll> rolls, AffixSO affix)
+        {
+            foreach (var r in rolls) if (r != null && r.affix == affix) return true;
+            return false;
         }
     }
 }

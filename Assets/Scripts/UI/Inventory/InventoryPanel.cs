@@ -143,9 +143,12 @@ namespace Combat.UI
             var name = UIKit.Text(body, "Name", s, ItemText.Name(item), small ? s.labelSize + 1f : s.labelSize + 2f, ItemText.NameColor(s, item, s.textMuted),
                                   TMPro.TextAlignmentOptions.Center, wrap: !small, role: TextRole.Title);
 
+            // The bench grid mixes in equipped items; their level line says so.
             var level = ItemText.LevelOf(item);
+            bool equipped = screen.Tab == InventoryTab.Bench && screen.IsEquipped(item);
             if (level.HasValue)
-                UIKit.Text(body, "Level", s, "Lv " + level.Value, s.labelSize - 2f, s.textMuted, TMPro.TextAlignmentOptions.Center, heading: true);
+                UIKit.Text(body, "Level", s, "Lv " + level.Value + (equipped ? " - Equipped" : ""), s.labelSize - 2f, equipped ? s.accent : s.textMuted,
+                           TMPro.TextAlignmentOptions.Center, heading: true);
 
             float nameH = name.GetPreferredValues(name.text, size - 2f * pad, 0f).y;
             float levelH = level.HasValue ? UIKit.LineHeight(s.labelSize - 2f) + stack.spacing : 0f;
