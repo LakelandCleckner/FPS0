@@ -165,6 +165,51 @@ namespace Combat.Perks
             }
         }
 
+        // Raises a rolled set to a higher rarity: each perk takes its family's best tier for that rarity,
+        // and columns the rarity newly opens roll an unused family. Nothing is removed.
+        public static void Raise(List<PerkColumn> columns, List<PerkSO> perks, IEnumerable<PerkSO> intrinsic = null, string owner = null,
+                                 Rarity rarity = Rarity.Common, Combat.Core.DamageTypeSO element = null)
+        {
+            if (columns == null || perks == null) return;
+            used.Clear();
+            rollElement = element;
+            if (intrinsic != null) foreach (var p in intrinsic) if (p != null) used.Add(Family(p));
+            foreach (var p in perks) if (p != null) used.Add(Family(p));
+            while (perks.Count < columns.Count) perks.Add(null);
+
+            int target = (int)rarity + 1;
+            for (int i = 0; i < columns.Count; i++)
+            {
+                var col = columns[i];
+                if (col == null || col.minRarity > rarity) continue;
+                col.Gather(candidates, element);
+                var current = perks[i];
+                if (current != null)
+                {
+                    string family = Family(current);
+                    var best = current;
+                    foreach (var p in candidates)
+                    {
+                        if (p == null || Family(p) != family) continue;
+                        int t = Tier(p);
+                        if (t <= target && t > Tier(best)) best = p;
+                    }
+                    perks[i] = best;
+                }
+                else
+                {
+                    var pick = PickFamily(candidates, rarity);
+                    if (pick == null) WarnEmpty(owner, col, i);
+                    else
+                    {
+                        used.Add(Family(pick));
+                        perks[i] = pick;
+                    }
+                }
+                candidates.Clear();
+            }
+        }
+
         // A random unused family, then its highest tier at or below the rarity (Common I, Uncommon II, Rare III, Legendary IV, Mythic V).
         // A family with no tier that low gives its lowest.
         private static PerkSO PickFamily(List<PerkSO> perks, Rarity rarity)

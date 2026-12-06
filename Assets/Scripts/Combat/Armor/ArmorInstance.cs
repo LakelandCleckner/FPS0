@@ -84,6 +84,17 @@ namespace Combat.Armor
             PerkRoll.Roll(definition.ResolvedPerkColumns, definition.curatedRoll, mode, perks, definition.intrinsicPerks, definition.name, rarity);
         }
 
+        // To a higher rarity. Keep raises the perks within their families and fills new perk columns and affix slots;
+        // otherwise everything rerolls at the new rarity. Mythic definitions never change.
+        public void RaiseRarity(Rarity to, bool keep)
+        {
+            if (definition == null || definition.mythic || to <= rarity) return;
+            rarity = to;
+            if (!keep) { Reroll(); return; }
+            AffixLibrary.RaiseFor(definition, rarity, affixes);
+            PerkRoll.Raise(definition.ResolvedPerkColumns, perks, definition.intrinsicPerks, definition.name, rarity);
+        }
+
         // Intrinsic perks, then rolled ones.
         public IEnumerable<PerkSO> AllPerks()
         {

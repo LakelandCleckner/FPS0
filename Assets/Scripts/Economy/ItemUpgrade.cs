@@ -28,6 +28,73 @@ namespace Combat.Economy
             return ItemScaling.Clamp(run != null ? run.HighestCleared : 1);
         }
 
+        // ------------------------------------------------------------------ rarity
+
+        // One rarity step and its cost; keep raises the rolls, otherwise they reroll.
+        public struct RarityPlan
+        {
+            public Rarity from, to;
+            public bool keep;
+            public int gold;
+            public CurrencySO coin;
+            public int coins;
+            public bool Valid => to > from;
+        }
+
+        // Highest rarity the bench can give: the best that can drop at the highest cleared tier, at most Legendary.
+        public static Rarity RarityCap()
+        {
+            var run = RunManager.Active;
+            var table = run != null && run.Settings != null ? run.Settings.enemyLoot : null;
+            if (table == null) return Rarity.Legendary;
+            var odds = new float[5];
+            table.Odds(Mathf.Max(1, run.HighestCleared), odds);
+            int best = 0;
+            for (int i = odds.Length - 1; i > 0; i--) if (odds[i] > 0f) { best = i; break; }
+            return (Rarity)Mathf.Min(best, (int)Rarity.Legendary);
+        }
+
+        // False for Mythic definitions and anything that isn't gear.
+        public static bool CanRaise(object item)
+        {
+            if (item is WeaponInstance w) return w.Definition != null && !w.Definition.mythic;
+            if (item is ArmorInstance a) return a.Definition != null && !a.Definition.mythic;
+            return false;
+        }
+
+        // The next rarity up, if the cap allows it; an invalid plan otherwise.
+        public static RarityPlan ForRarity(EconomySettingsSO eco, object item, bool keep)
+        {
+            var p = new RarityPlan { keep = keep };
+            if (eco == null || !CanRaise(item) || !Read(item, out var rarity, out int level)) return p;
+            p.from = p.to = rarity;
+            if (rarity >= RarityCap()) return p;
+            p.to = rarity + 1;
+            p.gold = eco.RarityGold(p.to, level, !keep);
+            p.coin = eco.currencies != null ? eco.currencies.CoinFor(p.to) : null;
+            p.coins = p.coin != null ? eco.RarityCoins(!keep) : 0;
+            return p;
+        }
+
+        public static bool CanAfford(EconomySettingsSO eco, RarityPlan p, PlayerWallet wallet)
+            => eco != null && eco.currencies != null && wallet != null && wallet.CanAfford(eco.currencies.gold, p.gold) && wallet.CanAfford(p.coin, p.coins);
+
+        // Pays and raises the item; false and nothing changed when the wallet can't cover it.
+        public static bool ApplyRarity(EconomySettingsSO eco, RarityPlan p, object item, PlayerWallet wallet)
+        {
+            if (!p.Valid || !CanAfford(eco, p, wallet)) return false;
+            if (!Read(item, out var rarity, out _) || rarity != p.from) return false;
+            wallet.Spend(eco.currencies.gold, p.gold);
+            wallet.Spend(p.coin, p.coins);
+            if (item is WeaponInstance w) w.RaiseRarity(p.to, p.keep);
+            else if (item is ArmorInstance a) a.RaiseRarity(p.to, p.keep);
+            return true;
+        }
+
+        // "4,000 Gold, 5 Legendary Coin".
+        public static string Describe(RarityPlan p, CurrencyDatabaseSO db)
+            => Describe(new Plan { gold = p.gold, coin = p.coin, coins = p.coins }, db);
+
         // Weapons and armor; false for anything else.
         public static bool Read(object item, out Rarity rarity, out int level)
         {

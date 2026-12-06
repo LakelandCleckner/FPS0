@@ -23,6 +23,7 @@ namespace Combat.UI
             var body = UIKit.Scroll(area, s.gap, UIKit.Pad(s.padding + 4f, s.padding + 4f, s.padding, s.padding));
 
             var item = screen.Picked;
+            if (screen.BenchMode == BenchMode.Rarity) { BuildRarity(screen, root, body, item); return; }
             int cap = ItemUpgrade.Cap();
             if (!ItemUpgrade.Read(item, out _, out int level))
             {
@@ -88,6 +89,90 @@ namespace Combat.UI
                                             "Upgrade", s.accent, screen.ConfirmUpgrade, screen.CancelUpgrade);
                 card.anchoredPosition = new Vector2(0f, -s.padding * 4f);
             }
+        }
+
+        // ------------------------------------------------------------------ rarity tab
+
+        // Rarity now and next, then keep and raise or reroll, each with its own price.
+        private static void BuildRarity(InventoryScreen screen, RectTransform root, RectTransform body, object item)
+        {
+            var s = screen.Style;
+            var cap = ItemUpgrade.RarityCap();
+            if (!ItemUpgrade.Read(item, out var rarity, out _))
+            {
+                Heading(body, s, "Rarity");
+                UIKit.Text(body, "Hint", s, "Select an item to see what raising its rarity costs.", s.smallSize, s.textMuted, wrap: true);
+                UIKit.Text(body, "Cap", s, RarityCapNote(cap), s.smallSize, s.textFaint, wrap: true);
+                return;
+            }
+
+            Banner(body, screen, item);
+
+            bool mythic = !ItemUpgrade.CanRaise(item);
+            bool top = !mythic && rarity >= Rarity.Legendary;
+            bool capped = !mythic && !top && rarity >= cap;
+            Heading(body, s, "Rarity");
+            var row = UIKit.Node(body, "Rarities");
+            UIKit.HStack(row, 14f);
+            UIKit.Size(row, height: s.titleSize + 8f);
+            UIKit.Text(row, "Now", s, rarity.ToString(), s.titleSize - 6f, s.RarityColor(rarity), role: TextRole.Title);
+            if (!mythic && !top && !capped)
+            {
+                UIKit.Text(row, "Arrow", s, "->", s.titleSize - 8f, s.textMuted);
+                UIKit.Text(row, "Next", s, (rarity + 1).ToString(), s.titleSize - 6f, s.RarityColor(rarity + 1), role: TextRole.Title);
+            }
+            UIKit.Spacer(row);
+            string note = mythic ? "Mythic items are unique and can't change rarity."
+                : top ? "Legendary is the highest rarity the bench gives."
+                : RarityCapNote(cap);
+            UIKit.Text(body, "Cap", s, note, s.smallSize, capped ? s.negative : s.textFaint, wrap: true);
+            if (mythic || top || capped) return;
+
+            var eco = screen.Economy;
+            if (eco == null || eco.currencies == null)
+            {
+                UIKit.Text(body, "Off", s, "Upgrades are off: the wallet has no economy settings.", s.smallSize, s.negative, wrap: true);
+                return;
+            }
+
+            var keep = screen.RarityPlan(item, true);
+            var reroll = screen.RarityPlan(item, false);
+            Option(body, screen, "Keep and raise", "Perks step up to their " + keep.to + " tier. New perk columns and affix slots roll; everything else stays.", keep, item);
+            Option(body, screen, "Reroll", "Every perk and affix rerolls at " + reroll.to + ".", reroll, item);
+            UIKit.Text(body, "Keep", s, "Item level and its progress are kept either way.", s.smallSize, s.textFaint, wrap: true);
+
+            if (screen.PendingRarity.HasValue)
+            {
+                var p = screen.PendingRarity.Value;
+                string what = p.keep ? ", keeping its rolls" : ", with every perk and affix rerolled";
+                var card = UIDialog.Confirm(root, s, "Raise to " + p.to + "?",
+                                            ItemText.Name(item) + " becomes " + p.to + what + ", for " + ItemUpgrade.Describe(p, eco.currencies) + ". This can't be undone.",
+                                            p.keep ? "Raise" : "Reroll", s.RarityColor(p.to), screen.ConfirmRarity, screen.CancelUpgrade);
+                card.anchoredPosition = new Vector2(0f, -s.padding * 4f);
+            }
+        }
+
+        // One way to raise rarity: what it does, its price against the wallet, and its button.
+        private static void Option(RectTransform body, InventoryScreen screen, string title, string about, ItemUpgrade.RarityPlan p, object item)
+        {
+            var s = screen.Style;
+            var db = screen.Economy.currencies;
+            Heading(body, s, title);
+            UIKit.Text(body, "About", s, about, s.smallSize, s.textMuted, wrap: true);
+            CostRow(body, s, db.gold, p.gold, screen.Wallet);
+            if (p.coin != null && p.coins > 0) CostRow(body, s, p.coin, p.coins, screen.Wallet);
+            var buttons = UIKit.Node(body, "Buttons_" + title);
+            UIKit.HStack(buttons, s.gap, null, TextAnchor.MiddleLeft);
+            UIKit.Size(buttons, height: s.chipSize + 10f);
+            bool keep = p.keep;
+            Button(buttons, s, keep ? "Raise to " + p.to : "Reroll at " + p.to, screen.CanAfford(p), () => screen.AskRarity(item, keep));
+            UIKit.Spacer(buttons);
+        }
+
+        private static string RarityCapNote(Rarity cap)
+        {
+            if (cap <= Rarity.Common) return "Nothing above Common drops at your highest cleared tier yet, so the bench can't raise rarity.";
+            return "Raises go up to " + cap + ", the best rarity that drops at your highest cleared tier.";
         }
 
         // ------------------------------------------------------------------ changes

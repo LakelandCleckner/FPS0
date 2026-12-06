@@ -55,6 +55,19 @@ namespace Combat.Affixes
             if (Active != null) Active.Roll(armor, rarity, into);
         }
 
+        // Keeps the rolls and fills the extra slots a higher rarity opens. Mythics keep their fixed ones.
+        public static void RaiseFor(WeaponSO weapon, Rarity rarity, List<AffixRoll> into)
+        {
+            if (weapon == null || weapon.mythic || Active == null) return;
+            Active.Raise(weapon, rarity, into);
+        }
+
+        public static void RaiseFor(ArmorSO armor, Rarity rarity, List<AffixRoll> into)
+        {
+            if (armor == null || armor.mythic || Active == null) return;
+            Active.Raise(armor, rarity, into);
+        }
+
         private static void CopyFixed(List<AffixRoll> fixedAffixes, List<AffixRoll> into)
         {
             if (fixedAffixes == null) return;

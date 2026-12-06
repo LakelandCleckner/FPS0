@@ -29,6 +29,8 @@ namespace Combat.Affixes
         [Min(1f)] public float greaterMultiplier = 1.5f;
 
         private static readonly List<AffixSO> pool = new List<AffixSO>();
+        private static readonly List<AffixRoll> sorted = new List<AffixRoll>();
+        private static readonly AffixGroup[] Order = { AffixGroup.Stat, AffixGroup.Defense, AffixGroup.Damage, AffixGroup.Element };
 
         public int CountFor(AffixGroup group, Rarity rarity)
         {
@@ -43,24 +45,39 @@ namespace Combat.Affixes
         public void Roll(WeaponSO weapon, Rarity rarity, List<AffixRoll> into) => Roll(a => a.CanRollOn(weapon), rarity, into);
         public void Roll(ArmorSO armor, Rarity rarity, List<AffixRoll> into) => Roll(a => a.CanRollOn(armor), rarity, into);
 
+        public void Raise(WeaponSO weapon, Rarity rarity, List<AffixRoll> into) => Raise(a => a.CanRollOn(weapon), rarity, into);
+        public void Raise(ArmorSO armor, Rarity rarity, List<AffixRoll> into) => Raise(a => a.CanRollOn(armor), rarity, into);
+
         // Stat, defense, damage, then element affixes, each group filling its own slots.
         private void Roll(Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
         {
             into.Clear();
-            RollGroup(AffixGroup.Stat, eligible, rarity, into);
-            RollGroup(AffixGroup.Defense, eligible, rarity, into);
-            RollGroup(AffixGroup.Damage, eligible, rarity, into);
-            RollGroup(AffixGroup.Element, eligible, rarity, into);
+            foreach (var g in Order) RollGroup(g, eligible, rarity, into);
         }
 
-        // Weighted picks from the group's eligible affixes, no repeats, each rolling for greater.
+        // Keeps every roll and fills the extra slots of a higher rarity, then puts the groups back in roll order.
+        private void Raise(Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
+        {
+            foreach (var g in Order) RollGroup(g, eligible, rarity, into);
+            sorted.Clear();
+            foreach (var g in Order)
+                foreach (var r in into) if (r != null && r.affix != null && r.affix.group == g) sorted.Add(r);
+            foreach (var r in into) if (!sorted.Contains(r)) sorted.Add(r);
+            into.Clear();
+            into.AddRange(sorted);
+            sorted.Clear();
+        }
+
+        // Weighted picks from the group's eligible affixes up to its count, skipping ones already on the item; each rolls for greater.
         private void RollGroup(AffixGroup group, Predicate<AffixSO> eligible, Rarity rarity, List<AffixRoll> into)
         {
             pool.Clear();
+            int have = 0;
+            foreach (var r in into) if (r != null && r.affix != null && r.affix.group == group) have++;
             foreach (var a in affixes)
-                if (a != null && a.group == group && a.weight > 0f && eligible(a) && !pool.Contains(a)) pool.Add(a);
+                if (a != null && a.group == group && a.weight > 0f && eligible(a) && !pool.Contains(a) && !Has(into, a)) pool.Add(a);
 
-            int count = CountFor(group, rarity);
+            int count = CountFor(group, rarity) - have;
             for (int n = 0; n < count && pool.Count > 0; n++)
             {
                 float total = 0f;
@@ -76,6 +93,12 @@ namespace Combat.Affixes
                 pool.RemoveAt(pick);
             }
             pool.Clear();
+        }
+
+        private static bool Has(List<AffixRoll> rolls, AffixSO affix)
+        {
+            foreach (var r in rolls) if (r != null && r.affix == affix) return true;
+            return false;
         }
     }
 }
