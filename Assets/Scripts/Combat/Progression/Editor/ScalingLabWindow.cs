@@ -3,25 +3,18 @@ using UnityEditor;
 using UnityEngine;
 using Combat.Enemies;
 using Combat.Loadout;
-using Combat.Loot;
 using Combat.Perks;
 using Combat.Stats;
-using Combat.Weapons;
+using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // Edits the item and tier curves, previews item level against tier, enemies at a tier and loot level rolls,
-    // edits run and economy settings, and drives the tier, held item level and runs in play mode.
-    public partial class ProgressionLabWindow : EditorWindow
+    // Edits the item and tier curves, previews item level against tier and enemies at a tier, and drives the tier and held item level in play mode.
+    public class ScalingLabWindow : EditorWindow
     {
         private const string ItemPath = "Assets/GameData/Progression/ItemScaling.asset";
         private const string TierPath = "Assets/GameData/Progression/TierScaling.asset";
-
-        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Loot", "Live", "XP", "Runs", "Economy" };
-        private const string XpSettingsPath = "Assets/GameData/Progression/Xp/XpSettings.asset";
-        private static readonly Color Good = new Color(0.35f, 0.75f, 0.4f, 1f);
-        private static readonly Color Warn = new Color(0.9f, 0.75f, 0.3f, 1f);
-        private static readonly Color Bad = new Color(0.9f, 0.35f, 0.3f, 1f);
+        private static readonly string[] Tabs = { "Curves & Matchup", "Enemies", "Live" };
 
         private int tab;
         private Vector2 scroll;
@@ -42,22 +35,12 @@ namespace Combat.Progression.EditorTools
         private int rankOverride = -1;
         private int previewTier = 10;
 
-
-        [MenuItem("FPS0/Progression/Progression Lab", priority = 710)]
-        private static void Open() => GetWindow<ProgressionLabWindow>("Progression Lab");
+        [MenuItem("FPS0/Progression/Scaling Lab", priority = 710)]
+        private static void Open() => GetWindow<ScalingLabWindow>("Scaling Lab");
 
         private void OnEnable() => Load();
         private void OnFocus() => Load();
-        private void OnInspectorUpdate() { if (Application.isPlaying && (tab == 3 || tab == 4 || tab == 5)) Repaint(); }
-
-        // XP
-        private XpSettingsSO xpSettings;
-        private SerializedObject xpSettingsSo;
-        private int xpTypeTab;
-        private int xpStep = 10, xpTo = 100;
-        private EnemyRank simRank = EnemyRank.Minor;
-        private int simXpTier = 1, simPlayerLevel = 1, simItemLevel = 1;
-        private float grantXp = 1000f;
+        private void OnInspectorUpdate() { if (Application.isPlaying && tab == 2) Repaint(); }
 
         private void Load()
         {
@@ -82,11 +65,7 @@ namespace Combat.Progression.EditorTools
             {
                 case 0: CurvesTab(); break;
                 case 1: EnemiesTab(); break;
-                case 2: LootTab(); break;
-                case 4: XpTab(); break;
-                case 3: LiveTab(); break;
-                case 5: RunsTab(); break;
-                case 6: EconomyTab(); break;
+                case 2: LiveTab(); break;
             }
             EditorGUILayout.EndScrollView();
         }
@@ -127,19 +106,6 @@ namespace Combat.Progression.EditorTools
 
         private static string Doubling(float growth) => growth > 0f ? (Mathf.Log(2f) / Mathf.Log(1f + growth)).ToString("0.#") : "never";
 
-        private static void Range(string label, ref int from, ref int to, ref int step)
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel(label);
-                from = Mathf.Max(1, EditorGUILayout.IntField(from, GUILayout.Width(50)));
-                GUILayout.Label("to", GUILayout.Width(18));
-                to = Mathf.Max(from, EditorGUILayout.IntField(to, GUILayout.Width(50)));
-                GUILayout.Label("step", GUILayout.Width(30));
-                step = Mathf.Max(1, EditorGUILayout.IntField(step, GUILayout.Width(40)));
-            }
-        }
-
         private static void Legend()
         {
             using (new EditorGUILayout.HorizontalScope())
@@ -150,14 +116,6 @@ namespace Combat.Progression.EditorTools
                 Swatch(Bad, "over 2x");
                 GUILayout.FlexibleSpace();
             }
-        }
-
-        private static void Swatch(Color c, string text)
-        {
-            var r = GUILayoutUtility.GetRect(12, 12, GUILayout.Width(12), GUILayout.Height(12));
-            r.y += 3;
-            EditorGUI.DrawRect(r, c);
-            GUILayout.Label(text, GUILayout.ExpandWidth(false));
         }
 
         private void MatchupGrid()
@@ -202,15 +160,6 @@ namespace Combat.Progression.EditorTools
                 if (a != null && a.stat != null && a.group == Combat.Affixes.AffixGroup.Damage && a.onWeapons && a.stat.id == "weapon_damage")
                     weapon = Mathf.Max(weapon, a.Value(Rarity.Mythic, level) * lib.greaterMultiplier);
             return 1f + weapon;
-        }
-
-        private static string Short(float v)
-        {
-            if (v >= 1000000f) return (v / 1000000f).ToString("0.#") + "m";
-            if (v >= 1000f) return (v / 1000f).ToString("0.#") + "k";
-            if (v >= 100f) return v.ToString("0");
-            if (v >= 10f) return v.ToString("0.#");
-            return v.ToString("0.##");
         }
 
         // ------------------------------------------------------------------ enemies
@@ -279,138 +228,6 @@ namespace Combat.Progression.EditorTools
         {
             if (list.Contains(s) || string.IsNullOrEmpty(s.id)) return;
             if (s.id.Contains("health") || s.id.Contains("damage")) list.Add(s);
-        }
-
-        // ------------------------------------------------------------------ loot
-
-        // ------------------------------------------------------------------ xp
-
-        private void XpTab()
-        {
-            if (xpSettings == null)
-            {
-                var live = Application.isPlaying ? Object.FindFirstObjectByType<PlayerXp>() : null;
-                xpSettings = live != null && live.Settings != null ? live.Settings : AssetDatabase.LoadAssetAtPath<XpSettingsSO>(XpSettingsPath);
-                xpSettingsSo = xpSettings != null ? new SerializedObject(xpSettings) : null;
-            }
-            if (xpSettings == null) { EditorGUILayout.HelpBox("No XP settings. Run FPS0/Progression/Setup XP.", MessageType.Warning); return; }
-
-            EditorGUILayout.LabelField("Kill XP", EditorStyles.boldLabel);
-            xpSettingsSo.Update();
-            foreach (var p in new[] { "baseKillXp", "tierGrowth", "gapBonusPerTier", "aboveTierFactor", "attributePointsPerLevel", "talentPointsPerLevel", "softCap" })
-                EditorGUILayout.PropertyField(xpSettingsSo.FindProperty(p));
-            EditorGUILayout.PropertyField(xpSettingsSo.FindProperty("rankMultipliers"), new GUIContent("Rank multipliers (Minor..Boss)"), true);
-            xpSettingsSo.ApplyModifiedProperties();
-
-            var types = new[] { xpSettings.player, xpSettings.item, xpSettings.mastery };
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Curves", EditorStyles.boldLabel);
-            xpTypeTab = GUILayout.Toolbar(xpTypeTab, new[] { "Player", "Item", "Mastery" });
-            var type = types[xpTypeTab];
-            if (type == null) { EditorGUILayout.HelpBox("This XP type isn't linked on the settings.", MessageType.Warning); return; }
-            var typeSo = new SerializedObject(type);
-            typeSo.Update();
-            foreach (var p in new[] { "baseXp", "growth", "ramp", "maxLevel", "killShare" })
-                EditorGUILayout.PropertyField(typeSo.FindProperty(p));
-            typeSo.ApplyModifiedProperties();
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel("Levels");
-                xpTo = Mathf.Max(1, EditorGUILayout.IntField(xpTo, GUILayout.Width(60)));
-                GUILayout.Label("step", GUILayout.Width(30));
-                xpStep = Mathf.Max(1, EditorGUILayout.IntField(xpStep, GUILayout.Width(40)));
-            }
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label("Level", EditorStyles.miniBoldLabel, GUILayout.Width(60));
-                GUILayout.Label("XP to next", EditorStyles.miniBoldLabel, GUILayout.Width(100));
-                GUILayout.Label("Total XP", EditorStyles.miniBoldLabel, GUILayout.Width(100));
-                GUILayout.Label("Minor kills at tier = level", EditorStyles.miniBoldLabel);
-            }
-            float total = 0f;
-            int last = type.maxLevel > 0 ? Mathf.Min(xpTo, type.maxLevel) : xpTo;
-            for (int l = 1; l <= last; l++)
-            {
-                float need = type.Needed(l);
-                if (l == 1 || l % xpStep == 0 || l == last)
-                    using (new EditorGUILayout.HorizontalScope())
-                    {
-                        float kill = xpSettings.KillXp(EnemyRank.Minor, l) * type.killShare;
-                        GUILayout.Label(l.ToString(), GUILayout.Width(60));
-                        GUILayout.Label(type.IsCapped(l) ? "max" : Short(need), GUILayout.Width(100));
-                        GUILayout.Label(Short(total), GUILayout.Width(100));
-                        GUILayout.Label(type.IsCapped(l) || kill <= 0f ? "-" : (need / kill).ToString("0.#"));
-                    }
-                total += need;
-            }
-
-            SimulateKill(types);
-            LiveXp();
-        }
-
-        // One kill's XP to each track and the kills each needs for its next level.
-        private void SimulateKill(XpTypeSO[] types)
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Simulate a kill", EditorStyles.boldLabel);
-            simRank = (EnemyRank)EditorGUILayout.EnumPopup("Rank", simRank);
-            simXpTier = Mathf.Max(1, EditorGUILayout.IntField("Tier", simXpTier));
-            simPlayerLevel = Mathf.Max(1, EditorGUILayout.IntField("Player level", simPlayerLevel));
-            simItemLevel = Mathf.Max(1, EditorGUILayout.IntField("Item level", simItemLevel));
-
-            float kill = xpSettings.KillXp(simRank, simXpTier);
-            float gap = xpSettings.GapFactor(simItemLevel, simXpTier);
-            Line("Player", types[0], kill, simPlayerLevel, 1f);
-            Line("Item", types[1], kill, simItemLevel, gap);
-            Line("Mastery", types[2], kill, simPlayerLevel, 1f);
-            EditorGUILayout.HelpBox($"Kill XP {Short(kill)}. Item gap factor x{gap:0.##}. Mastery uses the player level field as its level.", MessageType.None);
-        }
-
-        private static void Line(string label, XpTypeSO type, float kill, int level, float factor)
-        {
-            if (type == null) return;
-            float xp = kill * type.killShare * factor;
-            string kills = type.IsCapped(level) ? "max level" : xp > 0f ? $"{Mathf.CeilToInt(type.Needed(level) / xp)} kills to next level" : "no XP";
-            EditorGUILayout.LabelField(label, $"+{Short(xp)} XP   {kills}");
-        }
-
-        private void LiveXp()
-        {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Live", EditorStyles.boldLabel);
-            if (!Application.isPlaying) { EditorGUILayout.HelpBox("Enter play mode to see and grant XP.", MessageType.None); return; }
-            var px = Object.FindFirstObjectByType<PlayerXp>();
-            if (px == null || px.Player == null) { EditorGUILayout.HelpBox("No PlayerXp in the scene.", MessageType.Warning); return; }
-
-            var t = px.Player;
-            EditorGUILayout.LabelField("Player", $"Level {t.Level}   {Short(t.Xp)} / {Short(t.Needed)} XP   unspent attribute {px.AttributePoints}, talent {px.TalentPoints}, non-combat {px.NonCombatPoints}");
-            float kill = xpSettings.KillXp(simRank, Tier.Current) * (xpSettings.player != null ? xpSettings.player.killShare : 1f);
-            if (kill > 0f) EditorGUILayout.LabelField("", $"~{Mathf.CeilToInt((t.Needed - t.Xp) / kill)} {simRank} kills to next level at tier {Tier.Current}");
-
-            var held = Object.FindFirstObjectByType<WeaponLoadout>();
-            var source = held != null && held.Active != null ? held.Active.DamageSource : null;
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button($"Kill ({simRank}, tier {Tier.Current})")) px.GrantKill(simRank, Tier.Current, source);
-                if (GUILayout.Button("+1 level")) px.GrantLevels(1);
-                if (GUILayout.Button("+10 levels")) px.GrantLevels(10);
-            }
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                grantXp = EditorGUILayout.FloatField("Add XP", grantXp);
-                if (GUILayout.Button("Add", GUILayout.Width(60))) px.AddXp(grantXp);
-            }
-
-            var gun = source != null ? source.Instance : null;
-            if (gun != null && xpSettings.item != null)
-                EditorGUILayout.LabelField("Held gun", $"{gun.Definition.name}  Lv {gun.ItemLevel}   {Short(gun.ItemXp)} / {Short(xpSettings.item.Needed(gun.ItemLevel))} XP");
-
-            var gear = px.GetComponent<GearXp>();
-            if (gear == null) return;
-            foreach (var m in gear.MasteryTracks)
-                if (m != null && m.archetype != null && m.track != null)
-                    EditorGUILayout.LabelField(m.archetype.name + " mastery", $"Level {m.track.Level}   {Short(m.track.Xp)} / {Short(m.track.Needed)} XP");
         }
 
         // ------------------------------------------------------------------ live

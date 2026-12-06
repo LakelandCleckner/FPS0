@@ -1,15 +1,60 @@
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Combat.Economy;
 using Combat.Enemies;
+using Combat.Loot;
 using Combat.Runs;
+using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // Runs tab: hub travel and the target dummy, run settings with a reward preview, and live run controls in play mode.
-    public partial class ProgressionLabWindow
+    // Runs tab (hub travel, target dummy, run settings with a reward preview, live run controls) and the XP tab.
+    public partial class RunsXpLabWindow : EditorWindow
     {
         private const string RunSettingsPath = "Assets/GameData/Runs/RunSettings.asset";
+        private const string XpSettingsPath = "Assets/GameData/Progression/Xp/XpSettings.asset";
+        private static readonly string[] Tabs = { "Runs", "XP" };
+
+        private int tab;
+        private Vector2 scroll;
+
+        [MenuItem("FPS0/Progression/Runs & XP Lab", priority = 712)]
+        private static void Open() => GetWindow<RunsXpLabWindow>("Runs & XP Lab");
+
+        private void OnInspectorUpdate() { if (Application.isPlaying) Repaint(); }
+
+        private void OnGUI()
+        {
+            tab = GUILayout.Toolbar(tab, Tabs);
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            switch (tab)
+            {
+                case 0: RunsTab(); break;
+                case 1: XpTab(); break;
+            }
+            EditorGUILayout.EndScrollView();
+        }
+
+        // Chest coin for the preview, rebuilt only when the tier or an asset it reads changes; it can scan the project.
+        private CurrencySO previewCoin;
+        private long previewCoinStamp = long.MinValue;
+
+        private CurrencySO PreviewCoin(EconomySettingsSO eco, LootTableSO chest, int tier)
+        {
+            long stamp = tier * 1000003L + EditorUtility.GetDirtyCount(eco) * 7919L;
+            if (chest != null)
+            {
+                stamp += chest.GetInstanceID() * 31L + EditorUtility.GetDirtyCount(chest);
+                if (chest.progression != null) stamp += EditorUtility.GetDirtyCount(chest.progression) * 131L;
+            }
+            if (stamp != previewCoinStamp)
+            {
+                previewCoinStamp = stamp;
+                previewCoin = eco.ChestCoin(chest, tier);
+            }
+            return previewCoin;
+        }
 
         private RunSettingsSO runSettings;
         private SerializedObject runSettingsSo;
@@ -82,18 +127,13 @@ namespace Combat.Progression.EditorTools
             EditorGUILayout.LabelField("Chest Gold", eco != null ? eco.ChestGold(runPreviewTier).ToString("N0") : "no economy settings");
             if (eco != null)
             {
-                var coin = eco.ChestCoin(s.chestLoot, runPreviewTier);
+                var coin = PreviewCoin(eco, s.chestLoot, runPreviewTier);
                 EditorGUILayout.LabelField("Chest coin", coin != null ? $"{coin.DisplayName} x{eco.ChestCoins(1)}   deathless x{eco.ChestCoins(0)}" : "none (best rarity is Common)");
             }
 
             using (new EditorGUI.DisabledScope(s.chestLoot == null))
-                if (GUILayout.Button(s.chestLoot != null ? "Roll the chest table in the Loot tab" : "No chest loot table"))
-                {
-                    table = s.chestLoot;
-                    simTier = runPreviewTier;
-                    Simulate();
-                    tab = 2;
-                }
+                if (GUILayout.Button(s.chestLoot != null ? "Roll the chest table in the Loot & Economy Lab" : "No chest loot table"))
+                    LootEconomyLabWindow.Open(s.chestLoot, runPreviewTier);
         }
 
         // ------------------------------------------------------------------ hub

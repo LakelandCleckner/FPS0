@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Combat.Runs
 {
-    // Run debug commands. Public so the Progression Lab can call them; keys come from the Debug input map.
+    // Run debug commands. Public so tools can call them; keys come from the Debug input map.
     [RequireComponent(typeof(RunManager))]
     public class RunDebugKeys : MonoBehaviour
     {
