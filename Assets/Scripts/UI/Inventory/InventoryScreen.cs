@@ -638,7 +638,7 @@ namespace Combat.UI
                 else
                 {
                     ItemUpgrade.Refresh(loadout, item);
-                    if (benchGrid != null) benchGrid.Clear();
+                    Changed();
                     Say("Raised " + ItemText.Name(item) + " to " + plan.Value.to + (plan.Value.keep ? "" : " (rerolled)") + ": -" + ItemUpgrade.Describe(plan.Value, eco.currencies), true);
                 }
             }
@@ -669,6 +669,14 @@ namespace Combat.UI
             Request();
         }
 
+        // An item changed in place: cards are only rebuilt when their item moves, so every panel builds fresh,
+        // the other tabs' included.
+        private void Changed()
+        {
+            FullRebuild = true;
+            Request();
+        }
+
         // Closes either bench confirm card.
         public void CancelUpgrade()
         {
@@ -685,8 +693,7 @@ namespace Combat.UI
             var eco = Economy;
             if (!ItemUpgrade.Apply(eco, plan, item, wallet, ItemXpType)) { Say("Not enough to upgrade it."); return; }
             ItemUpgrade.Refresh(loadout, item);
-            // Tiles are reused on refresh; a fresh build shows the new level.
-            if (benchGrid != null) benchGrid.Clear();
+            Changed();
             Say("Upgraded " + ItemText.Name(item) + " to level " + plan.to + ": -" + ItemUpgrade.Describe(plan, eco.currencies), true);
             Request();
         }
