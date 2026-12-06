@@ -68,6 +68,13 @@ namespace Combat.Affixes
             Active.Raise(armor, rarity, into);
         }
 
+        // New affixes a group would roll at this rarity on top of the given ones; 0 for Mythics.
+        public static int OpenSlotsFor(WeaponSO weapon, Rarity rarity, IReadOnlyList<AffixRoll> have, AffixGroup group)
+            => weapon == null || weapon.mythic || Active == null ? 0 : Active.OpenSlots(weapon, rarity, have, group);
+
+        public static int OpenSlotsFor(ArmorSO armor, Rarity rarity, IReadOnlyList<AffixRoll> have, AffixGroup group)
+            => armor == null || armor.mythic || Active == null ? 0 : Active.OpenSlots(armor, rarity, have, group);
+
         private static void CopyFixed(List<AffixRoll> fixedAffixes, List<AffixRoll> into)
         {
             if (fixedAffixes == null) return;

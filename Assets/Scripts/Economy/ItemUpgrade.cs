@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Combat.Affixes;
 using Combat.Armor;
 using Combat.Loadout;
 using Combat.Perks;
@@ -90,6 +92,41 @@ namespace Combat.Economy
             else if (item is ArmorInstance a) a.RaiseRarity(p.to, p.keep);
             return true;
         }
+
+        // Perks that step up a tier and columns that roll a new perk when keep and raise takes the item to this rarity.
+        public static void PerkSteps(object item, Rarity to, List<PerkRoll.Step> into)
+        {
+            into.Clear();
+            if (!CanRaise(item)) return;
+            if (item is WeaponInstance w)
+                PerkRoll.PreviewRaise(w.Definition.ResolvedPerkColumns, w.Perks, w.Definition.ResolvedIntrinsics, to, w.Definition.baseDamageType, into);
+            else if (item is ArmorInstance a)
+                PerkRoll.PreviewRaise(a.Definition.ResolvedPerkColumns, a.Perks, a.Definition.intrinsicPerks, to, null, into);
+        }
+
+        // New affixes per group at this rarity, in roll order: on top of the item's own (keep) or from nothing (reroll).
+        public static void AffixSlots(object item, Rarity to, bool keep, List<KeyValuePair<AffixGroup, int>> into)
+        {
+            into.Clear();
+            if (!CanRaise(item)) return;
+            foreach (var g in AffixLibrarySO.RollOrder)
+            {
+                int n = 0;
+                if (item is WeaponInstance w) n = AffixLibrary.OpenSlotsFor(w.Definition, to, keep ? w.Affixes : None, g);
+                else if (item is ArmorInstance a) n = AffixLibrary.OpenSlotsFor(a.Definition, to, keep ? a.Affixes : None, g);
+                if (n > 0) into.Add(new KeyValuePair<AffixGroup, int>(g, n));
+            }
+        }
+
+        // Perk columns the item has at this rarity.
+        public static int OpenColumns(object item, Rarity to)
+        {
+            if (item is WeaponInstance w && w.Definition != null) return PerkRoll.OpenColumns(w.Definition.ResolvedPerkColumns, to);
+            if (item is ArmorInstance a && a.Definition != null) return PerkRoll.OpenColumns(a.Definition.ResolvedPerkColumns, to);
+            return 0;
+        }
+
+        private static readonly AffixRoll[] None = new AffixRoll[0];
 
         // "4,000 Gold, 5 Legendary Coin".
         public static string Describe(RarityPlan p, CurrencyDatabaseSO db)
