@@ -15,7 +15,7 @@ MonoBehaviour:
   id: second_chamber
   displayName: Second Chamber
   customDescription: 0
-  description: Every third precision hit loads a round from reserves.
+  description: Every third precision hit loads a round.
   icon: {fileID: 0}
   shortName: 
   listenScope: 1
@@ -26,4 +26,4 @@ MonoBehaviour:
   window: 0
   rounds: 1
   magFraction: 0
-  fromReserves: 1
+  fromReserves: 0

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: shell_game
   displayName: Shell Game
   customDescription: 0
-  description: Kills load a shell from reserves.
+  description: Kills load a shell.
   icon: {fileID: 0}
   shortName: 
   listenScope: 1
@@ -26,4 +26,4 @@ MonoBehaviour:
   window: 0
   rounds: 1
   magFraction: 0
-  fromReserves: 1
+  fromReserves: 0
