@@ -15,7 +15,7 @@ MonoBehaviour:
   id: clean_three
   displayName: Clean Three
   customDescription: 0
-  description: Landing a full burst loads a round from reserves.
+  description: Landing a full burst loads a round.
   icon: {fileID: 0}
   shortName: 
   listenScope: 1
@@ -26,4 +26,4 @@ MonoBehaviour:
   window: 0.3
   rounds: 1
   magFraction: 0
-  fromReserves: 1
+  fromReserves: 0

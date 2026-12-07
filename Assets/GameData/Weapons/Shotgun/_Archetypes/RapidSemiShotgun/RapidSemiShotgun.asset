@@ -100,7 +100,7 @@ MonoBehaviour:
   interruptReadyFraction: 0.3
   magazineSize: 6
   reloadTime: 5
-  infiniteReserves: 0
+  infiniteReserves: 1
   ammoPool: {fileID: 0}
   handling: 45
   baseEquipTime: 0.5

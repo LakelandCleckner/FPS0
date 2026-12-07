@@ -32,7 +32,7 @@ MonoBehaviour:
   doorClearance: 4.5
   wallClearance: 1.5
   ammoPrefab: {fileID: 8645597289248107025, guid: accdf9f34452f8f438fe35adcd9df243, type: 3}
-  ammoCount: 2
+  ammoCount: 0
   squadPool:
   - {fileID: 11400000, guid: 22aed1795eddc33488d553b1b607eebd, type: 2}
   - {fileID: 11400000, guid: d3582b596a8a1e84e8016dfacd09beea, type: 2}

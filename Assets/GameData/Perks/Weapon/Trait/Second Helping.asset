@@ -26,4 +26,4 @@ MonoBehaviour:
   window: 0.5
   rounds: 1
   magFraction: 0
-  fromReserves: 1
+  fromReserves: 0
