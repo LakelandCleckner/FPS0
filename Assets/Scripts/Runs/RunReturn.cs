@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Combat.Runs
 {
     // Sends the player back to the hub when a run launched from there ends: at once through the exit, after a delay on a fail.
-    // Runs started in the Dungeon itself (debug key, Progression Lab) stay here.
+    // Runs started in the Dungeon itself (debug key, tools) stay here.
     [RequireComponent(typeof(RunManager))]
     public class RunReturn : MonoBehaviour
     {
