@@ -136,7 +136,7 @@ namespace Combat.Economy
             else if (item is ArmorInstance a) { rarity = a.Rarity; level = a.ItemLevel; affixes = a.Affixes; }
             else return ret;
 
-            ret.gold = Mathf.Max(1, Mathf.RoundToInt(scrapGoldBase * TierCurve(level) * RarityMultiplier(rarity)));
+            ret.gold = ScrapGold(rarity, level);
             ret.coin = currencies != null ? currencies.CoinFor(rarity) : null;
             if (ret.coin != null)
             {
@@ -146,6 +146,9 @@ namespace Combat.Economy
             }
             return ret;
         }
+
+        // Gold for scrapping an item of this rarity and level.
+        public int ScrapGold(Rarity r, int level) => Mathf.Max(1, Mathf.RoundToInt(scrapGoldBase * TierCurve(level) * RarityMultiplier(r)));
 
         // Gold to raise an item of this rarity one level from the given level.
         public int UpgradeGold(Rarity r, int level) => Mathf.Max(1, Mathf.RoundToInt(upgradeGoldBase * TierCurve(level) * RarityMultiplier(r)));
