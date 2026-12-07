@@ -1,21 +1,25 @@
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Combat.Economy;
 using Combat.Enemies;
 using Combat.Loadout;
+using Combat.Perks;
 using Combat.Runs;
 using Combat.Weapons;
 using static Combat.Progression.EditorTools.LabGui;
 
 namespace Combat.Progression.EditorTools
 {
-    // Play-mode controls in one place: tier and held item level, the run, hub travel, player XP, the target dummy and live enemies.
+    // Play-mode controls in one place: tier and held item level, the run, hub travel, player XP, the wallet, the target dummy and live enemies.
     public class ProgressionLiveWindow : EditorWindow
     {
         private const string TierPath = "Assets/GameData/Progression/TierScaling.asset";
 
         private Vector2 scroll;
-        private bool tierOpen = true, runOpen = true, hubOpen = true, xpOpen = true, dummyOpen = true, enemiesOpen = true;
+        private bool tierOpen = true, runOpen = true, hubOpen = true, xpOpen = true, walletOpen = true, dummyOpen = true, enemiesOpen = true;
+        private Rarity upgradeRarity = Rarity.Rare;
+        private int upgradeLevel = 1;
         private int runStartTier = 1;
         private int runHighestField;
         private int hubLaunchTier = 1;
@@ -38,6 +42,7 @@ namespace Combat.Progression.EditorTools
             if (Section(ref runOpen, "Run")) RunSection(run);
             if (Section(ref hubOpen, "Hub")) HubSection(run);
             if (Section(ref xpOpen, "Player XP")) XpSection();
+            if (Section(ref walletOpen, "Wallet")) WalletSection();
             if (Section(ref dummyOpen, "Target dummy")) DummySection();
             if (Section(ref enemiesOpen, $"Live enemies ({EnemyDefinitionApplier.Active.Count})")) EnemiesSection(tierCurve);
             EditorGUILayout.EndScrollView();
@@ -257,6 +262,61 @@ namespace Combat.Progression.EditorTools
             foreach (var m in gear.MasteryTracks)
                 if (m != null && m.archetype != null && m.track != null)
                     EditorGUILayout.LabelField(m.archetype.name + " mastery", $"Level {m.track.Level}   {Short(m.track.Xp)} / {Short(m.track.Needed)} XP");
+        }
+
+        // ------------------------------------------------------------------ wallet
+
+        private void WalletSection()
+        {
+            var wallet = Object.FindFirstObjectByType<PlayerWallet>();
+            if (wallet == null) { EditorGUILayout.HelpBox("No PlayerWallet in the scene.", MessageType.Warning); return; }
+            var db = wallet.Database;
+            if (db == null) { EditorGUILayout.HelpBox("The wallet has no currency database. Run FPS0/Economy/Setup Economy.", MessageType.Warning); return; }
+
+            foreach (var c in db.Sorted())
+            {
+                int have = wallet.Amount(c);
+                int set = Mathf.Max(0, EditorGUILayout.DelayedIntField(c.DisplayName, have));
+                if (set != have) wallet.Set(c, set);
+            }
+
+            var keys = wallet.GetComponent<WalletDebugKeys>();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(keys == null))
+                    if (GUILayout.Button($"Grant (tier {WalletDebugKeys.GrantTier()})")) keys.Grant();
+                if (GUILayout.Button("Clear wallet"))
+                {
+                    if (keys != null) keys.ClearWallet();
+                    else wallet.Clear();
+                }
+            }
+            if (keys == null) EditorGUILayout.HelpBox("No WalletDebugKeys on the wallet; Grant and Alt+G need it.", MessageType.None);
+
+            // Gold and coins for one bench level of an item of this rarity and level.
+            var eco = wallet.Economy;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel("One upgrade");
+                upgradeRarity = (Rarity)EditorGUILayout.EnumPopup(upgradeRarity, GUILayout.Width(90));
+                GUILayout.Label("item level", GUILayout.Width(60));
+                upgradeLevel = Mathf.Max(1, EditorGUILayout.IntField(upgradeLevel, GUILayout.Width(50)));
+                using (new EditorGUI.DisabledScope(eco == null))
+                    if (GUILayout.Button("Grant", GUILayout.Width(60)))
+                    {
+                        wallet.Add(db.gold, eco.UpgradeGold(upgradeRarity, upgradeLevel));
+                        wallet.Add(db.CoinFor(upgradeRarity), eco.UpgradeCoins(upgradeRarity));
+                    }
+            }
+            if (eco != null)
+            {
+                int coins = eco.UpgradeCoins(upgradeRarity);
+                var coin = db.CoinFor(upgradeRarity);
+                string gold = db.gold != null ? db.gold.DisplayName : "Gold";
+                EditorGUILayout.LabelField(" ", $"{PlayerWallet.Abbreviate(eco.UpgradeGold(upgradeRarity, upgradeLevel))} {gold}" +
+                                                (coins > 0 && coin != null ? $" + {coins} {coin.DisplayName}" : "") + $", Lv {upgradeLevel} to {upgradeLevel + 1}");
+            }
+            else EditorGUILayout.HelpBox("The wallet has no economy settings, so upgrade costs are unknown.", MessageType.None);
         }
 
         // ------------------------------------------------------------------ target dummy
