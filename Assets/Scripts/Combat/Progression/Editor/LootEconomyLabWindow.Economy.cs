@@ -18,7 +18,7 @@ namespace Combat.Progression.EditorTools
 
         private struct EcoRow
         {
-            public int tier, upGold, upCoins, best;
+            public int tier, upGold, upCoins, best, chestBest;
             public float gold, gear, scrap, coins, runs;
             public bool coinBound;
         }
@@ -70,6 +70,7 @@ namespace Combat.Progression.EditorTools
                 BuildEconomyRows(rs);
             }
             EconomyTable();
+            EconomySimulate(rs);
         }
 
         // Changes when any asset the table reads is edited or undone.
@@ -124,12 +125,17 @@ namespace Combat.Progression.EditorTools
             Range("Tiers", ref ecoFrom, ref ecoTo, ref ecoStep);
         }
 
+        // Per kill averages over the mix and per run counts, shared by the rows and the simulation.
+        private float ecoKills, ecoKillGold, ecoKillGear, ecoBossGear;
+        private int ecoChestGear, ecoDeaths;
+        private CurrencySO ecoCoin;
+
         private void BuildEconomyRows(RunSettingsSO rs)
         {
             ecoRows.Clear();
             ecoProblem = null;
 
-            // Per kill averages over the mix; Gold is at tier 1 and scaled per row.
+            // Gold is at tier 1 and scaled per row.
             float mix = 0f, progress = 0f, gold = 0f, gear = 0f;
             float tableChance = rs.enemyLoot != null ? rs.enemyLoot.dropChance : 0f;
             for (int i = 0; i < rankMix.Length; i++)
@@ -141,54 +147,56 @@ namespace Combat.Progression.EditorTools
                 gear += rankMix[i] * (economy.GearChance(rank) ?? tableChance);
             }
             if (mix <= 0f || progress <= 0f) { ecoProblem = "Set an enemy mix that fills the progress bar."; return; }
-            progress /= mix;
-            gold = gold / mix * economy.goldChance;
-            gear /= mix;
-            float kills = rs.progressTarget / progress;
-            float bossGear = BossGear(rs);
-            int deaths = ecoDeathless ? 0 : 1;
-            int chestGear = rs.chestLoot != null ? rs.ChestDrops(deaths) : 0;
-            ecoSummary = $"{kills:0.#} to fill the bar, then one boss ({bossGear:0.#} gear) and the chest ({chestGear} gear)";
+            ecoKills = rs.progressTarget / (progress / mix);
+            ecoKillGold = gold / mix * economy.goldChance;
+            ecoKillGear = gear / mix;
+            ecoBossGear = BossGear(rs);
+            ecoDeaths = ecoDeathless ? 0 : 1;
+            ecoChestGear = rs.chestLoot != null ? rs.ChestDrops(ecoDeaths) : 0;
+            ecoSummary = $"{ecoKills:0.#} to fill the bar, then one boss ({ecoBossGear:0.#} gear) and the chest ({ecoChestGear} gear)";
 
             var db = economy.currencies;
-            var coin = db != null ? db.CoinFor(ecoRarity) : null;
-            ecoCoinName = coin != null ? coin.DisplayName : "no coin";
+            ecoCoin = db != null ? db.CoinFor(ecoRarity) : null;
+            ecoCoinName = ecoCoin != null ? ecoCoin.DisplayName : "no coin";
+
+            for (int t = ecoFrom; t <= ecoTo; t += ecoStep) ecoRows.Add(RowAt(rs, t));
+        }
+
+        // Expected numbers for one run at a tier; leaves the expected drops per rarity in ecoDrops.
+        private EcoRow RowAt(RunSettingsSO rs, int t)
+        {
             bool enemyMythic = EcoMythic(rs.enemyLoot, ref ecoEnemyTable, ref ecoEnemyMythic);
             bool chestMythic = EcoMythic(rs.chestLoot, ref ecoChestTable, ref ecoChestMythic);
-            float bossGold = economy.goldChance * economy.GoldFor(EnemyRank.Boss, 1);
+            TableOdds(rs.enemyLoot, t, enemyMythic, ecoEnemyOdds);
+            TableOdds(rs.chestLoot, t, chestMythic, ecoChestOdds);
 
-            for (int t = ecoFrom; t <= ecoTo; t += ecoStep)
+            var row = new EcoRow { tier = t };
+            float enemyGear = ecoKills * ecoKillGear + ecoBossGear;
+            for (int i = 0; i < ecoDrops.Length; i++)
             {
-                TableOdds(rs.enemyLoot, t, enemyMythic, ecoEnemyOdds);
-                TableOdds(rs.chestLoot, t, chestMythic, ecoChestOdds);
-                var row = new EcoRow { tier = t };
-                float enemyGear = kills * gear + bossGear;
-                int chestBest = 0;
-                for (int i = 0; i < ecoDrops.Length; i++)
-                {
-                    ecoDrops[i] = enemyGear * ecoEnemyOdds[i] + chestGear * ecoChestOdds[i];
-                    row.scrap += ecoDrops[i] * ExpectedScrapGold(economy, (Rarity)i, t);
-                    if (ecoDrops[i] > 0f) row.best = i;
-                    if (ecoChestOdds[i] > 0f) chestBest = i;
-                }
-                row.gold = (kills * gold + bossGold) * economy.TierCurve(t) + economy.ChestGold(t);
-                row.gear = enemyGear + chestGear;
-
+                ecoDrops[i] = enemyGear * ecoEnemyOdds[i] + ecoChestGear * ecoChestOdds[i];
+                row.scrap += ecoDrops[i] * ExpectedScrapGold(economy, (Rarity)i, t);
+                if (ecoDrops[i] > 0f) row.best = i;
                 // Chest coin: the best rarity the chest can drop, read from the odds with Mythic already moved.
-                if (coin != null)
-                {
-                    row.coins = ecoDrops[(int)ecoRarity] * economy.scrapCoins;
-                    if (rs.chestLoot != null && db.CoinFor((Rarity)chestBest) == coin) row.coins += economy.ChestCoins(deaths);
-                }
-
-                row.upGold = economy.UpgradeGold(ecoRarity, t);
-                row.upCoins = economy.UpgradeCoins(ecoRarity);
-                float runsGold = row.upGold / Mathf.Max(1f, row.gold + row.scrap);
-                float runsCoins = row.upCoins <= 0 ? 0f : row.coins > 0f ? row.upCoins / row.coins : float.PositiveInfinity;
-                row.coinBound = runsCoins > runsGold;
-                row.runs = row.coinBound ? runsCoins : runsGold;
-                ecoRows.Add(row);
+                if (ecoChestOdds[i] > 0f) row.chestBest = i;
             }
+            float bossGold = economy.goldChance * economy.GoldFor(EnemyRank.Boss, 1);
+            row.gold = (ecoKills * ecoKillGold + bossGold) * economy.TierCurve(t) + economy.ChestGold(t);
+            row.gear = enemyGear + ecoChestGear;
+
+            if (ecoCoin != null)
+            {
+                row.coins = ecoDrops[(int)ecoRarity] * economy.scrapCoins;
+                if (rs.chestLoot != null && economy.currencies.CoinFor((Rarity)row.chestBest) == ecoCoin) row.coins += economy.ChestCoins(ecoDeaths);
+            }
+
+            row.upGold = economy.UpgradeGold(ecoRarity, t);
+            row.upCoins = economy.UpgradeCoins(ecoRarity);
+            float runsGold = row.upGold / Mathf.Max(1f, row.gold + row.scrap);
+            float runsCoins = row.upCoins <= 0 ? 0f : row.coins > 0f ? row.upCoins / row.coins : float.PositiveInfinity;
+            row.coinBound = runsCoins > runsGold;
+            row.runs = row.coinBound ? runsCoins : runsGold;
+            return row;
         }
 
         private void EconomyTable()
@@ -230,6 +238,174 @@ namespace Combat.Progression.EditorTools
                 "Runs counts run Gold plus scrap Gold, or coins when they run out first. Rarity raises are keep and raise prices at item level = tier, " +
                 $"plus {economy.RarityCoins(false)} coins of the target rarity; - = that rarity doesn't drop at the tier yet. Boss drops use the enemy table's odds.",
                 EditorStyles.wordWrappedMiniLabel);
+        }
+
+        // ------------------------------------------------------------------ simulate
+
+        private class EcoSim
+        {
+            public int tier, runs;
+            public bool deathless;
+            public double kills, goldKills, goldBoss, goldChest, goldScrap;
+            public long minGold = long.MaxValue, maxGold;
+            public float tableGold;
+            public readonly int[] gear = new int[LootProgressionSO.RarityCount];
+            public readonly float[] expected = new float[LootProgressionSO.RarityCount];
+            public readonly Dictionary<CurrencySO, long> coins = new Dictionary<CurrencySO, long>();
+        }
+
+        private bool ecoSimOpen = true;
+        private int ecoSimTier = 10, ecoSimRuns = 100;
+        private EcoSim ecoSim;
+
+        private void EconomySimulate(RunSettingsSO rs)
+        {
+            EditorGUILayout.Space();
+            ecoSimOpen = EditorGUILayout.Foldout(ecoSimOpen, "Simulate runs", true, EditorStyles.foldoutHeader);
+            if (!ecoSimOpen) return;
+            ecoSimTier = Mathf.Max(1, EditorGUILayout.IntField("Tier", ecoSimTier));
+            ecoSimRuns = Mathf.Clamp(EditorGUILayout.IntField("Runs", ecoSimRuns), 1, 10000);
+            using (new EditorGUI.DisabledScope(ecoProblem != null))
+                if (GUILayout.Button($"Simulate {ecoSimRuns} runs at tier {ecoSimTier}")) ecoSim = SimulateRuns(rs, ecoSimTier, ecoSimRuns);
+            EditorGUILayout.LabelField("Uses the enemy mix and Deathless above, rolls like the game, and scraps every drop.", EditorStyles.wordWrappedMiniLabel);
+            if (ecoSim == null) return;
+
+            var s = ecoSim;
+            double n = s.runs;
+            double gold = s.goldKills + s.goldBoss + s.goldChest + s.goldScrap;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField($"{s.runs} runs at tier {s.tier}{(s.deathless ? ", deathless" : "")}", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Kills per run", (s.kills / n).ToString("0.#"));
+            EditorGUILayout.LabelField("Gold per run", $"{Abbr(gold / n)}   lowest {Abbr(s.minGold)}, highest {Abbr(s.maxGold)}");
+            EditorGUILayout.LabelField(" ", $"kills {Abbr(s.goldKills / n)}, boss {Abbr(s.goldBoss / n)}, chest {Abbr(s.goldChest / n)}, scrap {Abbr(s.goldScrap / n)}");
+            if (s.tableGold > 0f)
+            {
+                float diff = (float)(gold / n / s.tableGold - 1.0) * 100f;
+                ColoredLabelField("Table expects", $"{Abbr(s.tableGold)} with scrap ({diff:+0.#;-0.#;0}%)", Mathf.Abs(diff) <= 10f ? Good : Warn);
+            }
+
+            var db = economy.currencies;
+            if (db != null)
+                foreach (var c in db.Sorted())
+                {
+                    if (c == db.gold) continue;
+                    s.coins.TryGetValue(c, out long total);
+                    EditorGUILayout.LabelField(c.DisplayName, $"{total:N0}   {total / n:0.##} per run");
+                }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Gear by rarity (simulated, expected)", EditorStyles.boldLabel);
+            int drops = 0, most = 1;
+            foreach (int g in s.gear) { drops += g; most = Mathf.Max(most, g); }
+            for (int i = 0; i < s.gear.Length; i++)
+                if (s.gear[i] > 0 || s.expected[i] > 0f) Bar(((Rarity)i).ToString(), s.gear[i], most, drops, s.expected[i]);
+            EditorGUILayout.LabelField("Gear per run", (drops / n).ToString("0.#"));
+        }
+
+        private static string Abbr(double v) => PlayerWallet.Abbreviate((long)System.Math.Round(v));
+
+        private static void ColoredLabelField(string label, string text, Color color)
+        {
+            var old = GUI.contentColor;
+            GUI.contentColor = color;
+            EditorGUILayout.LabelField(label, text);
+            GUI.contentColor = old;
+        }
+
+        // Plays out whole runs: kills until the bar fills, the boss, the chest, then every drop scrapped.
+        private EcoSim SimulateRuns(RunSettingsSO rs, int tier, int runs)
+        {
+            var sim = new EcoSim { tier = tier, runs = runs, deathless = ecoDeathless };
+            var expectedRow = RowAt(rs, tier);
+            sim.tableGold = expectedRow.gold + expectedRow.scrap;
+            float expectedDrops = 0f;
+            foreach (float d in ecoDrops) expectedDrops += d;
+            for (int i = 0; i < ecoDrops.Length; i++) sim.expected[i] = expectedDrops > 0f ? ecoDrops[i] / expectedDrops : 0f;
+
+            var db = economy.currencies;
+            var chestCoin = db != null && rs.chestLoot != null ? db.CoinFor((Rarity)expectedRow.chestBest) : null;
+            var bossLayer = rs.bossTier;
+            var bossTable = bossLayer != null && bossLayer.lootTable != null ? bossLayer.lootTable : rs.enemyLoot;
+            bool enemyMythic = EcoMythic(rs.enemyLoot, ref ecoEnemyTable, ref ecoEnemyMythic);
+            bool chestMythic = EcoMythic(rs.chestLoot, ref ecoChestTable, ref ecoChestMythic);
+            bool bossMythic = bossTable == rs.enemyLoot ? enemyMythic : bossTable != null && bossTable.HasMythicItems();
+            float tableChance = rs.enemyLoot != null ? rs.enemyLoot.dropChance : 0f;
+            float mixTotal = 0f;
+            foreach (float m in rankMix) mixTotal += m;
+
+            for (int run = 0; run < runs; run++)
+            {
+                long gold = 0;
+                float progress = 0f;
+                // Capped so a mix that barely fills the bar can't hang the editor.
+                for (int k = 0; progress < rs.progressTarget && k < 100000; k++)
+                {
+                    var rank = PickRank(mixTotal);
+                    progress += rs.ProgressFor(rank);
+                    sim.kills++;
+                    int g = economy.RollGold(rank, tier);
+                    gold += g;
+                    sim.goldKills += g;
+                    if (rs.enemyLoot != null && Random.value < (economy.GearChance(rank) ?? tableChance))
+                        gold += SimDrop(sim, rs.enemyLoot, tier, enemyMythic);
+                }
+
+                int bg = economy.RollGold(EnemyRank.Boss, tier);
+                gold += bg;
+                sim.goldBoss += bg;
+                if (bossTable != null)
+                {
+                    if ((bossLayer != null && bossLayer.guaranteedDrop) || Random.value < bossTable.dropChance)
+                        gold += SimDrop(sim, bossTable, tier, bossMythic);
+                    int extra = bossLayer != null ? bossLayer.extraDrops : 0;
+                    for (int e = 0; e < extra; e++)
+                        if (Random.value < bossTable.dropChance) gold += SimDrop(sim, bossTable, tier, bossMythic);
+                }
+
+                int cg = economy.ChestGold(tier);
+                gold += cg;
+                sim.goldChest += cg;
+                if (chestCoin != null) AddCoins(sim, chestCoin, economy.ChestCoins(ecoDeaths));
+                if (rs.chestLoot != null)
+                    for (int d = 0; d < rs.ChestDrops(ecoDeaths); d++) gold += SimDrop(sim, rs.chestLoot, tier, chestMythic);
+
+                sim.minGold = System.Math.Min(sim.minGold, gold);
+                sim.maxGold = System.Math.Max(sim.maxGold, gold);
+            }
+            return sim;
+        }
+
+        // A rank from the mix weights.
+        private EnemyRank PickRank(float total)
+        {
+            float r = Random.value * total;
+            for (int i = 0; i < rankMix.Length; i++)
+            {
+                r -= rankMix[i];
+                if (r < 0f) return (EnemyRank)i;
+            }
+            for (int i = rankMix.Length - 1; i >= 0; i--) if (rankMix[i] > 0f) return (EnemyRank)i;
+            return EnemyRank.Minor;
+        }
+
+        // Rolls one drop like the table does and scraps it: counts its rarity, adds its coins and returns its scrap Gold.
+        private long SimDrop(EcoSim sim, LootTableSO table, int tier, bool hasMythic)
+        {
+            var r = table.RollRarity(tier);
+            if (r == Rarity.Mythic && !hasMythic) r = table.MythicFallback(tier);
+            int level = table.RollLevel(r, tier);
+            sim.gear[(int)r]++;
+            int g = economy.ScrapGold(r, level);
+            sim.goldScrap += g;
+            var coin = economy.currencies != null ? economy.currencies.CoinFor(r) : null;
+            if (coin != null) AddCoins(sim, coin, economy.scrapCoins);
+            return g;
+        }
+
+        private static void AddCoins(EcoSim sim, CurrencySO coin, int amount)
+        {
+            if (coin == null || amount <= 0) return;
+            sim.coins[coin] = (sim.coins.TryGetValue(coin, out long have) ? have : 0) + amount;
         }
 
         // Expected gear from the run boss: its first drop (always, or at the table's chance) and extra rolls.
