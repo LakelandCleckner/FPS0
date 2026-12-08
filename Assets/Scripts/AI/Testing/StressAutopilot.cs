@@ -40,6 +40,8 @@ namespace Combat.Testing
         private bool hasCentre;
 
         public bool Running => pad != null;
+        // The held weapon as of the last tick
+        public WeaponFireController HeldWeapon => weapon;
 
         // Finds the player and adds the virtual gamepad; false when there is no player to drive
         public bool Begin()

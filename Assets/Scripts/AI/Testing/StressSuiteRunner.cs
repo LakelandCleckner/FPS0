@@ -38,8 +38,9 @@ namespace Combat.Testing
         private EnemyModifierSO oldLayer;
         private bool oldTopUp, oldInvulnerable;
         private int oldVSync, oldFrameRate;
-        private bool swappedWeapon;
+        private bool swappedWeapon, weaponRefused;
         private string weaponNote = "";
+        private readonly StressStatuses statuses = new StressStatuses();
 
         // include[i] false skips step i; null runs every step
         public static StressSuiteRunner Run(EnemyStressTest stress, StressSuiteSO suite, bool[] include = null)
@@ -72,6 +73,14 @@ namespace Combat.Testing
         private void Update()
         {
             if (pilot.Running) pilot.Tick(mode, Time.deltaTime);
+            if (statuses.Active) statuses.Tick(pilot.HeldWeapon);
+        }
+
+        private static string Names(System.Collections.Generic.List<Combat.Status.StatusSO> list)
+        {
+            var sb = new StringBuilder();
+            foreach (var s in list) if (s != null) sb.Append(sb.Length > 0 ? ", " : "").Append(s.name);
+            return sb.ToString();
         }
 
         public void Stop()
@@ -102,17 +111,6 @@ namespace Combat.Testing
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
 
-            if (suite.weapon != null && !StressWeapon.Equipped)
-            {
-                swappedWeapon = StressWeapon.TryEquip(suite.weapon, out var reason);
-                if (!swappedWeapon)
-                {
-                    weaponNote = $"Weapon swap skipped ({reason}); the player's own gun was used.";
-                    Debug.LogWarning("[Stress suite] " + weaponNote);
-                }
-                else yield return Wait(EquipSeconds, "Equipping " + suite.weapon.name);
-            }
-
             folder = StressReports.NewSuiteFolder();
             firstScreen = ScreenSize();
             table = new StringBuilder();
@@ -126,11 +124,37 @@ namespace Combat.Testing
                 string tag = $"Run {step.run} ({++done}/{total})";
 
                 mode = StressAutopilot.Mode.Still;
+                statuses.End();
                 stress.Clear();
                 EnemyRagdoll.ReleaseAllCorpses();
                 pilot.PlaceAt(startPos, startRot);
                 yield return Wait(ResetSeconds, tag + ": resetting");
 
+                var want = step.Weapon(suite);
+                if (want != null && !weaponRefused && StressWeapon.EquippedDef != want)
+                {
+                    if (StressWeapon.TryEquip(want, out var reason))
+                    {
+                        swappedWeapon = true;
+                        yield return Wait(EquipSeconds, $"{tag}: equipping {want.name}");
+                    }
+                    else
+                    {
+                        weaponRefused = true;
+                        weaponNote = $"Weapon swap skipped ({reason}); the player's own gun was used.";
+                        Debug.LogWarning("[Stress suite] " + weaponNote);
+                    }
+                }
+                else if (want == null && swappedWeapon && StressWeapon.Equipped)
+                {
+                    StressWeapon.Restore();
+                    swappedWeapon = false;
+                    yield return Wait(EquipSeconds, $"{tag}: equipping own gun");
+                }
+
+                stress.MixLayers.Clear();
+                stress.MixLayers.AddRange(step.mixLayers);
+                stress.RunNote = step.statuses.Count > 0 ? "Statuses held at full aura: " + Names(step.statuses) : "";
                 stress.layer = step.layer;
                 stress.topUp = step.topUp;
                 float measure = step.Measure(suite);
@@ -149,6 +173,7 @@ namespace Combat.Testing
                 }
 
                 mode = step.player;
+                statuses.Begin(step.statuses);
                 yield return Wait(suite.settleSeconds, tag + ": settling");
 
                 stress.ResetStats();
@@ -180,8 +205,11 @@ namespace Combat.Testing
             if (finished) return;
             finished = true;
             pilot.End();
+            if (!teardown) statuses.End();
             if (stress != null)
             {
+                stress.MixLayers.Clear();
+                stress.RunNote = "";
                 if (!teardown) stress.Clear();
                 stress.window = oldWindow;
                 stress.layer = oldLayer;
@@ -197,6 +225,7 @@ namespace Combat.Testing
             if (message == null && table != null)
             {
                 if (screenChanged) table.AppendLine().AppendLine("Note: the screen size changed during the suite; see each report's header.");
+                if (weaponNote.Length > 0) table.AppendLine().AppendLine("Note: " + weaponNote);
                 string summary = StressReports.WriteText(folder, "summary.txt", table.ToString());
                 LastStatus = summary != null ? "Suite done: " + System.IO.Path.GetFileName(folder) : "Suite done, but the summary failed to save; see the console.";
             }
@@ -214,12 +243,11 @@ namespace Combat.Testing
             table.Append(StressReports.MachineHeader());
             table.AppendLine($"Suite: {suite.name}, {IncludedCount()} of {suite.steps.Count} runs, settle {suite.settleSeconds:0} s, measure per run in the Secs column");
             table.AppendLine($"Enemy: {(stress.archetype != null ? stress.archetype.name : "none")}; player invulnerable; vSyncCount 0 and targetFrameRate -1 during the suite");
-            table.AppendLine("Weapon: " + EnemyStressTest.HeldWeaponName());
-            if (weaponNote.Length > 0) table.AppendLine(weaponNote);
-            table.AppendLine("Times are ms per frame, averaged over the measure window. Kills = enemies killed while measuring.");
+            table.AppendLine("Times are ms per frame, averaged over the measure window. Kills = enemies killed while measuring. Weapon = held while measuring.");
+            table.AppendLine("Status runs hold the statuses at full aura on every enemy and keep enemies alive (x1000 health, healed below half).");
             table.AppendLine();
             var sb = new StringBuilder();
-            sb.Append(Col("Run", 4)).Append(Col("Enemies", 8)).Append(Col("Layer", 16)).Append(Col("TopUp", 6)).Append(Col("Player", 7))
+            sb.Append(Col("Run", 4)).Append(Col("Enemies", 8)).Append(Col("Layer", 18)).Append(Col("Status", 20)).Append(Col("Weapon", 18)).Append(Col("TopUp", 6)).Append(Col("Player", 7))
               .Append(Col("Alive", 6)).Append(Col("Kills", 6)).Append(Col("Kill/s", 7)).Append(Col("Secs", 5)).Append(Col("Frames", 7))
               .Append(Col("Avg", 7)).Append(Col("P95", 7)).Append(Col("Max", 7)).Append(Col("FPS", 5)).Append(Col("AI", 7));
             for (int r = 0; r < stress.RowCount; r++) sb.Append(Col(stress.RowLabel(r), Mathf.Max(8, stress.RowLabel(r).Length + 2)));
@@ -232,7 +260,8 @@ namespace Combat.Testing
             var s = stress.Stats;
             var sb = new StringBuilder();
             sb.Append(Col(step.run.ToString(), 4)).Append(Col(step.enemies.ToString(), 8))
-              .Append(Col(step.layer != null ? step.layer.name : "-", 16)).Append(Col(step.topUp ? "on" : "off", 6))
+              .Append(Col(step.LayerLabel, 18)).Append(Col(step.StatusLabel, 20)).Append(Col(EnemyStressTest.HeldWeaponName(), 18))
+              .Append(Col(step.topUp ? "on" : "off", 6))
               .Append(Col(step.player.ToString().ToLowerInvariant(), 7))
               .Append(Col(stress.Alive.ToString(), 6)).Append(Col(kills.ToString(), 6))
               .Append(Col((s.Seconds > 0f ? kills / s.Seconds : 0f).ToString("0.0"), 7)).Append(Col(s.Seconds.ToString("0"), 5))
