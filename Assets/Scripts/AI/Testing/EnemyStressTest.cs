@@ -95,6 +95,9 @@ namespace Combat.Testing
         private readonly List<float> sorted = new List<float>(Capacity);
         private Summary summary;
         private float nextSummary;
+        private float statsStart;
+        // One automatic save per fill, once the readout window has run in full
+        private bool saveArmed;
         private GUIStyle style;
 
         // ---- lifetime ----
@@ -130,11 +133,14 @@ namespace Combat.Testing
         {
             target = Mathf.Max(0, n);
             pending = Mathf.Max(0, target - alive.Count);
+            saveArmed = false;
             if (archetype == null) { LastMessage = "No archetype set."; pending = 0; return; }
             if (FindSpawner() == null) { LastMessage = "No EnemySpawner in the scene."; pending = 0; return; }
             spawner.Prewarm(CurrentDef(), pending);
             filling = pending > 0;
             LastMessage = filling ? $"Filling to {target}." : $"{alive.Count} alive.";
+            // Nothing to fill: the new target's report starts now
+            if (!filling && target > 0) { ResetStats(); saveArmed = true; }
         }
 
         // Returns every tracked enemy to its pool and stops spawning.
@@ -143,6 +149,7 @@ namespace Combat.Testing
             target = 0;
             pending = 0;
             filling = false;
+            saveArmed = false;
             scratch.Clear();
             scratch.AddRange(alive);
             alive.Clear();
@@ -161,6 +168,7 @@ namespace Combat.Testing
         {
             head = 0;
             count = 0;
+            statsStart = Time.unscaledTime;
             summary = default;
             System.Array.Clear(rowAvg, 0, rowAvg.Length);
         }
@@ -188,13 +196,30 @@ namespace Combat.Testing
             }
 
             // A fill's prewarm and spawn frames don't count toward the readout
-            if (filling && pending == 0) { filling = false; ResetStats(); LastMessage = $"{alive.Count} alive."; }
+            if (filling && pending == 0) { filling = false; ResetStats(); saveArmed = target > 0; LastMessage = $"{alive.Count} alive."; }
 
             if (Time.unscaledTime >= nextSummary)
             {
                 nextSummary = Time.unscaledTime + SummaryInterval;
                 Summarise();
             }
+
+            if (saveArmed && Time.unscaledTime - statsStart >= window)
+            {
+                saveArmed = false;
+                SaveReport();
+            }
+        }
+
+        // Writes the report to the reports folder; returns the file path, or null on failure.
+        public string SaveReport()
+        {
+            string stem = $"{System.DateTime.Now:yyyy-MM-dd_HHmmss}_{StressReports.Token(archetype != null ? archetype.name : null)}";
+            if (layer != null) stem += "_" + StressReports.Token(layer.name);
+            stem += $"_{alive.Count}_topup-{(topUp ? "on" : "off")}";
+            string path = StressReports.Save(stem, BuildReport());
+            LastMessage = path != null ? "Saved " + System.IO.Path.GetFileName(path) : "Save failed; see the console.";
+            return path;
         }
 
         private void HandleKeys()
