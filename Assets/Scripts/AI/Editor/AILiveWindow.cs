@@ -333,7 +333,11 @@ namespace Combat.AI.EditorTools
             for (int i = 0; i < s.steps.Count; i++)
             {
                 var st = s.steps[i];
-                string label = $"Run {st.run}: {st.enemies} enemies{(st.layer != null ? " + " + st.layer.name : "")}, top-up {(st.topUp ? "on" : "off")}, {st.player.ToString().ToLowerInvariant()}, {st.Measure(s):0} s";
+                string label = $"Run {st.run}: {st.enemies} enemies"
+                    + (st.LayerLabel != "-" ? " + " + st.LayerLabel : "")
+                    + (st.StatusLabel != "-" ? ", status " + st.StatusLabel : "")
+                    + (st.weapon != null ? ", " + st.weapon.name : "")
+                    + $", top-up {(st.topUp ? "on" : "off")}, {st.player.ToString().ToLowerInvariant()}, {st.Measure(s):0} s";
                 bool on = EditorGUILayout.ToggleLeft(label, picks[i]);
                 if (on != picks[i]) { picks[i] = on; SavePicks(); }
                 if (on) seconds += 2f + s.settleSeconds + st.Measure(s);
@@ -419,11 +423,54 @@ namespace Combat.AI.EditorTools
             var s = CreateInstance<StressSuiteSO>();
             s.FillDefault(fire);
             s.weapon = AssetDatabase.LoadAssetAtPath<Combat.Weapons.WeaponSO>(StressRiflePath);
+            AddEffectRuns(s);
             string path = AssetDatabase.GenerateUniqueAssetPath(SuiteFolder + "/StressSuite.asset");
             AssetDatabase.CreateAsset(s, path);
             AssetDatabase.SaveAssets();
             if (fire == null) Debug.LogWarning("[AI Live] Element_Fire not found; set run 7's layer on the suite asset.");
             return s;
+        }
+
+        // Runs 8-14 hold each status (and a mix) on every enemy; 15-20 shoot each shield (and a mix) with the matching rifle
+        private static void AddEffectRuns(StressSuiteSO s)
+        {
+            var burn = Find<Combat.Status.StatusSO>("FireBurnStatus");
+            var chill = Find<Combat.Status.StatusSO>("ChillStatus");
+            var conductive = Find<Combat.Status.StatusSO>("ConductiveStatus");
+            var poison = Find<Combat.Status.StatusSO>("PoisonBurnStatus");
+            var fracture = Find<Combat.Status.StatusSO>("FractureStatus");
+            var freeze = Find<Combat.Status.StatusSO>("FreezeStatus");
+            s.AddStatusRun(8, 100, burn);
+            s.AddStatusRun(9, 100, chill);
+            s.AddStatusRun(10, 100, conductive);
+            s.AddStatusRun(11, 100, poison);
+            s.AddStatusRun(12, 100, fracture);
+            s.AddStatusRun(13, 100, freeze);
+            s.AddStatusRun(14, 200, burn, chill, conductive, poison, fracture);
+
+            var shields = new[] { "Ballistic", "Fire", "Frost", "Shock", "Toxic" };
+            var rifles = new[] { "StressRifle", "StressRifleFire", "StressRifleFrost", "StressRifleShock", "StressRifleToxic" };
+            var all = new EnemyModifierSO[shields.Length];
+            for (int i = 0; i < shields.Length; i++)
+            {
+                all[i] = Find<EnemyModifierSO>("Shield_" + shields[i]);
+                s.AddShieldRun(15 + i, 100, Find<Combat.Weapons.WeaponSO>(rifles[i]), all[i]);
+            }
+            s.AddShieldRun(20, 200, Find<Combat.Weapons.WeaponSO>("StressRifle"), all);
+        }
+
+        // Exact asset name match (asset search runs on a button press only)
+        private static T Find<T>(string assetName) where T : Object
+        {
+            foreach (var guid in AssetDatabase.FindAssets($"{assetName} t:{typeof(T).Name}"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (System.IO.Path.GetFileNameWithoutExtension(path) != assetName) continue;
+                var a = AssetDatabase.LoadAssetAtPath<T>(path);
+                if (a != null) return a;
+            }
+            Debug.LogWarning($"[AI Live] {typeof(T).Name} '{assetName}' not found; set it on the suite asset.");
+            return null;
         }
 
         // Profiler, Scene view and Game view VSync, checked every two seconds instead of every repaint

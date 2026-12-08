@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Status;
 using Combat.Weapons;
 
 namespace Combat.Testing
@@ -23,12 +24,23 @@ namespace Combat.Testing
             public StressAutopilot.Mode player;
             [Tooltip("Seconds measured for this run. 0 = the suite's measure time.")]
             [Min(0f)] public float measureSeconds;
+            [Tooltip("Layers handed out in turn, one per enemy (mixed runs). Overrides Layer when set.")]
+            public List<EnemyModifierSO> mixLayers = new List<EnemyModifierSO>();
+            [Tooltip("Statuses held on every enemy at full aura; with several, each enemy gets the next in turn. Enemies are kept alive.")]
+            public List<StatusSO> statuses = new List<StatusSO>();
+            [Tooltip("Weapon for this run. Empty = the suite's weapon.")]
+            public WeaponSO weapon;
 
             public float Measure(StressSuiteSO suite) => measureSeconds > 0f ? measureSeconds : suite.measureSeconds;
+            public WeaponSO Weapon(StressSuiteSO suite) => weapon != null ? weapon : suite.weapon;
+
+            public string LayerLabel => mixLayers.Count > 0 ? $"mixed ({mixLayers.Count})" : layer != null ? layer.name : "-";
+            public string StatusLabel => statuses.Count > 1 ? $"mixed ({statuses.Count})" : statuses.Count == 1 && statuses[0] != null ? statuses[0].name : "-";
         }
 
         // Shooting runs measure longer so deaths and refills settle into a steady rate
         public const float ShootMeasureSeconds = 30f;
+        public const float StatusMeasureSeconds = 15f;
 
         [Tooltip("Seconds after a fill before measuring, so enemies reach the player.")]
         [Min(0f)] public float settleSeconds = 5f;
@@ -63,10 +75,28 @@ namespace Combat.Testing
             Add(7, 100, fireLayer, true, StressAutopilot.Mode.Shoot);
         }
 
-        private void Add(int run, int enemies, EnemyModifierSO layer, bool topUp, StressAutopilot.Mode player)
+        private Step Add(int run, int enemies, EnemyModifierSO layer, bool topUp, StressAutopilot.Mode player)
         {
-            steps.Add(new Step { run = run, enemies = enemies, layer = layer, topUp = topUp, player = player,
-                                 measureSeconds = player == StressAutopilot.Mode.Shoot ? ShootMeasureSeconds : 0f });
+            var s = new Step { run = run, enemies = enemies, layer = layer, topUp = topUp, player = player,
+                               measureSeconds = player == StressAutopilot.Mode.Shoot ? ShootMeasureSeconds : 0f };
+            steps.Add(s);
+            return s;
+        }
+
+        // A status held on every enemy at full aura; the player stands still
+        public void AddStatusRun(int run, int enemies, params StatusSO[] held)
+        {
+            var s = Add(run, enemies, null, true, StressAutopilot.Mode.Still);
+            s.measureSeconds = StatusMeasureSeconds;
+            foreach (var h in held) if (h != null) s.statuses.Add(h);
+        }
+
+        // Shielded enemies shot with the given weapon (match the element for break effects)
+        public void AddShieldRun(int run, int enemies, WeaponSO weapon, params EnemyModifierSO[] shields)
+        {
+            var s = Add(run, enemies, shields.Length == 1 ? shields[0] : null, true, StressAutopilot.Mode.Shoot);
+            s.weapon = weapon;
+            if (shields.Length > 1) foreach (var l in shields) if (l != null) s.mixLayers.Add(l);
         }
     }
 }

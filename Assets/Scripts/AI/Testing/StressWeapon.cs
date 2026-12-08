@@ -17,6 +17,7 @@ namespace Combat.Testing
 
         public static bool Equipped => test != null && loadout != null;
         public static string EquippedName => Equipped ? test.Definition.name : "";
+        public static WeaponSO EquippedDef => Equipped ? test.Definition : null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -30,8 +31,17 @@ namespace Combat.Testing
         public static bool TryEquip(WeaponSO def, out string reason)
         {
             reason = null;
-            if (Equipped) return true;
             if (def == null) { reason = "No stress weapon set."; return false; }
+            if (Equipped)
+            {
+                // Test gun to test gun: the player's own stays put away
+                if (test.Definition == def) return true;
+                var next = new WeaponInstance(null, def, Rarity.Common, 1, 0f, null, null, -1, -1);
+                if (!loadout.TryEquip(slot, next, out reason)) return false;
+                if (loadout.Inventory != null) loadout.Inventory.RemoveWeapon(test);
+                test = next;
+                return true;
+            }
             if (SaveManager.Active != null) { reason = "This scene saves the loadout; the stress weapon is only swapped in where nothing saves."; return false; }
 
             var player = AITargets.Player;

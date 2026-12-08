@@ -87,6 +87,10 @@ namespace Combat.Testing
         public bool AutoSave { get; set; } = true;
         // What the player was doing (suite runs); empty for manual runs
         public string PlayerAction { get; set; } = "";
+        // Extra header line for the report (statuses held, suite runs)
+        public string RunNote { get; set; } = "";
+        // Layers handed out in turn, one per spawn; empty = the single layer
+        public readonly List<EnemyModifierSO> MixLayers = new List<EnemyModifierSO>();
 
         private readonly HashSet<EnemyBrain> alive = new HashSet<EnemyBrain>();
         private readonly List<EnemyBrain> scratch = new List<EnemyBrain>();
@@ -239,7 +243,8 @@ namespace Combat.Testing
         public string SaveReport(string folder = null)
         {
             string stem = $"run{runNumber:00}_{System.DateTime.Now:yyyy-MM-dd_HHmmss}_{StressReports.Token(archetype != null ? archetype.name : null)}";
-            if (layer != null) stem += "_" + StressReports.Token(layer.name);
+            if (MixLayers.Count > 0) stem += "_mixed";
+            else if (layer != null) stem += "_" + StressReports.Token(layer.name);
             stem += $"_{alive.Count}_topup-{(topUp ? "on" : "off")}";
 
             var lines = new StringBuilder();
@@ -247,6 +252,7 @@ namespace Combat.Testing
             lines.AppendLine($"Invulnerable player: {(invulnerablePlayer ? "on" : "off")}");
             if (PlayerAction.Length > 0) lines.AppendLine($"Player: {PlayerAction}");
             lines.AppendLine($"Weapon: {HeldWeaponName()}");
+            if (RunNote.Length > 0) lines.AppendLine(RunNote);
 
             string path = StressReports.Save(stem, lines.ToString(), BuildReport(), folder);
             if (path != null) runNumber++;
@@ -314,7 +320,7 @@ namespace Combat.Testing
                 Vector3 face = centre - hit.position;
                 face.y = 0f;
                 var rot = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity;
-                var h = spawner.Spawn(CurrentDef(), hit.position, rot);
+                var h = spawner.Spawn(NextDef(), hit.position, rot);
                 if (h == null) { LastMessage = "Spawn failed; see the console."; return false; }
 
                 var b = h.GameObject.GetComponent<EnemyBrain>();
@@ -331,6 +337,25 @@ namespace Combat.Testing
         {
             foreach (var b in alive)
                 if (b != null && b.Perception != null && !b.Perception.HasTarget) b.Perception.ShareContact(feet);
+        }
+
+        private int mixNext;
+        private EnemyArchetypeSO mixArchetype;
+        private readonly Dictionary<EnemyModifierSO, EnemySpawnDef> mixDefs = new Dictionary<EnemyModifierSO, EnemySpawnDef>();
+
+        // The next spawn's definition: the mix in turn, else the single layer
+        private EnemySpawnDef NextDef()
+        {
+            if (MixLayers.Count == 0) return CurrentDef();
+            if (mixArchetype != archetype) { mixDefs.Clear(); mixArchetype = archetype; }
+            var l = MixLayers[mixNext++ % MixLayers.Count];
+            if (l == null) return CurrentDef();
+            if (!mixDefs.TryGetValue(l, out var d))
+            {
+                d = new EnemySpawnDef(null, archetype, new List<EnemyModifierSO> { l });
+                mixDefs[l] = d;
+            }
+            return d;
         }
 
         private EnemySpawnDef CurrentDef()
@@ -401,7 +426,12 @@ namespace Combat.Testing
             var s = summary;
             var sb = new StringBuilder();
             string what = archetype != null ? archetype.name : "none";
-            if (layer != null) what += " + " + layer.name;
+            if (MixLayers.Count > 0)
+            {
+                what += " + mixed:";
+                foreach (var l in MixLayers) what += " " + (l != null ? l.name : "none");
+            }
+            else if (layer != null) what += " + " + layer.name;
             sb.AppendLine($"Enemy stress test: {what}");
             sb.AppendLine($"Alive {alive.Count} / target {target}, top-up {(topUp ? "on" : "off")}, alert {(alertOnSpawn ? "on" : "off")}, ring {minRadius:0}-{maxRadius:0} m");
             sb.AppendLine($"Spawned {Spawned}, killed {Killed}, corpses {EnemyRagdoll.CorpseCount}, brains {EnemyBrain.Active.Count}");
