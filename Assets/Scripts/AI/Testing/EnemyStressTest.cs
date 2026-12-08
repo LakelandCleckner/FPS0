@@ -246,11 +246,22 @@ namespace Combat.Testing
             lines.AppendLine($"Run: {runNumber}");
             lines.AppendLine($"Invulnerable player: {(invulnerablePlayer ? "on" : "off")}");
             if (PlayerAction.Length > 0) lines.AppendLine($"Player: {PlayerAction}");
+            lines.AppendLine($"Weapon: {HeldWeaponName()}");
 
             string path = StressReports.Save(stem, lines.ToString(), BuildReport(), folder);
             if (path != null) runNumber++;
             LastMessage = path != null ? "Saved " + System.IO.Path.GetFileName(path) : "Save failed; see the console.";
             return path;
+        }
+
+        // The player's held weapon by asset name, for report headers
+        public static string HeldWeaponName()
+        {
+            var p = AITargets.Player;
+            var held = p != null ? p.GetComponentInChildren<Combat.Weapons.WeaponLoadout>(true) : null;
+            var src = held != null && held.Active != null ? held.Active.DamageSource : null;
+            var w = src != null ? src.Weapon : null;
+            return w != null ? w.name : "unknown";
         }
 
         // Keeps the player's Invulnerable flag set while the box is ticked (respawn clears it)

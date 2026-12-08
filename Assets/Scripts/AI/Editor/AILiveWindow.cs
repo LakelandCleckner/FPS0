@@ -26,6 +26,9 @@ namespace Combat.AI.EditorTools
         private double nextEnvCheck;
         private bool profilerOpen, sceneViewOpen;
         private string gameViewVSync = "unknown";
+        private const string StressRiflePath = SuiteFolder + "/StressRifle.asset";
+        private Combat.Weapons.WeaponSO rifle;
+        private bool rifleLookedUp;
         private EnemyStressTest cached;
         private bool lookedUp;
         private NavMeshSurface baking;
@@ -37,7 +40,7 @@ namespace Combat.AI.EditorTools
         private void OnEnable() { EditorApplication.hierarchyChanged += Forget; EditorApplication.projectChanged += ForgetSuite; }
         private void OnDisable() { EditorApplication.hierarchyChanged -= Forget; EditorApplication.projectChanged -= ForgetSuite; }
         private void Forget() { lookedUp = false; cached = null; }
-        private void ForgetSuite() => suiteLookedUp = false;
+        private void ForgetSuite() { suiteLookedUp = false; rifleLookedUp = false; }
 
         private void OnInspectorUpdate() { if (Application.isPlaying || baking != null) Repaint(); }
 
@@ -251,6 +254,20 @@ namespace Combat.AI.EditorTools
                     Notify(stress.SaveReport(), "Copied and saved");
                 }
             }
+            using (new EditorGUI.DisabledScope(StressSuiteRunner.Current != null))
+            {
+                if (!StressWeapon.Equipped)
+                {
+                    var def = StressRifle;
+                    using (new EditorGUI.DisabledScope(def == null))
+                        if (GUILayout.Button(def != null ? $"Equip {def.name} (one-shot test gun)" : "No stress weapon asset"))
+                        {
+                            if (StressWeapon.TryEquip(def, out var reason)) ShowNotification(new GUIContent("Equipped " + def.name));
+                            else ShowNotification(new GUIContent(reason));
+                        }
+                }
+                else if (GUILayout.Button($"Restore own gun (holding {StressWeapon.EquippedName})")) StressWeapon.Restore();
+            }
             if (stress.LastMessage.Length > 0) EditorGUILayout.LabelField(stress.LastMessage, EditorStyles.miniLabel);
         }
 
@@ -266,7 +283,7 @@ namespace Combat.AI.EditorTools
                 if (GUILayout.Button("Create suite asset (runs 0-7)")) SetSuite(CreateSuite());
                 return;
             }
-            EditorGUILayout.LabelField("Runs", $"{current.steps.Count}, settle {current.settleSeconds:0} s, measure {current.measureSeconds:0} s, about {current.EstimatedSeconds / 60f:0.0} min");
+            RunPicker(current);
 
             if (profilerOpen) EditorGUILayout.HelpBox("The Profiler window is open; close it for the suite (it costs frame time).", MessageType.Warning);
             if (sceneViewOpen) EditorGUILayout.HelpBox("A Scene view is open; close it for the suite (it renders every frame).", MessageType.Warning);
@@ -281,7 +298,10 @@ namespace Combat.AI.EditorTools
             var run = StressSuiteRunner.Current;
             if (run == null)
             {
-                if (GUILayout.Button("Run suite", GUILayout.Height(24))) StressSuiteRunner.Run(stress, current);
+                int ticked = PickedCount(current);
+                using (new EditorGUI.DisabledScope(ticked == 0))
+                    if (GUILayout.Button(ticked == current.steps.Count ? "Run suite" : $"Run selected ({ticked} of {current.steps.Count})", GUILayout.Height(24)))
+                        StressSuiteRunner.Run(stress, current, Picks(current));
                 if (StressSuiteRunner.LastStatus.Length > 0)
                     using (new EditorGUILayout.HorizontalScope())
                     {
@@ -296,6 +316,56 @@ namespace Combat.AI.EditorTools
                 if (GUILayout.Button("Stop suite")) run.Stop();
             }
             EditorGUILayout.HelpBox("Hands off the mouse, keyboard and gamepad while it runs. A virtual gamepad moves, fires and reloads; aim goes through the mouse look. The player is invulnerable, vSyncCount 0 and targetFrameRate -1 for the suite; all restored after. Each run saves a report and the suite writes summary.txt, all in a suite_ folder in the reports folder.", MessageType.None);
+        }
+
+        // One checkbox per run; the picks live in EditorPrefs so ticking doesn't touch the asset
+        private void RunPicker(StressSuiteSO s)
+        {
+            var picks = Picks(s);
+            float seconds = 0f;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel("Runs");
+                if (GUILayout.Button("All", EditorStyles.miniButtonLeft, GUILayout.Width(40))) { for (int i = 0; i < picks.Length; i++) picks[i] = true; SavePicks(); }
+                if (GUILayout.Button("None", EditorStyles.miniButtonRight, GUILayout.Width(40))) { for (int i = 0; i < picks.Length; i++) picks[i] = false; SavePicks(); }
+                GUILayout.FlexibleSpace();
+            }
+            for (int i = 0; i < s.steps.Count; i++)
+            {
+                var st = s.steps[i];
+                string label = $"Run {st.run}: {st.enemies} enemies{(st.layer != null ? " + " + st.layer.name : "")}, top-up {(st.topUp ? "on" : "off")}, {st.player.ToString().ToLowerInvariant()}, {st.Measure(s):0} s";
+                bool on = EditorGUILayout.ToggleLeft(label, picks[i]);
+                if (on != picks[i]) { picks[i] = on; SavePicks(); }
+                if (on) seconds += 2f + s.settleSeconds + st.Measure(s);
+            }
+            EditorGUILayout.LabelField(" ", $"Settle {s.settleSeconds:0} s per run, about {seconds / 60f:0.0} min for the picked runs", EditorStyles.miniLabel);
+        }
+
+        private const string PicksPrefKey = "FPS0.StressSuitePicks";
+        private bool[] picks;
+
+        // Missing entries (new runs) default to picked
+        private bool[] Picks(StressSuiteSO s)
+        {
+            if (picks != null && picks.Length == s.steps.Count) return picks;
+            string saved = EditorPrefs.GetString(PicksPrefKey, "");
+            picks = new bool[s.steps.Count];
+            for (int i = 0; i < picks.Length; i++) picks[i] = i >= saved.Length || saved[i] != '0';
+            return picks;
+        }
+
+        private void SavePicks()
+        {
+            var sb = new System.Text.StringBuilder(picks.Length);
+            foreach (var p in picks) sb.Append(p ? '1' : '0');
+            EditorPrefs.SetString(PicksPrefKey, sb.ToString());
+        }
+
+        private int PickedCount(StressSuiteSO s)
+        {
+            int n = 0;
+            foreach (var p in Picks(s)) if (p) n++;
+            return n;
         }
 
         // Suite asset kept by GUID in EditorPrefs; else the first one in the project (searched once)
@@ -314,6 +384,17 @@ namespace Combat.AI.EditorTools
                     if (found.Length > 0) suite = AssetDatabase.LoadAssetAtPath<StressSuiteSO>(AssetDatabase.GUIDToAssetPath(found[0]));
                 }
                 return suite;
+            }
+        }
+
+        // The suite's weapon, else the default asset (loaded once)
+        private Combat.Weapons.WeaponSO StressRifle
+        {
+            get
+            {
+                if (Suite != null && Suite.weapon != null) return Suite.weapon;
+                if (rifle == null && !rifleLookedUp) { rifle = AssetDatabase.LoadAssetAtPath<Combat.Weapons.WeaponSO>(StressRiflePath); rifleLookedUp = true; }
+                return rifle;
             }
         }
 
@@ -337,6 +418,7 @@ namespace Combat.AI.EditorTools
             }
             var s = CreateInstance<StressSuiteSO>();
             s.FillDefault(fire);
+            s.weapon = AssetDatabase.LoadAssetAtPath<Combat.Weapons.WeaponSO>(StressRiflePath);
             string path = AssetDatabase.GenerateUniqueAssetPath(SuiteFolder + "/StressSuite.asset");
             AssetDatabase.CreateAsset(s, path);
             AssetDatabase.SaveAssets();
