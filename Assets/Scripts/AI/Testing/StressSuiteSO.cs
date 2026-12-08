@@ -46,6 +46,10 @@ namespace Combat.Testing
         [Min(0f)] public float settleSeconds = 5f;
         [Tooltip("Seconds measured per run (the readout window).")]
         [Min(1f)] public float measureSeconds = 10f;
+        [Tooltip("After each clean measure, record the Profiler for the same length and read it into a _profile.txt per run (editor only).")]
+        public bool profile = true;
+        [Tooltip("Also stream each run's profile window to a .raw file (every frame; hundreds of MB per run) to open in the Profiler or Profile Analyzer.")]
+        public bool saveCapture = false;
         [Tooltip("Swapped into the held slot for the suite (StressRifle: one-shot kills). Empty = the player's own gun.")]
         public WeaponSO weapon;
         public List<Step> steps = new List<Step>();
@@ -56,7 +60,7 @@ namespace Combat.Testing
             get
             {
                 float t = 0f;
-                foreach (var s in steps) t += 2f + settleSeconds + s.Measure(this);
+                foreach (var s in steps) t += 2f + settleSeconds + s.Measure(this) * (profile ? 2f : 1f);
                 return t;
             }
         }
