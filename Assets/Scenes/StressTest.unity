@@ -2502,7 +2502,7 @@ MonoBehaviour:
   minRadius: 25
   maxRadius: 60
   alertOnSpawn: 1
-  window: 5
+  window: 10
   showOverlay: 1
 --- !u!4 &1401163095
 Transform:
