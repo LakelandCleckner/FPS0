@@ -55,6 +55,15 @@ namespace Combat.Spawning
             }
         }
 
+        // Tops this definition's body pool up to at least this many free instances.
+        public void Prewarm(EnemySpawnDef def, int free)
+        {
+            var id = RegisterBody(def);
+            if (id == null) return;
+            var pool = poolsById[id];
+            if (pool.FreeCount < free) pool.Prewarm(free - pool.FreeCount);
+        }
+
         // ---- definitions ----
 
         // A preset or archetype plus extra layers, from one pool per body prefab.

@@ -15,6 +15,7 @@ public class GoapControllerMono : MonoBehaviour, IGoapController
     public void OnUpdate()
     {
         if (this.goap == null) return;
+        using var marker = Combat.AI.AIProfiling.Goap.Auto();
 
         foreach (var kvp in this.goap.AgentTypeRunners)
         {
@@ -25,6 +26,7 @@ public class GoapControllerMono : MonoBehaviour, IGoapController
     public void OnLateUpdate()
     {
         if (this.goap == null) return;
+        using var marker = Combat.AI.AIProfiling.Goap.Auto();
 
         foreach (var runner in this.goap.AgentTypeRunners.Values)
         {

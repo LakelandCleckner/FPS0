@@ -34,6 +34,7 @@ namespace Combat.Status
 
         private void Update()
         {
+            using var marker = Combat.AI.AIProfiling.StatusVfx.Auto();
             var points = aura.Points;
             var status = aura.Status;
             if (points == null || points.Length < 2 || status == null) return;
