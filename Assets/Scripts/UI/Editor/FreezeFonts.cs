@@ -8,7 +8,8 @@ namespace Combat.UI.EditorTools
     // Bakes Extended ASCII into every dynamic TextMeshPro font and makes it static, so play sessions stop rewriting font assets.
     public static class FreezeFonts
     {
-        private const string FontDir = "Assets/TextMesh Pro/Fonts";
+        // Whole TMP folder, so the default fallback in Resources is frozen too
+        private const string FontDir = "Assets/TextMesh Pro";
         private const string Tag = "[FreezeFonts] ";
 
         [MenuItem("FPS0/UI/Freeze UI Fonts", priority = 710)]
