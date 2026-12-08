@@ -14,6 +14,7 @@ namespace Combat.Spawning
         private readonly Stack<EnemyPoolHandle> free = new Stack<EnemyPoolHandle>();
 
         public GameObject Prefab => prefab;
+        public int FreeCount => free.Count;
 
         // setup runs once per new instance, before its first Start (e.g. assigning its enemy variant).
         public EnemyPool(GameObject prefab, Transform parent, System.Action<GameObject> setup = null)

@@ -54,6 +54,9 @@ namespace Combat.Enemies
 
         public bool IsDead { get; private set; }
 
+        // Corpses lying on the floor right now (stress test readout)
+        public static int CorpseCount => corpses.Count;
+
         private const float BlastMemory = 0.2f;
 
         private static readonly List<EnemyRagdoll> corpses = new List<EnemyRagdoll>();
@@ -194,6 +197,7 @@ namespace Combat.Enemies
         private void HandleDeath()
         {
             if (IsDead) return;
+            using var marker = AIProfiling.Ragdoll.Auto();
             IsDead = true;
 
             Vector3 inherited = nav != null && nav.enabled ? nav.velocity * keepVelocity : Vector3.zero;
