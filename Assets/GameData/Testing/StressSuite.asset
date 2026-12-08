@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   settleSeconds: 5
   measureSeconds: 10
+  weapon: {fileID: 11400000, guid: 55d65e0a6948491399fb432581723b98, type: 2}
   steps:
   - run: 0
     enemies: 0
@@ -40,18 +41,22 @@ MonoBehaviour:
     layer: {fileID: 0}
     topUp: 1
     player: 2
+    measureSeconds: 30
   - run: 5
     enemies: 100
     layer: {fileID: 0}
     topUp: 1
     player: 2
+    measureSeconds: 30
   - run: 6
     enemies: 200
     layer: {fileID: 0}
     topUp: 1
     player: 2
+    measureSeconds: 30
   - run: 7
     enemies: 100
     layer: {fileID: 11400000, guid: 94ee5400543c4ce09bb00e418f77698e, type: 2}
     topUp: 1
     player: 2
+    measureSeconds: 30
