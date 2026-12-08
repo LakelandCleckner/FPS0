@@ -16,8 +16,16 @@ namespace Combat.AI.EditorTools
     {
         private const float GroundSize = 500f;
 
+        private const string SuitePrefKey = "FPS0.StressSuiteGuid";
+        private const string SuiteFolder = "Assets/GameData/Testing";
+
         private Vector2 scroll;
-        private bool sceneOpen = true, stressOpen = true, readoutOpen = true;
+        private bool sceneOpen = true, stressOpen = true, suiteOpen = true, readoutOpen = true;
+        private StressSuiteSO suite;
+        private bool suiteLookedUp;
+        private double nextEnvCheck;
+        private bool profilerOpen, sceneViewOpen;
+        private string gameViewVSync = "unknown";
         private EnemyStressTest cached;
         private bool lookedUp;
         private NavMeshSurface baking;
@@ -26,9 +34,10 @@ namespace Combat.AI.EditorTools
         [MenuItem("FPS0/Enemies/AI Live", priority = 30)]
         private static void Open() => GetWindow<AILiveWindow>("AI Live");
 
-        private void OnEnable() => EditorApplication.hierarchyChanged += Forget;
-        private void OnDisable() => EditorApplication.hierarchyChanged -= Forget;
+        private void OnEnable() { EditorApplication.hierarchyChanged += Forget; EditorApplication.projectChanged += ForgetSuite; }
+        private void OnDisable() { EditorApplication.hierarchyChanged -= Forget; EditorApplication.projectChanged -= ForgetSuite; }
         private void Forget() { lookedUp = false; cached = null; }
+        private void ForgetSuite() => suiteLookedUp = false;
 
         private void OnInspectorUpdate() { if (Application.isPlaying || baking != null) Repaint(); }
 
@@ -45,10 +54,12 @@ namespace Combat.AI.EditorTools
 
         private void OnGUI()
         {
+            RefreshEnvironment();
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (Section(ref sceneOpen, "Stress scene")) SceneSection();
             var stress = Stress;
             if (Section(ref stressOpen, "Stress test")) StressSection(stress);
+            if (Section(ref suiteOpen, "Suite")) SuiteSection(stress);
             if (Section(ref readoutOpen, "Readout")) ReadoutSection(stress);
             EditorGUILayout.EndScrollView();
         }
@@ -205,6 +216,8 @@ namespace Combat.AI.EditorTools
             }
             EditorGUILayout.PropertyField(so.FindProperty("window"), new GUIContent("Readout window (s)"));
             EditorGUILayout.PropertyField(so.FindProperty("showOverlay"), new GUIContent("Game view overlay"));
+            EditorGUILayout.PropertyField(so.FindProperty("runNumber"), new GUIContent("Run", "Saved with the report and prefixed to its file name; goes up by one after each save."));
+            EditorGUILayout.PropertyField(so.FindProperty("invulnerablePlayer"), new GUIContent("Invulnerable player"));
             so.ApplyModifiedProperties();
 
             if (!Application.isPlaying)
@@ -227,6 +240,10 @@ namespace Combat.AI.EditorTools
             {
                 if (GUILayout.Button("Clear")) stress.Clear();
                 if (GUILayout.Button("Reset readout")) stress.ResetStats();
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(new GUIContent("Save baseline", "Clears every enemy and saves once the readout window has run."))) stress.SaveBaseline();
                 if (GUILayout.Button("Save report")) Notify(stress.SaveReport(), "Saved");
                 if (GUILayout.Button("Copy report"))
                 {
@@ -235,6 +252,118 @@ namespace Combat.AI.EditorTools
                 }
             }
             if (stress.LastMessage.Length > 0) EditorGUILayout.LabelField(stress.LastMessage, EditorStyles.miniLabel);
+        }
+
+        // ------------------------------------------------------------------ suite
+
+        private void SuiteSection(EnemyStressTest stress)
+        {
+            var current = Suite;
+            var picked = (StressSuiteSO)EditorGUILayout.ObjectField("Suite", current, typeof(StressSuiteSO), false);
+            if (picked != current) SetSuite(picked);
+            if (current == null)
+            {
+                if (GUILayout.Button("Create suite asset (runs 0-7)")) SetSuite(CreateSuite());
+                return;
+            }
+            EditorGUILayout.LabelField("Runs", $"{current.steps.Count}, settle {current.settleSeconds:0} s, measure {current.measureSeconds:0} s, about {current.EstimatedSeconds / 60f:0.0} min");
+
+            if (profilerOpen) EditorGUILayout.HelpBox("The Profiler window is open; close it for the suite (it costs frame time).", MessageType.Warning);
+            if (sceneViewOpen) EditorGUILayout.HelpBox("A Scene view is open; close it for the suite (it renders every frame).", MessageType.Warning);
+            if (gameViewVSync == "on") EditorGUILayout.HelpBox("Game view VSync is on; turn it off in the Game view toolbar.", MessageType.Warning);
+
+            if (!Application.isPlaying || stress == null)
+            {
+                EditorGUILayout.HelpBox("Enter play mode in the StressTest scene to run the suite.", MessageType.None);
+                return;
+            }
+
+            var run = StressSuiteRunner.Current;
+            if (run == null)
+            {
+                if (GUILayout.Button("Run suite", GUILayout.Height(24))) StressSuiteRunner.Run(stress, current);
+                if (StressSuiteRunner.LastStatus.Length > 0)
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUILayout.LabelField(StressSuiteRunner.LastStatus, EditorStyles.miniLabel);
+                        if (StressSuiteRunner.LastFolder.Length > 0 && GUILayout.Button("Open suite folder", GUILayout.Width(120)))
+                            EditorUtility.OpenWithDefaultApp(StressSuiteRunner.LastFolder);
+                    }
+            }
+            else
+            {
+                EditorGUILayout.LabelField(run.Status, EditorStyles.boldLabel);
+                if (GUILayout.Button("Stop suite")) run.Stop();
+            }
+            EditorGUILayout.HelpBox("Hands off the mouse, keyboard and gamepad while it runs. A virtual gamepad moves, fires and reloads; aim goes through the mouse look. The player is invulnerable, vSyncCount 0 and targetFrameRate -1 for the suite; all restored after. Each run saves a report and the suite writes summary.txt, all in a suite_ folder in the reports folder.", MessageType.None);
+        }
+
+        // Suite asset kept by GUID in EditorPrefs; else the first one in the project (searched once)
+        private StressSuiteSO Suite
+        {
+            get
+            {
+                if (suiteLookedUp) return suite;
+                suiteLookedUp = true;
+                suite = null;
+                string guid = EditorPrefs.GetString(SuitePrefKey, "");
+                if (guid.Length > 0) suite = AssetDatabase.LoadAssetAtPath<StressSuiteSO>(AssetDatabase.GUIDToAssetPath(guid));
+                if (suite == null)
+                {
+                    var found = AssetDatabase.FindAssets("t:StressSuiteSO");
+                    if (found.Length > 0) suite = AssetDatabase.LoadAssetAtPath<StressSuiteSO>(AssetDatabase.GUIDToAssetPath(found[0]));
+                }
+                return suite;
+            }
+        }
+
+        private void SetSuite(StressSuiteSO s)
+        {
+            suite = s;
+            suiteLookedUp = true;
+            if (s == null) EditorPrefs.DeleteKey(SuitePrefKey);
+            else EditorPrefs.SetString(SuitePrefKey, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(s)));
+        }
+
+        // The default runs 0-7, with the Fire element layer on run 7
+        private static StressSuiteSO CreateSuite()
+        {
+            if (!AssetDatabase.IsValidFolder(SuiteFolder)) AssetDatabase.CreateFolder("Assets/GameData", "Testing");
+            EnemyModifierSO fire = null;
+            foreach (var guid in AssetDatabase.FindAssets("Element_Fire t:EnemyModifierSO"))
+            {
+                fire = AssetDatabase.LoadAssetAtPath<EnemyModifierSO>(AssetDatabase.GUIDToAssetPath(guid));
+                if (fire != null) break;
+            }
+            var s = CreateInstance<StressSuiteSO>();
+            s.FillDefault(fire);
+            string path = AssetDatabase.GenerateUniqueAssetPath(SuiteFolder + "/StressSuite.asset");
+            AssetDatabase.CreateAsset(s, path);
+            AssetDatabase.SaveAssets();
+            if (fire == null) Debug.LogWarning("[AI Live] Element_Fire not found; set run 7's layer on the suite asset.");
+            return s;
+        }
+
+        // Profiler, Scene view and Game view VSync, checked every two seconds instead of every repaint
+        private void RefreshEnvironment()
+        {
+            if (EditorApplication.timeSinceStartup < nextEnvCheck) return;
+            nextEnvCheck = EditorApplication.timeSinceStartup + 2.0;
+            profilerOpen = HasOpenInstances<ProfilerWindow>();
+            sceneViewOpen = HasOpenInstances<SceneView>();
+            gameViewVSync = GameViewVSync();
+            StressReports.EditorNote = "Game view VSync: " + gameViewVSync + (profilerOpen ? ", Profiler window open" : "") + (sceneViewOpen ? ", Scene view open" : "");
+        }
+
+        private static string GameViewVSync()
+        {
+            var type = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
+            var prop = type != null ? type.GetProperty("vSyncEnabled", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic) : null;
+            if (prop == null) return "unknown";
+            var views = Resources.FindObjectsOfTypeAll(type);
+            if (views.Length == 0) return "unknown";
+            try { return (bool)prop.GetValue(views[0]) ? "on" : "off"; }
+            catch (System.Exception) { return "unknown"; }
         }
 
         private void Notify(string path, string verb)

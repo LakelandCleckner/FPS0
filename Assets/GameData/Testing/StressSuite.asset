@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43cad185cacbc0d4892083090f3731fe, type: 3}
+  m_Name: StressSuite
+  m_EditorClassIdentifier: 
+  settleSeconds: 5
+  measureSeconds: 10
+  steps:
+  - run: 0
+    enemies: 0
+    layer: {fileID: 0}
+    topUp: 0
+    player: 0
+  - run: 1
+    enemies: 50
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 2
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 3
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 4
+    enemies: 50
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+  - run: 5
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+  - run: 6
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+  - run: 7
+    enemies: 100
+    layer: {fileID: 11400000, guid: 94ee5400543c4ce09bb00e418f77698e, type: 2}
+    topUp: 1
+    player: 2

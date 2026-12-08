@@ -57,6 +57,19 @@ namespace Combat.Enemies
         // Corpses lying on the floor right now (stress test readout)
         public static int CorpseCount => corpses.Count;
 
+        // Every corpse straight back to its pool (stress suite, between runs)
+        public static void ReleaseAllCorpses()
+        {
+            for (int i = corpses.Count - 1; i >= 0; i--)
+            {
+                var c = corpses[i];
+                corpses.RemoveAt(i);
+                if (c == null) continue;
+                if (c.adapter != null) c.adapter.Release();
+                else Destroy(c.gameObject);
+            }
+        }
+
         private const float BlastMemory = 0.2f;
 
         private static readonly List<EnemyRagdoll> corpses = new List<EnemyRagdoll>();

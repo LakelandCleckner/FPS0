@@ -62,22 +62,46 @@ namespace Combat.Testing
         }
 #endif
 
-        // Writes header plus body to a new file; returns its full path, or null on failure
-        public static string Save(string fileStem, string body)
+        // Editor-only facts the runtime can't read (Game view VSync), added to every header
+        public static string EditorNote { get; set; } = "";
+
+        // Writes header, run lines and body to a new file; returns its full path, or null on failure
+        public static string Save(string fileStem, string runLines, string body, string folder = null)
         {
             try
             {
-                string dir = Folder;
+                string dir = string.IsNullOrEmpty(folder) ? Folder : folder;
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, fileStem + ".txt");
                 for (int i = 2; File.Exists(path); i++) path = Path.Combine(dir, fileStem + "_" + i + ".txt");
-                File.WriteAllText(path, Ascii(Header() + body), Encoding.ASCII);
+                File.WriteAllText(path, Ascii(MachineHeader() + runLines + Environment.NewLine + body), Encoding.ASCII);
                 LastSaved = path;
                 return path;
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[StressReports] Save failed: " + e.Message);
+                return null;
+            }
+        }
+
+        // A new folder for one suite's reports
+        public static string NewSuiteFolder() => Path.Combine(Folder, $"suite_{DateTime.Now:yyyy-MM-dd_HHmmss}");
+
+        // Plain text file in a folder; returns its path, or null on failure
+        public static string WriteText(string folder, string fileName, string text)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                string path = Path.Combine(folder, fileName);
+                File.WriteAllText(path, Ascii(text), Encoding.ASCII);
+                LastSaved = path;
+                return path;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[StressReports] Write failed: " + e.Message);
                 return null;
             }
         }
@@ -92,7 +116,7 @@ namespace Combat.Testing
         }
 
         // Machine, settings and scene the run was made on
-        private static string Header()
+        public static string MachineHeader()
         {
             var sb = new StringBuilder();
             sb.AppendLine("FPS0 enemy stress report");
@@ -103,10 +127,10 @@ namespace Combat.Testing
             int q = QualitySettings.GetQualityLevel();
             string quality = q >= 0 && q < QualitySettings.names.Length ? QualitySettings.names[q] : q.ToString();
             sb.AppendLine($"Screen: {Screen.width}x{Screen.height}, quality {quality}, vSyncCount {QualitySettings.vSyncCount}, targetFrameRate {Application.targetFrameRate}");
+            if (EditorNote.Length > 0) sb.AppendLine(EditorNote);
             sb.AppendLine($"Scene: {SceneManager.GetActiveScene().name}");
             string branch = Branch();
             if (branch != null) sb.AppendLine($"Branch: {branch}");
-            sb.AppendLine();
             return sb.ToString();
         }
 
