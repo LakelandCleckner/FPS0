@@ -89,7 +89,8 @@ namespace Combat.Effects
 
         private static void ReleaseInstance(VfxInstance inst)
         {
-            if (inst == null || !inst.gameObject.activeSelf) return;
+            // Already free = inactive under the pool root; a hidden instance still parented elsewhere is released
+            if (inst == null || !inst.gameObject.activeSelf && inst.transform.parent == root) return;
             inst.gameObject.SetActive(false);
             inst.transform.SetParent(root, false);
             var key = (inst.Prefab, inst.Tint, inst.Colorize);

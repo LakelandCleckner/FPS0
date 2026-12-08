@@ -92,6 +92,8 @@ namespace Combat.Enemies
                 if (shell == null) return;
                 info = shell.GetComponent<ShieldShell>();
                 shellRenderers = shell.GetComponentsInChildren<Renderer>(true);
+                // A reused shell can come back with renderers off from the last flicker
+                shown = false;
             }
             else if (!shell.activeSelf) shell.SetActive(true);
 
@@ -129,7 +131,7 @@ namespace Combat.Enemies
         {
             body.Clear();
             foreach (var r in EnemyLook.FindRenderers(gameObject))
-                if (r != null && r.enabled && !r.transform.IsChildOf(shell.transform)) body.Add(r);
+                if (r != null && r.enabled && r.gameObject.activeInHierarchy && !r.transform.IsChildOf(shell.transform)) body.Add(r);
 
             Vector3 centre = transform.position + Vector3.up;
             Vector3 ext = new Vector3(0.4f, 0.9f, 0.4f);
