@@ -36,7 +36,14 @@ namespace Combat.Testing
         [Min(1f)] public float window = 5f;
         public bool showOverlay = true;
 
-        private const int Capacity = 4096;
+        [Header("Runs")]
+        [Tooltip("Run number for the next report; goes up by one after each save.")]
+        [Min(0)] public int runNumber;
+        [Tooltip("The player takes no damage while set.")]
+        public bool invulnerablePlayer;
+
+        // Ten seconds uncapped at up to about 1600 fps
+        private const int Capacity = 16384;
         private const float SummaryInterval = 0.25f;
 
         // Label, profiler category, marker name; built-in names read 0 if this Unity version names them differently
@@ -76,6 +83,10 @@ namespace Combat.Testing
         public string RowLabel(int i) => RowDefs[i].label;
         public bool RowIsAi(int i) => RowDefs[i].ai;
         public float RowMs(int i) => rowAvg[i];
+        // Off while the suite runs; it saves each run itself
+        public bool AutoSave { get; set; } = true;
+        // What the player was doing (suite runs); empty for manual runs
+        public string PlayerAction { get; set; } = "";
 
         private readonly HashSet<EnemyBrain> alive = new HashSet<EnemyBrain>();
         private readonly List<EnemyBrain> scratch = new List<EnemyBrain>();
@@ -98,6 +109,8 @@ namespace Combat.Testing
         private float statsStart;
         // One automatic save per fill, once the readout window has run in full
         private bool saveArmed;
+        private CombatantHealth playerHealth;
+        private bool invulnerableApplied;
         private GUIStyle style;
 
         // ---- lifetime ----
@@ -117,6 +130,8 @@ namespace Combat.Testing
         {
             if (Active == this) Active = null;
             EnemyBrain.Killed -= HandleKilled;
+            if (invulnerableApplied && playerHealth != null) playerHealth.Invulnerable = false;
+            invulnerableApplied = false;
             if (recorders != null) foreach (var r in recorders) r.Dispose();
             recorders = null;
         }
@@ -179,6 +194,7 @@ namespace Combat.Testing
         {
             HandleKeys();
             Prune();
+            ApplyInvulnerable();
 
             if (!filling) Record();
 
@@ -207,19 +223,50 @@ namespace Combat.Testing
             if (saveArmed && Time.unscaledTime - statsStart >= window)
             {
                 saveArmed = false;
-                SaveReport();
+                if (AutoSave) SaveReport();
             }
         }
 
-        // Writes the report to the reports folder; returns the file path, or null on failure.
-        public string SaveReport()
+        // Run 0: no enemies, saved once the readout window has run
+        public void SaveBaseline()
         {
-            string stem = $"{System.DateTime.Now:yyyy-MM-dd_HHmmss}_{StressReports.Token(archetype != null ? archetype.name : null)}";
+            Clear();
+            saveArmed = true;
+            LastMessage = $"Baseline: saving in {window:0} s.";
+        }
+
+        // Writes the report to the reports folder (or the given one); returns the file path, or null on failure.
+        public string SaveReport(string folder = null)
+        {
+            string stem = $"run{runNumber:00}_{System.DateTime.Now:yyyy-MM-dd_HHmmss}_{StressReports.Token(archetype != null ? archetype.name : null)}";
             if (layer != null) stem += "_" + StressReports.Token(layer.name);
             stem += $"_{alive.Count}_topup-{(topUp ? "on" : "off")}";
-            string path = StressReports.Save(stem, BuildReport());
+
+            var lines = new StringBuilder();
+            lines.AppendLine($"Run: {runNumber}");
+            lines.AppendLine($"Invulnerable player: {(invulnerablePlayer ? "on" : "off")}");
+            if (PlayerAction.Length > 0) lines.AppendLine($"Player: {PlayerAction}");
+
+            string path = StressReports.Save(stem, lines.ToString(), BuildReport(), folder);
+            if (path != null) runNumber++;
             LastMessage = path != null ? "Saved " + System.IO.Path.GetFileName(path) : "Save failed; see the console.";
             return path;
+        }
+
+        // Keeps the player's Invulnerable flag set while the box is ticked (respawn clears it)
+        private void ApplyInvulnerable()
+        {
+            if (!invulnerablePlayer && !invulnerableApplied) return;
+            if (playerHealth == null)
+            {
+                var p = AITargets.Player;
+                if (p == null) return;
+                playerHealth = p.GetComponentInParent<CombatantHealth>();
+                if (playerHealth == null) playerHealth = p.GetComponentInChildren<CombatantHealth>();
+                if (playerHealth == null) return;
+            }
+            if (invulnerablePlayer) { if (!playerHealth.Invulnerable) playerHealth.Invulnerable = true; invulnerableApplied = true; }
+            else { playerHealth.Invulnerable = false; invulnerableApplied = false; }
         }
 
         private void HandleKeys()
