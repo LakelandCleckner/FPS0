@@ -34,13 +34,9 @@ namespace Combat.Testing
             if (def == null) { reason = "No stress weapon set."; return false; }
             if (Equipped)
             {
-                // Test gun to test gun: the player's own stays put away
                 if (test.Definition == def) return true;
-                var next = new WeaponInstance(null, def, Rarity.Common, 1, 0f, null, null, -1, -1);
-                if (!loadout.TryEquip(slot, next, out reason)) return false;
-                if (loadout.Inventory != null) loadout.Inventory.RemoveWeapon(test);
-                test = next;
-                return true;
+                // Test gun to test gun: the player's own goes back first, since carrying both can fill the inventory
+                Restore();
             }
             if (SaveManager.Active != null) { reason = "This scene saves the loadout; the stress weapon is only swapped in where nothing saves."; return false; }
 
