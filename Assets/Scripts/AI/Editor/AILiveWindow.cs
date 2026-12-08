@@ -21,6 +21,7 @@ namespace Combat.AI.EditorTools
         private EnemyStressTest cached;
         private bool lookedUp;
         private NavMeshSurface baking;
+        private string folderWarning = "";
 
         [MenuItem("FPS0/Enemies/AI Live", priority = 30)]
         private static void Open() => GetWindow<AILiveWindow>("AI Live");
@@ -226,19 +227,26 @@ namespace Combat.AI.EditorTools
             {
                 if (GUILayout.Button("Clear")) stress.Clear();
                 if (GUILayout.Button("Reset readout")) stress.ResetStats();
+                if (GUILayout.Button("Save report")) Notify(stress.SaveReport(), "Saved");
                 if (GUILayout.Button("Copy report"))
                 {
                     EditorGUIUtility.systemCopyBuffer = stress.BuildReport();
-                    ShowNotification(new GUIContent("Report copied"));
+                    Notify(stress.SaveReport(), "Copied and saved");
                 }
             }
             if (stress.LastMessage.Length > 0) EditorGUILayout.LabelField(stress.LastMessage, EditorStyles.miniLabel);
         }
 
+        private void Notify(string path, string verb)
+        {
+            ShowNotification(new GUIContent(path != null ? $"{verb}: {System.IO.Path.GetFileName(path)}" : "Save failed; see the console"));
+        }
+
         // ------------------------------------------------------------------ readout
 
-        private static void ReadoutSection(EnemyStressTest stress)
+        private void ReadoutSection(EnemyStressTest stress)
         {
+            ReportsFolderRows();
             if (!Application.isPlaying || stress == null) { EditorGUILayout.HelpBox("Shows while the stress test runs in play mode.", MessageType.None); return; }
 
             var s = stress.Stats;
@@ -265,6 +273,36 @@ namespace Combat.AI.EditorTools
                 }
             }
             EditorGUILayout.HelpBox("Bars are each row's share of the average frame. Indented rows are the AI markers. Built-in rows read 0 when their marker name isn't found.", MessageType.None);
+        }
+
+        // Reports folder: editable, kept in EditorPrefs, never inside the project
+        private void ReportsFolderRows()
+        {
+            string current = StressReports.Folder;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                string typed = EditorGUILayout.DelayedTextField(new GUIContent("Reports folder", "Empty = the default beside the project folder."), current);
+                if (typed != current) ApplyFolder(typed);
+                if (GUILayout.Button("Browse", GUILayout.Width(60)))
+                {
+                    string picked = EditorUtility.OpenFolderPanel("Stress reports folder", current, "");
+                    if (!string.IsNullOrEmpty(picked)) ApplyFolder(picked);
+                }
+                if (GUILayout.Button("Open folder", GUILayout.Width(84)))
+                {
+                    System.IO.Directory.CreateDirectory(current);
+                    EditorUtility.OpenWithDefaultApp(current);
+                }
+            }
+            if (folderWarning.Length > 0) EditorGUILayout.HelpBox(folderWarning, MessageType.Warning);
+            if (StressReports.LastSaved.Length > 0) EditorGUILayout.LabelField("Last saved", System.IO.Path.GetFileName(StressReports.LastSaved), EditorStyles.miniLabel);
+            EditorGUILayout.HelpBox("A report saves on its own once the readout window has run after each fill. Save report and Copy report also write one.", MessageType.None);
+            EditorGUILayout.Space();
+        }
+
+        private void ApplyFolder(string path)
+        {
+            folderWarning = StressReports.SetFolder(path) ? "" : "That folder is inside the project (the repo); reports stay in " + StressReports.Folder + ".";
         }
     }
 }
