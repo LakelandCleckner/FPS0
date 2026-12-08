@@ -21,6 +21,10 @@ namespace Combat.Testing
 
         public string Status { get; private set; } = "";
 
+        // Set by the editor: start recording (streaming <stem>.raw when asked), then stop and write <stem>_profile.txt; returns the top lines for the summary
+        public static System.Action<string, bool> ProfileBegin;
+        public static System.Func<string, string> ProfileEnd;
+
         private EnemyStressTest stress;
         private StressSuiteSO suite;
         private readonly StressAutopilot pilot = new StressAutopilot();
@@ -41,6 +45,8 @@ namespace Combat.Testing
         private bool swappedWeapon, weaponRefused;
         private string weaponNote = "";
         private readonly StressStatuses statuses = new StressStatuses();
+        private readonly StringBuilder profileTops = new StringBuilder();
+        private bool profiling;
 
         // include[i] false skips step i; null runs every step
         public static StressSuiteRunner Run(EnemyStressTest stress, StressSuiteSO suite, bool[] include = null)
@@ -183,6 +189,18 @@ namespace Combat.Testing
                 string path = stress.SaveReport(folder);
                 if (ScreenSize() != firstScreen) screenChanged = true;
                 TableRow(step, stress.Killed - kills, path);
+
+                // Profiled after the clean measure so recording overhead stays out of the report
+                if (suite.profile && path != null && ProfileBegin != null && ProfileEnd != null)
+                {
+                    string stem = System.IO.Path.ChangeExtension(path, null);
+                    ProfileBegin(stem, suite.saveCapture);
+                    profiling = true;
+                    yield return Wait(measure, tag + ": profiling");
+                    profiling = false;
+                    string top = ProfileEnd(stem);
+                    if (!string.IsNullOrEmpty(top)) profileTops.Append($"Run {step.run}:").AppendLine().Append(top);
+                }
             }
 
             mode = StressAutopilot.Mode.Still;
@@ -204,6 +222,9 @@ namespace Combat.Testing
         {
             if (finished) return;
             finished = true;
+            // Stopped mid-profile: stop recording without writing anything
+            if (profiling && ProfileEnd != null) ProfileEnd(null);
+            profiling = false;
             pilot.End();
             if (!teardown) statuses.End();
             if (stress != null)
@@ -226,6 +247,9 @@ namespace Combat.Testing
             {
                 if (screenChanged) table.AppendLine().AppendLine("Note: the screen size changed during the suite; see each report's header.");
                 if (weaponNote.Length > 0) table.AppendLine().AppendLine("Note: " + weaponNote);
+                if (profileTops.Length > 0)
+                    table.AppendLine().AppendLine($"Top main-thread markers by self time, from Profiler recording as long as each run's measure, taken right after it (full lists in each run's _profile.txt):")
+                         .Append(profileTops);
                 string summary = StressReports.WriteText(folder, "summary.txt", table.ToString());
                 LastStatus = summary != null ? "Suite done: " + System.IO.Path.GetFileName(folder) : "Suite done, but the summary failed to save; see the console.";
             }

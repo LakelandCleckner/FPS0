@@ -340,7 +340,7 @@ namespace Combat.AI.EditorTools
                     + $", top-up {(st.topUp ? "on" : "off")}, {st.player.ToString().ToLowerInvariant()}, {st.Measure(s):0} s";
                 bool on = EditorGUILayout.ToggleLeft(label, picks[i]);
                 if (on != picks[i]) { picks[i] = on; SavePicks(); }
-                if (on) seconds += 2f + s.settleSeconds + st.Measure(s);
+                if (on) seconds += 2f + s.settleSeconds + st.Measure(s) * (s.profile ? 2f : 1f);
             }
             EditorGUILayout.LabelField(" ", $"Settle {s.settleSeconds:0} s per run, about {seconds / 60f:0.0} min for the picked runs", EditorStyles.miniLabel);
         }
