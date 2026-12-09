@@ -15,6 +15,8 @@ namespace Combat.AI.EditorTools
         private const int TopMain = 30;
         private const int TopRender = 15;
         private const int TopSummary = 5;
+        private const int TopWorst = 20;
+        private const int SlowestListed = 5;
         private const int MaxThreads = 128;
 
         private class Stat
@@ -30,7 +32,11 @@ namespace Combat.AI.EditorTools
             public double FrameMs;
         }
 
-        private static Totals main, render;
+        private static Totals main, render, worst;
+        // Main thread markers of the frame being read; copied into worst when it's the slowest so far
+        private static Dictionary<string, Stat> frameStats;
+        private static int worstFrame;
+        private static readonly List<(int Frame, double Ms)> slowest = new List<(int, double)>();
         private static int nextFrame, firstFrame, missed, renderThread;
         private static bool recording, oldProfileEditor;
         private static string rawPath;
@@ -49,6 +55,10 @@ namespace Combat.AI.EditorTools
             if (recording) Stop();
             main = new Totals();
             render = new Totals();
+            worst = new Totals();
+            frameStats = new Dictionary<string, Stat>();
+            worstFrame = -1;
+            slowest.Clear();
             nextFrame = -1;
             firstFrame = -1;
             missed = 0;
@@ -81,7 +91,8 @@ namespace Combat.AI.EditorTools
             for (int f = nextFrame; f <= last; f++)
             {
                 if (renderThread == 0) renderThread = FindThread(f, "Render Thread");
-                Read(f, 0, main);
+                double ms = Read(f, 0, main, frameStats);
+                if (ms >= 0) NoteFrame(f, ms);
                 if (renderThread > 0) Read(f, renderThread, render);
             }
             nextFrame = last + 1;
@@ -117,6 +128,7 @@ namespace Combat.AI.EditorTools
             Table(sb, "Main thread, top by total time", main, TopMain, false);
             if (render.Frames > 0) Table(sb, "Render thread, top by self time", render, TopRender, true);
             else sb.AppendLine("Render thread not found in this capture.");
+            if (worstFrame >= 0) Worst(sb);
 
             StressReports.WriteText(System.IO.Path.GetDirectoryName(stem), System.IO.Path.GetFileName(stem) + "_profile.txt", sb.ToString());
 
@@ -124,15 +136,57 @@ namespace Combat.AI.EditorTools
             var list = Sorted(main, true);
             for (int i = 0; i < list.Count && i < TopSummary; i++)
                 top.AppendLine($"  {list[i].Self / main.Frames,7:0.00} ms self  {list[i].Name}");
+            if (worstFrame >= 0) top.AppendLine($"  worst frame {worst.FrameMs:0.00} ms (breakdown in the profile file)");
             return top.ToString();
         }
 
-        // One frame of one thread, merged into the totals by marker name
-        private static void Read(int frame, int thread, Totals into)
+        // Keeps the slowest frames list and the full marker breakdown of the slowest one
+        private static void NoteFrame(int frame, double ms)
+        {
+            int at = slowest.Count;
+            while (at > 0 && slowest[at - 1].Ms < ms) at--;
+            if (at < SlowestListed)
+            {
+                slowest.Insert(at, (frame, ms));
+                if (slowest.Count > SlowestListed) slowest.RemoveAt(slowest.Count - 1);
+            }
+            if (worstFrame >= 0 && ms <= worst.FrameMs) return;
+
+            worstFrame = frame;
+            worst.Frames = 1;
+            worst.FrameMs = ms;
+            foreach (var s in worst.Stats.Values) s.Self = s.Total = s.Calls = s.Gc = 0;
+            foreach (var kv in frameStats)
+            {
+                var src = kv.Value;
+                if (src.Calls <= 0) continue;
+                if (!worst.Stats.TryGetValue(kv.Key, out var dst)) worst.Stats[kv.Key] = dst = new Stat { Name = kv.Key };
+                dst.Self = src.Self;
+                dst.Total = src.Total;
+                dst.Calls = src.Calls;
+                dst.Gc = src.Gc;
+            }
+        }
+
+        private static void Worst(StringBuilder sb)
+        {
+            sb.Append("Slowest frames:");
+            for (int i = 0; i < slowest.Count; i++) sb.Append($"{(i == 0 ? " " : ", ")}{slowest[i].Frame} ({slowest[i].Ms:0.00} ms)");
+            sb.AppendLine();
+            sb.AppendLine("The report's max frame is from the measure window before this one, so it may not be among these.");
+            sb.AppendLine();
+            Table(sb, $"Worst frame {worstFrame} ({worst.FrameMs:0.00} ms), main thread top by self time; values are for this frame only", worst, TopWorst, true);
+            Table(sb, $"Worst frame {worstFrame}, main thread top by total time", worst, TopWorst, false);
+        }
+
+        // One frame of one thread, merged into the totals by marker name; also into frameInto (reset first) when given. Returns the frame ms, or -1.
+        private static double Read(int frame, int thread, Totals into, Dictionary<string, Stat> frameInto = null)
         {
             using (var view = ProfilerDriver.GetHierarchyFrameDataView(frame, thread, HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, HierarchyFrameDataView.columnDontSort, false))
             {
-                if (view == null || !view.valid) return;
+                if (view == null || !view.valid) return -1;
+                if (frameInto != null)
+                    foreach (var s in frameInto.Values) s.Self = s.Total = s.Calls = s.Gc = 0;
                 into.Frames++;
                 into.FrameMs += view.frameTimeMs;
                 stack.Clear();
@@ -146,14 +200,25 @@ namespace Combat.AI.EditorTools
                     {
                         stack.Push(c);
                         string n = view.GetItemName(c);
-                        if (!into.Stats.TryGetValue(n, out var s)) into.Stats[n] = s = new Stat { Name = n };
-                        s.Self += view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnSelfTime);
-                        s.Total += view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnTotalTime);
-                        s.Calls += view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnCalls);
-                        s.Gc += view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnGcMemory);
+                        double self = view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnSelfTime);
+                        double total = view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnTotalTime);
+                        double calls = view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnCalls);
+                        double gc = view.GetItemColumnDataAsDouble(c, HierarchyFrameDataView.columnGcMemory);
+                        Add(into.Stats, n, self, total, calls, gc);
+                        if (frameInto != null) Add(frameInto, n, self, total, calls, gc);
                     }
                 }
+                return view.frameTimeMs;
             }
+        }
+
+        private static void Add(Dictionary<string, Stat> stats, string name, double self, double total, double calls, double gc)
+        {
+            if (!stats.TryGetValue(name, out var s)) stats[name] = s = new Stat { Name = name };
+            s.Self += self;
+            s.Total += total;
+            s.Calls += calls;
+            s.Gc += gc;
         }
 
         // Thread index by name in one frame; -1 when absent
@@ -183,9 +248,12 @@ namespace Combat.AI.EditorTools
             double avgFrame = t.FrameMs / t.Frames;
             sb.AppendLine($"  {"Self ms",8} {"Total ms",9} {"% frame",8} {"Calls",8} {"GC KB",8}  Marker");
             var list = Sorted(t, bySelf);
-            for (int i = 0; i < list.Count && i < count; i++)
+            for (int i = 0, shown = 0; i < list.Count && shown < count; i++)
             {
                 var s = list[i];
+                // Markers left over from earlier frames, absent from this one
+                if (s.Calls <= 0) continue;
+                shown++;
                 double self = s.Self / t.Frames, total = s.Total / t.Frames;
                 double share = avgFrame > 0 ? (bySelf ? self : total) / avgFrame * 100.0 : 0;
                 sb.AppendLine($"  {self,8:0.00} {total,9:0.00} {share,7:0.0}% {s.Calls / t.Frames,8:0.0} {s.Gc / t.Frames / 1024.0,8:0.0}  {s.Name}");
