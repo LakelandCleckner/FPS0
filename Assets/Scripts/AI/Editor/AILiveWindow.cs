@@ -221,6 +221,8 @@ namespace Combat.AI.EditorTools
             EditorGUILayout.PropertyField(so.FindProperty("showOverlay"), new GUIContent("Game view overlay"));
             EditorGUILayout.PropertyField(so.FindProperty("runNumber"), new GUIContent("Run", "Saved with the report and prefixed to its file name; goes up by one after each save."));
             EditorGUILayout.PropertyField(so.FindProperty("invulnerablePlayer"), new GUIContent("Invulnerable player"));
+            EditorGUILayout.PropertyField(so.FindProperty("immortalEnemies"), new GUIContent("Immortal enemies", "Enemies stop at 1 health and can't die; shields still break and chain. No ragdolls, loot or respawns."));
+            EditorGUILayout.PropertyField(so.FindProperty("shieldRefill"), new GUIContent("Shield refill (s)", "A broken shield comes back this many seconds after its last hit. 0 = the shield's own recharge."));
             so.ApplyModifiedProperties();
 
             if (!Application.isPlaying)
