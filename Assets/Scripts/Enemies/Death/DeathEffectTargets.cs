@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Core;
 using Combat.Feedback;
@@ -9,6 +10,11 @@ namespace Combat.Enemies
     // Finds and hits the player and enemies around a death effect.
     public static class DeathEffectTargets
     {
+        private static readonly ProfilerMarker HitMarker = new ProfilerMarker("Combat.DeathEffect.Hit");
+        private static readonly ProfilerMarker ReceiveMarker = new ProfilerMarker("Combat.DeathEffect.Receive");
+        private static readonly ProfilerMarker ResolveMarker = new ProfilerMarker("Combat.DeathEffect.Resolve");
+        private static readonly ProfilerMarker NumberMarker = new ProfilerMarker("Combat.DeathEffect.Number");
+
         public static void Find(Vector3 centre, float radius, EnemyDeathEffectSO so, ICombatant owner, List<HazardTargets.Target> results)
             => HazardTargets.InSphere(centre, radius, so.PlayerMask, so.EnemyMask, owner, results);
 
@@ -17,6 +23,7 @@ namespace Combat.Enemies
         public static float Hit(in DeathEffectContext src, EnemyDeathEffectSO so, HazardTargets.Target t, List<IHitEffect> effects, DamageTypeSO type)
         {
             if (src.Resolver == null || t.Combatant == null || t.Combatant.IsDying) return 0f;
+            using var _ = HitMarker.Auto();
 
             var victim = t.Combatant;
             var ctx = new HitContext
@@ -36,13 +43,14 @@ namespace Combat.Enemies
 
             if (t.Hurtbox != null)
             {
-                t.Hurtbox.Receive(src.Resolver, ctx, src.Owner != null ? src.Owner.transform : null);
+                using (ReceiveMarker.Auto()) t.Hurtbox.Receive(src.Resolver, ctx, src.Owner != null ? src.Owner.transform : null);
                 return ctx.DamageDealt;
             }
 
-            src.Resolver.ResolveHit(ctx);
+            using (ResolveMarker.Auto()) src.Resolver.ResolveHit(ctx);
             if (so.showDamageNumbers && ctx.DamageDealt > 0f && DamageNumberPool.Instance != null)
             {
+                using var n = NumberMarker.Auto();
                 var mb = victim as MonoBehaviour;
                 Vector3 pos = mb != null ? mb.transform.position + Vector3.up * 2f : t.Point;
                 DamageNumberPool.Instance.Spawn(pos, ctx.DamageDealt, type, false, ctx.WasDebuffed);
