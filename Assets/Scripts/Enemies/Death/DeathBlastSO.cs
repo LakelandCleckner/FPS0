@@ -23,6 +23,12 @@ namespace Combat.Enemies
         [Tooltip("Raised off the corpse's feet so the blast centres on the body.")]
         public float heightOffset = 1f;
 
+        [Header("Chain")]
+        [Tooltip("Wait for a blast set off by another blast's hit, so a chain ripples outward. 0 = instant.")]
+        [Min(0f)] public float chainDelay = 0f;
+        [Tooltip("Most detonations of this blast per frame; the rest go off on later frames. 0 = no limit.")]
+        [Min(0)] public int maxPerFrame = 0;
+
         [Header("Damage")]
         public DeathDamage damage = new DeathDamage();
         [Tooltip("Damage at the edge as a fraction of the centre.")]
@@ -60,6 +66,25 @@ namespace Combat.Enemies
         private static readonly ProfilerMarker FindMarker = new ProfilerMarker("Combat.DeathBlast.Find");
         private static readonly ProfilerMarker SlowMarker = new ProfilerMarker("Combat.DeathBlast.Slow");
 
+        // Above 0 while any death blast is detonating, so a blast triggered by its hits counts as chained
+        private static int detonating;
+        // Per-frame detonation budget for maxPerFrame
+        private int slotFrame = -1;
+        private int slotsUsed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => detonating = 0;
+
+        // True when this blast may detonate this frame; counts the detonation
+        public bool TakeDetonationSlot()
+        {
+            if (maxPerFrame <= 0) return true;
+            if (Time.frameCount != slotFrame) { slotFrame = Time.frameCount; slotsUsed = 0; }
+            if (slotsUsed >= maxPerFrame) return false;
+            slotsUsed++;
+            return true;
+        }
+
         public override void DescribeAs(Describer d, string lead)
         {
             d.Add(lead);
@@ -77,13 +102,22 @@ namespace Combat.Enemies
         {
             var dmg = damage.Resolve(ctx, ElementFor(ctx, damage.type));
             var at = new DeathEffectContext(ctx.Position + Vector3.up * heightOffset, ctx.Owner, ctx.Resolver);
-            if (fuse > 0f) DeathBlastFuse.Begin(this, at, dmg);
+            float wait = detonating > 0 ? Mathf.Max(fuse, chainDelay) : fuse;
+            // Over the frame's budget: a zero fuse goes off on a later frame
+            if (wait > 0f || !TakeDetonationSlot()) DeathBlastFuse.Begin(this, at, dmg, wait);
             else Detonate(at, dmg);
         }
 
         public void Detonate(in DeathEffectContext ctx, DeathDamage.Resolved dmg)
         {
             using var _ = DetonateMarker.Auto();
+            detonating++;
+            try { DetonateNow(ctx, dmg); }
+            finally { detonating--; }
+        }
+
+        private void DetonateNow(in DeathEffectContext ctx, DeathDamage.Resolved dmg)
+        {
             Vector3 c = ctx.Position;
             using (VfxMarker.Auto()) SpawnVfx(c, dmg.Type);
             using (RagdollMarker.Auto()) EnemyRagdoll.Blast(c, radius);
