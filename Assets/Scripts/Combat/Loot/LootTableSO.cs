@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Armor;
 using Combat.Perks;
@@ -52,9 +53,22 @@ namespace Combat.Loot
         private const float GroundProbe = 6f;
         private bool warnedNoMythic;
 
+        private static readonly ProfilerMarker RollMarker = new ProfilerMarker("Combat.LootRoll");
+
+        // Pools split by mythic, rebuilt when the table is edited or (in the editor) the project changes
+        private static int poolVersion;
+        private int resolvedAt = -1;
+        private readonly List<WeaponSO> plainWeapons = new List<WeaponSO>();
+        private readonly List<WeaponSO> mythicWeapons = new List<WeaponSO>();
+        private readonly List<ArmorSO> plainArmor = new List<ArmorSO>();
+        private readonly List<ArmorSO> mythicArmor = new List<ArmorSO>();
+
+        private void OnValidate() => resolvedAt = -1;
+
         // Rolls and spawns one drop at the position. Null when nothing drops.
         public ItemDrop SpawnDrop(Vector3 position, bool ignoreChance = false)
         {
+            using var _ = RollMarker.Auto();
             if (dropPrefab == null) { Debug.LogWarning($"[Loot] {name} has no drop prefab."); return null; }
             if (!ignoreChance && Random.value >= dropChance) return null;
             if (!Roll(out var weapon, out var piece)) return null;
@@ -71,22 +85,21 @@ namespace Combat.Loot
             weapon = null;
             piece = null;
 
-            var allW = Resolve(weapons);
-            var allA = Resolve(armor);
+            RefreshPools();
             int atTier = RollTier;
             var r = RollRarity(atTier);
 
             bool mythic = r == Rarity.Mythic;
-            var w = allW.FindAll(d => d.mythic == mythic);
-            var a = allA.FindAll(d => d.mythic == mythic);
+            var w = mythic ? mythicWeapons : plainWeapons;
+            var a = mythic ? mythicArmor : plainArmor;
 
             // No hand-made Mythic to give: the best unlocked rarity below it instead.
             if (mythic && w.Count == 0 && a.Count == 0)
             {
                 if (!warnedNoMythic) { warnedNoMythic = true; Debug.LogWarning($"[Loot] {name} rolled Mythic but has no Mythic items; dropping the best rarity below it."); }
                 r = MythicFallback(atTier);
-                w = allW.FindAll(d => !d.mythic);
-                a = allA.FindAll(d => !d.mythic);
+                w = plainWeapons;
+                a = plainArmor;
             }
 
             int ww = w.Count > 0 ? weaponWeight : 0;
@@ -114,7 +127,11 @@ namespace Combat.Loot
         public Rarity MythicFallback(int atTier)
             => progression != null ? progression.HighestUnlocked(GateTier(atTier), Rarity.Legendary) : Rarity.Legendary;
 
-        public bool HasMythicItems() => Resolve(weapons).Exists(d => d.mythic) || Resolve(armor).Exists(d => d.mythic);
+        public bool HasMythicItems()
+        {
+            RefreshPools();
+            return mythicWeapons.Count > 0 || mythicArmor.Count > 0;
+        }
 
         // Drop odds per rarity at a tier (0 to 1), Common to Mythic.
         public void Odds(int atTier, float[] into)
@@ -148,6 +165,18 @@ namespace Combat.Loot
                 ? hit.point : p;
         }
 
+        private void RefreshPools()
+        {
+            if (resolvedAt == poolVersion) return;
+            resolvedAt = poolVersion;
+            plainWeapons.Clear();
+            mythicWeapons.Clear();
+            plainArmor.Clear();
+            mythicArmor.Clear();
+            foreach (var d in Resolve(weapons)) (d.mythic ? mythicWeapons : plainWeapons).Add(d);
+            foreach (var d in Resolve(armor)) (d.mythic ? mythicArmor : plainArmor).Add(d);
+        }
+
         private static List<T> Resolve<T>(List<T> pool) where T : ScriptableObject
         {
             var list = new List<T>();
@@ -159,6 +188,10 @@ namespace Combat.Loot
         }
 
 #if UNITY_EDITOR
+        // Empty pools scan the project once, not on every roll
+        [InitializeOnLoadMethod]
+        private static void HookProjectChanged() => EditorApplication.projectChanged += () => poolVersion++;
+
         private static List<T> FindAll<T>() where T : ScriptableObject
         {
             var list = new List<T>();
@@ -177,6 +210,7 @@ namespace Combat.Loot
             Undo.RecordObject(this, "Fill Pools");
             weapons = FindAll<WeaponSO>();
             armor = FindAll<ArmorSO>();
+            resolvedAt = -1;
             EditorUtility.SetDirty(this);
         }
 #endif

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Core;
 using Combat.Effects;
@@ -53,6 +54,12 @@ namespace Combat.Enemies
         private ApplyStatusHitEffect statusEffect;
         private StatusSO statusFor;
 
+        private static readonly ProfilerMarker DetonateMarker = new ProfilerMarker("Combat.DeathBlast");
+        private static readonly ProfilerMarker VfxMarker = new ProfilerMarker("Combat.DeathBlast.Vfx");
+        private static readonly ProfilerMarker RagdollMarker = new ProfilerMarker("Combat.DeathBlast.Ragdoll");
+        private static readonly ProfilerMarker FindMarker = new ProfilerMarker("Combat.DeathBlast.Find");
+        private static readonly ProfilerMarker SlowMarker = new ProfilerMarker("Combat.DeathBlast.Slow");
+
         public override void DescribeAs(Describer d, string lead)
         {
             d.Add(lead);
@@ -76,13 +83,14 @@ namespace Combat.Enemies
 
         public void Detonate(in DeathEffectContext ctx, DeathDamage.Resolved dmg)
         {
+            using var _ = DetonateMarker.Auto();
             Vector3 c = ctx.Position;
-            SpawnVfx(c, dmg.Type);
-            EnemyRagdoll.Blast(c, radius);
+            using (VfxMarker.Auto()) SpawnVfx(c, dmg.Type);
+            using (RagdollMarker.Auto()) EnemyRagdoll.Blast(c, radius);
 
             // Local list: a kill here can set off another death effect mid-loop.
             var found = new List<HazardTargets.Target>(8);
-            DeathEffectTargets.Find(c, radius, this, ctx.Owner, found);
+            using (FindMarker.Auto()) DeathEffectTargets.Find(c, radius, this, ctx.Owner, found);
             if (found.Count == 0) return;
 
             var status = StatusFor(dmg.Type, applyStatus);
@@ -95,7 +103,7 @@ namespace Combat.Enemies
                 var effects = new List<IHitEffect>(2) { new DamageHitEffect(dmg.Spec(Mathf.Lerp(1f, edgeDamage, k))) };
                 if (statusEffect != null) effects.Add(statusEffect);
                 DeathEffectTargets.Hit(ctx, this, t, effects, dmg.Type);
-                if (slow > 0f && !t.Combatant.IsDying) TimedSlow.Apply(t.Combatant.Stats, slowStat, slow, slowDuration, this);
+                if (slow > 0f && !t.Combatant.IsDying) using (SlowMarker.Auto()) TimedSlow.Apply(t.Combatant.Stats, slowStat, slow, slowDuration, this);
             }
         }
 
@@ -112,11 +120,13 @@ namespace Combat.Enemies
         private void SpawnVfx(Vector3 c, DamageTypeSO type)
         {
             if (blastVfx == null) { BlastPlaceholderVfx.Spawn(c, radius, vfxLifetime, ColorFor(type)); return; }
-            var fx = Instantiate(blastVfx, c, Quaternion.identity);
-            if (tintVfx && overrideColor) VfxTint.Apply(fx, new Color(color.r, color.g, color.b, 1f));
-            else if (tintVfx && type != null) VfxTint.Apply(fx, type.color);
-            if (vfxReferenceRadius > 0f) fx.transform.localScale = blastVfx.transform.localScale * (radius / vfxReferenceRadius);
-            if (vfxLifetime > 0f) Destroy(fx, Mathf.Max(vfxLifetime, 2f));
+            // Pooled per tint, so each instance is built and tinted once; tint only reads hue and saturation, so alpha 1 changes nothing
+            Color tint = Color.clear;
+            if (tintVfx && overrideColor) tint = new Color(color.r, color.g, color.b, 1f);
+            else if (tintVfx && type != null) tint = new Color(type.color.r, type.color.g, type.color.b, 1f);
+            float scale = vfxReferenceRadius > 0f ? radius / vfxReferenceRadius : 1f;
+            float life = vfxLifetime > 0f ? Mathf.Max(vfxLifetime, 2f) : 0f;
+            VfxPool.Spawn(blastVfx, c, Quaternion.identity, null, tint, life, scale);
         }
     }
 }
