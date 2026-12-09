@@ -41,6 +41,10 @@ namespace Combat.Testing
         [Min(0)] public int runNumber;
         [Tooltip("The player takes no damage while set.")]
         public bool invulnerablePlayer;
+        [Tooltip("Spawned enemies stop at 1 health and can't die; shields still break and chain.")]
+        public bool immortalEnemies;
+        [Tooltip("A broken shield comes back this many seconds after its last hit. 0 = the shield's own recharge.")]
+        [Min(0f)] public float shieldRefill;
 
         // Ten seconds uncapped at up to about 1600 fps
         private const int Capacity = 16384;
@@ -117,6 +121,11 @@ namespace Combat.Testing
         private bool invulnerableApplied;
         private GUIStyle style;
 
+        // Health and shield per tracked enemy, looked up once
+        private struct Parts { public CombatantHealth Health; public EnemyShield Shield; }
+        private readonly Dictionary<EnemyBrain, Parts> parts = new Dictionary<EnemyBrain, Parts>();
+        private bool immortalApplied;
+
         // ---- lifetime ----
 
         private void OnEnable()
@@ -136,6 +145,8 @@ namespace Combat.Testing
             EnemyBrain.Killed -= HandleKilled;
             if (invulnerableApplied && playerHealth != null) playerHealth.Invulnerable = false;
             invulnerableApplied = false;
+            foreach (var b in alive) SetImmortal(b, false);
+            immortalApplied = false;
             if (recorders != null) foreach (var r in recorders) r.Dispose();
             recorders = null;
         }
@@ -143,6 +154,7 @@ namespace Combat.Testing
         private void HandleKilled(EnemyBrain b)
         {
             if (alive.Remove(b)) Killed++;
+            parts.Remove(b);
         }
 
         // ---- controls ----
@@ -175,10 +187,12 @@ namespace Combat.Testing
             foreach (var b in scratch)
             {
                 if (b == null) continue;
+                SetImmortal(b, false);
                 var adapter = b.GetComponent<EnemyPoolAdapter>();
                 if (adapter != null) adapter.Release();
             }
             scratch.Clear();
+            parts.Clear();
             LastMessage = "Cleared.";
             ResetStats();
         }
@@ -199,6 +213,7 @@ namespace Combat.Testing
             HandleKeys();
             Prune();
             ApplyInvulnerable();
+            ApplyTestEnemies();
 
             if (!filling) Record();
 
@@ -253,6 +268,8 @@ namespace Combat.Testing
             if (PlayerAction.Length > 0) lines.AppendLine($"Player: {PlayerAction}");
             lines.AppendLine($"Weapon: {HeldWeaponName()}");
             if (RunNote.Length > 0) lines.AppendLine(RunNote);
+            if (immortalEnemies) lines.AppendLine("Immortal enemies: on");
+            if (shieldRefill > 0f) lines.AppendLine($"Shield refill: {shieldRefill:0.##} s after the last hit");
 
             string path = StressReports.Save(stem, lines.ToString(), BuildReport(), folder);
             if (path != null) runNumber++;
@@ -286,6 +303,42 @@ namespace Combat.Testing
             else { playerHealth.Invulnerable = false; invulnerableApplied = false; }
         }
 
+        // Immortal flag on every tracked enemy when the box changes; refills broken shields
+        private void ApplyTestEnemies()
+        {
+            if (immortalEnemies != immortalApplied)
+            {
+                foreach (var b in alive) SetImmortal(b, immortalEnemies);
+                immortalApplied = immortalEnemies;
+            }
+            if (shieldRefill <= 0f) return;
+            float now = Time.time;
+            foreach (var b in alive)
+            {
+                if (b == null) continue;
+                var s = PartsOf(b).Shield;
+                if (s != null && s.Definition != null && !s.Up && now - s.LastAbsorbTime >= shieldRefill) s.Restore();
+            }
+        }
+
+        private void SetImmortal(EnemyBrain b, bool on)
+        {
+            if (b == null) return;
+            var h = PartsOf(b).Health;
+            if (h != null) h.CannotDie = on;
+        }
+
+        private Parts PartsOf(EnemyBrain b)
+        {
+            if (parts.TryGetValue(b, out var p)) return p;
+            p.Health = b.GetComponentInParent<CombatantHealth>();
+            if (p.Health == null) p.Health = b.GetComponentInChildren<CombatantHealth>(true);
+            p.Shield = p.Health != null ? p.Health.GetComponentInChildren<EnemyShield>(true) : null;
+            if (p.Shield == null) p.Shield = b.GetComponentInChildren<EnemyShield>(true);
+            parts[b] = p;
+            return p;
+        }
+
         private void HandleKeys()
         {
             var input = PlayerInputRouter.For(this);
@@ -303,7 +356,7 @@ namespace Combat.Testing
         {
             scratch.Clear();
             foreach (var b in alive) if (b == null || !b.isActiveAndEnabled) scratch.Add(b);
-            foreach (var b in scratch) alive.Remove(b);
+            foreach (var b in scratch) { SetImmortal(b, false); alive.Remove(b); parts.Remove(b); }
             scratch.Clear();
         }
 
@@ -324,7 +377,13 @@ namespace Combat.Testing
                 if (h == null) { LastMessage = "Spawn failed; see the console."; return false; }
 
                 var b = h.GameObject.GetComponent<EnemyBrain>();
-                if (b != null) alive.Add(b);
+                if (b != null)
+                {
+                    alive.Add(b);
+                    // Always set, so a reused instance never keeps an old flag
+                    parts.Remove(b);
+                    SetImmortal(b, immortalEnemies);
+                }
                 Spawned++;
                 return true;
             }
