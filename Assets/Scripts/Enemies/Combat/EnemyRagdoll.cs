@@ -49,6 +49,14 @@ namespace Combat.Enemies
         [Tooltip("Corpses keep the mesh-fit HB_Hull colliders instead of the simple bone colliders (test: may jitter where hulls overlap).")]
         [SerializeField] private bool hullCorpses = false;
 
+        [Header("Physics cost")]
+        [Tooltip("Speculative CCD only on bones at or under Small Bone Mass (head, arms); heavier bones go discrete. Off = every bone gets it.")]
+        [SerializeField] private bool ccdSmallBonesOnly = false;
+        [Tooltip("Heaviest bone (kg) that keeps speculative CCD when Ccd Small Bones Only is on.")]
+        [Min(0f)] [SerializeField] private float smallBoneMass = 1.5f;
+        [Tooltip("Solver iterations on corpse bones. 0 = each body's own (project default).")]
+        [Range(0, 20)] [SerializeField] private int corpseSolverIterations = 0;
+
         [Header("Extra components to switch off on death")]
         [SerializeField] private Behaviour[] extraDisable;
 
@@ -97,6 +105,7 @@ namespace Combat.Enemies
         private bool[] bodyKinematic;
         private RigidbodyInterpolation[] bodyInterp;
         private CollisionDetectionMode[] bodyDetection;
+        private int[] bodySolverIterations;
         private ColliderState[] ragdollColliders;
         private ColliderState[] hitColliders;
         private bool usingHulls;
@@ -146,6 +155,7 @@ namespace Combat.Enemies
             bodyKinematic = new bool[bodies.Length];
             bodyInterp = new RigidbodyInterpolation[bodies.Length];
             bodyDetection = new CollisionDetectionMode[bodies.Length];
+            bodySolverIterations = new int[bodies.Length];
 
             var ragdoll = new List<ColliderState>();
             var others = new List<ColliderState>();
@@ -235,10 +245,13 @@ namespace Combat.Enemies
                 bodyKinematic[i] = rb.isKinematic;
                 bodyInterp[i] = rb.interpolation;
                 bodyDetection[i] = rb.collisionDetectionMode;
+                bodySolverIterations[i] = rb.solverIterations;
                 rb.isKinematic = false;
                 rb.interpolation = RigidbodyInterpolation.Interpolate;
                 // Stops small fast parts (the head) tunnelling into the floor
-                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                bool ccd = !ccdSmallBonesOnly || rb.mass <= smallBoneMass;
+                rb.collisionDetectionMode = ccd ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+                if (corpseSolverIterations > 0) rb.solverIterations = corpseSolverIterations;
                 rb.linearVelocity = inherited;
                 rb.angularVelocity = Vector3.zero;
                 bodyAngularDamping[i] = rb.angularDamping;
@@ -392,6 +405,7 @@ namespace Combat.Enemies
                 rb.isKinematic = bodyKinematic[i];
                 rb.interpolation = bodyInterp[i];
                 rb.collisionDetectionMode = bodyDetection[i];
+                rb.solverIterations = bodySolverIterations[i];
                 rb.angularDamping = bodyAngularDamping[i];
             }
 
