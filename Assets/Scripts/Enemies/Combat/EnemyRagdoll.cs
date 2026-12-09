@@ -24,6 +24,8 @@ namespace Combat.Enemies
         [SerializeField] private float sinkTime = 1f;
         [Tooltip("How far the body sinks (m).")]
         [SerializeField] private float sinkDepth = 1.5f;
+        [Tooltip("Most sunk corpses returned to the pool per frame; the rest wait out of sight. 0 = no limit.")]
+        [Min(0)] [SerializeField] private int maxReleasesPerFrame = 8;
 
         [Header("Pushes (velocity change, m/s)")]
         [Tooltip("Killing shot.")]
@@ -84,11 +86,26 @@ namespace Combat.Enemies
         private static readonly List<(Vector3 centre, float radius, float time)> blasts
             = new List<(Vector3, float, float)>();
 
+        // Pool returns taken this frame, shared by every corpse
+        private static int releaseFrame = -1;
+        private static int releasesThisFrame;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             corpses.Clear();
             blasts.Clear();
+            releaseFrame = -1;
+            releasesThisFrame = 0;
+        }
+
+        private static bool TakeReleaseSlot(int limit)
+        {
+            if (limit <= 0) return true;
+            if (Time.frameCount != releaseFrame) { releaseFrame = Time.frameCount; releasesThisFrame = 0; }
+            if (releasesThisFrame >= limit) return false;
+            releasesThisFrame++;
+            return true;
         }
 
         private struct ColliderState { public Collider col; public bool enabled; public bool trigger; }
@@ -312,6 +329,8 @@ namespace Combat.Enemies
                 }
             }
 
+            // A chain's corpses sink together; spread their pool returns so the rebinds and re-enables don't land in one frame
+            while (!TakeReleaseSlot(maxReleasesPerFrame)) yield return null;
             if (adapter != null) adapter.Release();
             else Destroy(gameObject);
         }
