@@ -17,6 +17,9 @@ namespace Combat.AI.EditorTools
         private const int TopSummary = 5;
         private const int TopWorst = 20;
         private const int SlowestListed = 5;
+        private const int BrokenDown = 3;
+        private const int TopLogs = 10;
+        private const int LogKeyLength = 160;
         private const int MaxThreads = 128;
 
         private class Stat
@@ -32,11 +35,16 @@ namespace Combat.AI.EditorTools
             public double FrameMs;
         }
 
-        private static Totals main, render, worst;
-        // Main thread markers of the frame being read; copied into worst when it's the slowest so far
+        private static Totals main, render;
+        // Main thread markers of the frame being read; copied into worstFrames when it's among the slowest so far
         private static Dictionary<string, Stat> frameStats;
-        private static int worstFrame;
+        // Slowest first, each with its own marker breakdown; evicted breakdowns are reused
+        private static readonly List<(int Frame, Totals Stats)> worstFrames = new List<(int, Totals)>(BrokenDown);
+        private static readonly Stack<Totals> spareTotals = new Stack<Totals>();
         private static readonly List<(int Frame, double Ms)> slowest = new List<(int, double)>();
+        // Console lines during the window, by message (first line), with their log type
+        private static readonly Dictionary<string, (int Count, UnityEngine.LogType Type)> logs = new Dictionary<string, (int, UnityEngine.LogType)>();
+        private static int logTotal;
         private static int nextFrame, firstFrame, missed, renderThread;
         private static bool recording, oldProfileEditor;
         private static string rawPath;
@@ -55,10 +63,12 @@ namespace Combat.AI.EditorTools
             if (recording) Stop();
             main = new Totals();
             render = new Totals();
-            worst = new Totals();
             frameStats = new Dictionary<string, Stat>();
-            worstFrame = -1;
+            worstFrames.Clear();
+            spareTotals.Clear();
             slowest.Clear();
+            logs.Clear();
+            logTotal = 0;
             nextFrame = -1;
             firstFrame = -1;
             missed = 0;
@@ -78,6 +88,19 @@ namespace Combat.AI.EditorTools
             ProfilerDriver.enabled = true;
             recording = true;
             EditorApplication.update += Poll;
+            UnityEngine.Application.logMessageReceived += OnLog;
+        }
+
+        private static void OnLog(string message, string stackTrace, UnityEngine.LogType type)
+        {
+            if (!recording) return;
+            logTotal++;
+            string key = message ?? "";
+            int nl = key.IndexOf('\n');
+            if (nl >= 0) key = key.Substring(0, nl);
+            if (key.Length > LogKeyLength) key = key.Substring(0, LogKeyLength) + "...";
+            logs.TryGetValue(key, out var e);
+            logs[key] = (e.Count + 1, type);
         }
 
         // Reads the frames that landed since the last poll, before the Profiler's history drops them
@@ -101,6 +124,7 @@ namespace Combat.AI.EditorTools
         private static void Stop()
         {
             EditorApplication.update -= Poll;
+            UnityEngine.Application.logMessageReceived -= OnLog;
             recording = false;
             ProfilerDriver.enabled = false;
             Profiler.enableBinaryLog = false;
@@ -128,7 +152,8 @@ namespace Combat.AI.EditorTools
             Table(sb, "Main thread, top by total time", main, TopMain, false);
             if (render.Frames > 0) Table(sb, "Render thread, top by self time", render, TopRender, true);
             else sb.AppendLine("Render thread not found in this capture.");
-            if (worstFrame >= 0) Worst(sb);
+            if (worstFrames.Count > 0) Worst(sb);
+            Logs(sb);
 
             StressReports.WriteText(System.IO.Path.GetDirectoryName(stem), System.IO.Path.GetFileName(stem) + "_profile.txt", sb.ToString());
 
@@ -136,11 +161,12 @@ namespace Combat.AI.EditorTools
             var list = Sorted(main, true);
             for (int i = 0; i < list.Count && i < TopSummary; i++)
                 top.AppendLine($"  {list[i].Self / main.Frames,7:0.00} ms self  {list[i].Name}");
-            if (worstFrame >= 0) top.AppendLine($"  worst frame {worst.FrameMs:0.00} ms (breakdown in the profile file)");
+            if (worstFrames.Count > 0) top.AppendLine($"  worst frame {worstFrames[0].Stats.FrameMs:0.00} ms (breakdown in the profile file)");
+            if (logTotal > 0) top.AppendLine($"  {logTotal} console lines in the window");
             return top.ToString();
         }
 
-        // Keeps the slowest frames list and the full marker breakdown of the slowest one
+        // Keeps the slowest frames list and full marker breakdowns of the few slowest
         private static void NoteFrame(int frame, double ms)
         {
             int at = slowest.Count;
@@ -150,22 +176,31 @@ namespace Combat.AI.EditorTools
                 slowest.Insert(at, (frame, ms));
                 if (slowest.Count > SlowestListed) slowest.RemoveAt(slowest.Count - 1);
             }
-            if (worstFrame >= 0 && ms <= worst.FrameMs) return;
 
-            worstFrame = frame;
-            worst.Frames = 1;
-            worst.FrameMs = ms;
-            foreach (var s in worst.Stats.Values) s.Self = s.Total = s.Calls = s.Gc = 0;
+            at = worstFrames.Count;
+            while (at > 0 && worstFrames[at - 1].Stats.FrameMs < ms) at--;
+            if (at >= BrokenDown) return;
+
+            if (worstFrames.Count >= BrokenDown)
+            {
+                spareTotals.Push(worstFrames[worstFrames.Count - 1].Stats);
+                worstFrames.RemoveAt(worstFrames.Count - 1);
+            }
+            var into = spareTotals.Count > 0 ? spareTotals.Pop() : new Totals();
+            into.Frames = 1;
+            into.FrameMs = ms;
+            foreach (var s in into.Stats.Values) s.Self = s.Total = s.Calls = s.Gc = 0;
             foreach (var kv in frameStats)
             {
                 var src = kv.Value;
                 if (src.Calls <= 0) continue;
-                if (!worst.Stats.TryGetValue(kv.Key, out var dst)) worst.Stats[kv.Key] = dst = new Stat { Name = kv.Key };
+                if (!into.Stats.TryGetValue(kv.Key, out var dst)) into.Stats[kv.Key] = dst = new Stat { Name = kv.Key };
                 dst.Self = src.Self;
                 dst.Total = src.Total;
                 dst.Calls = src.Calls;
                 dst.Gc = src.Gc;
             }
+            worstFrames.Insert(at, (frame, into));
         }
 
         private static void Worst(StringBuilder sb)
@@ -175,8 +210,25 @@ namespace Combat.AI.EditorTools
             sb.AppendLine();
             sb.AppendLine("The report's max frame is from the measure window before this one, so it may not be among these.");
             sb.AppendLine();
-            Table(sb, $"Worst frame {worstFrame} ({worst.FrameMs:0.00} ms), main thread top by self time; values are for this frame only", worst, TopWorst, true);
-            Table(sb, $"Worst frame {worstFrame}, main thread top by total time", worst, TopWorst, false);
+            for (int i = 0; i < worstFrames.Count; i++)
+            {
+                var (frame, t) = worstFrames[i];
+                string rank = i == 0 ? "Worst frame" : $"Slow frame #{i + 1}:";
+                Table(sb, $"{rank} {frame} ({t.FrameMs:0.00} ms), main thread top by self time; values are for this frame only", t, TopWorst, true);
+                Table(sb, $"{rank} {frame}, main thread top by total time", t, TopWorst, false);
+            }
+        }
+
+        private static void Logs(StringBuilder sb)
+        {
+            sb.AppendLine($"Console lines during the window: {logTotal}");
+            if (logTotal == 0) { sb.AppendLine(); return; }
+            var list = new List<KeyValuePair<string, (int Count, UnityEngine.LogType Type)>>(logs);
+            list.Sort((a, b) => b.Value.Count.CompareTo(a.Value.Count));
+            for (int i = 0; i < list.Count && i < TopLogs; i++)
+                sb.AppendLine($"  {list[i].Value.Count,6}  {list[i].Value.Type,-9}  {list[i].Key}");
+            if (list.Count > TopLogs) sb.AppendLine($"  ... {list.Count - TopLogs} more distinct lines");
+            sb.AppendLine();
         }
 
         // One frame of one thread, merged into the totals by marker name; also into frameInto (reset first) when given. Returns the frame ms, or -1.
