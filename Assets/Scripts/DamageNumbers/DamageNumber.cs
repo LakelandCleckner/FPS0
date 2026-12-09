@@ -18,6 +18,9 @@ namespace Combat.Feedback
         private Vector3 velocity;
         private float baseAlpha = 1f;
         private Camera cam;
+        // Vertex colors as built, per sub-mesh; the fade scales their alpha
+        private Color32[][] baseColors = new Color32[0][];
+        private float appliedAlpha;
 
         private void Awake()
         {
@@ -51,6 +54,7 @@ namespace Combat.Feedback
             // color comes from the type's gradient for this crit/debuff state
             text.enableVertexGradient = true;
             text.colorGradient = gradient;
+            text.alpha = 1f;
             baseAlpha = 1f;
 
             // up + a random left/right drift so rapid numbers fan out
@@ -59,6 +63,11 @@ namespace Combat.Feedback
 
             cam = Camera.main;
             gameObject.SetActive(true);
+
+            // Mesh built once here; the fade only rewrites vertex alpha, so TMP never re-lays the text
+            text.ForceMeshUpdate();
+            SaveBaseColors();
+            appliedAlpha = 1f;
         }
 
         private void Update()
@@ -76,11 +85,48 @@ namespace Combat.Feedback
             // fade out over the back half of life (overall alpha; gradient kept)
             float t = age / lifetime;
             float alpha = t < 0.5f ? 1f : Mathf.InverseLerp(1f, 0.5f, t);
-            text.alpha = alpha * baseAlpha;
+            alpha *= baseAlpha;
+            if (!Mathf.Approximately(alpha, appliedAlpha))
+            {
+                ApplyAlpha(alpha);
+                appliedAlpha = alpha;
+            }
 
             // billboard
             if (cam != null)
                 transform.forward = cam.transform.forward;
+        }
+
+        private void SaveBaseColors()
+        {
+            var meshes = text.textInfo.meshInfo;
+            if (baseColors.Length < meshes.Length) System.Array.Resize(ref baseColors, meshes.Length);
+            for (int m = 0; m < meshes.Length; m++)
+            {
+                int n = meshes[m].vertexCount;
+                if (baseColors[m] == null || baseColors[m].Length < n) baseColors[m] = new Color32[n];
+                if (n > 0) System.Array.Copy(meshes[m].colors32, baseColors[m], n);
+            }
+        }
+
+        private void ApplyAlpha(float alpha)
+        {
+            var meshes = text.textInfo.meshInfo;
+            int count = Mathf.Min(meshes.Length, baseColors.Length);
+            for (int m = 0; m < count; m++)
+            {
+                var src = baseColors[m];
+                var dst = meshes[m].colors32;
+                if (src == null || dst == null) continue;
+                int n = Mathf.Min(meshes[m].vertexCount, Mathf.Min(src.Length, dst.Length));
+                for (int i = 0; i < n; i++)
+                {
+                    var c = src[i];
+                    c.a = (byte)(c.a * alpha);
+                    dst[i] = c;
+                }
+            }
+            text.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
         }
 
         private void ReturnToPool()
