@@ -80,6 +80,8 @@ namespace Combat.UI
         private sealed class Bar
         {
             public RectTransform Root;
+            // Own canvas: shown and hidden by enabling it, so children never get OnEnable or relayout
+            public Canvas Canvas;
             public CanvasGroup Group;
             public Image Icon;
             public RectTransform Pips;
@@ -101,6 +103,12 @@ namespace Combat.UI
             public RectTransform ShieldFrame;
             public RectTransform ShieldFill;
             public Image ShieldImage;
+            // Last values written, so unchanged ones are skipped
+            public int TicksShown = -1;
+            public bool ShieldShown;
+            public int ChipState = -1;
+            public Color ShieldColor = Color.clear;
+            public float Alpha = -1f;
         }
 
         private sealed class Tracked
@@ -263,8 +271,9 @@ namespace Combat.UI
             screen.x = Mathf.Round(screen.x - halfPx) + halfPx;
             screen.y = Mathf.Round(screen.y);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, uiCam, out var local);
-            b.Root.anchoredPosition = local;
-            b.Root.localScale = Vector3.one * Mathf.Lerp(1f, farScale, Mathf.Clamp01(dist / maxDistance));
+            if (b.Root.anchoredPosition != local) b.Root.anchoredPosition = local;
+            var scale = Vector3.one * Mathf.Lerp(1f, farScale, Mathf.Clamp01(dist / maxDistance));
+            if (b.Root.localScale != scale) b.Root.localScale = scale;
 
             float max = Mathf.Max(1f, e.Health.MaxHealth);
             if (!Mathf.Approximately(max, b.TickedMax) || (canvas != null && !Mathf.Approximately(canvas.scaleFactor, b.TickedScale)))
@@ -272,20 +281,31 @@ namespace Combat.UI
 
             SetWidth(b.Fill, t.Shown);
             SetWidth(b.Chip, t.Chip);
-            b.ChipImage.color = t.Healing ? healChipColor : damageChipColor;
+            int chipState = t.Healing ? 1 : 0;
+            if (b.ChipState != chipState)
+            {
+                b.ChipImage.color = t.Healing ? healChipColor : damageChipColor;
+                b.ChipState = chipState;
+            }
             ShowTicks(b, t.Shown);
 
             var shield = e.Shield;
             bool hasShield = shield != null && shield.MaxShield > 0f;
-            b.ShieldFrame.gameObject.SetActive(hasShield);
+            if (b.ShieldShown != hasShield)
+            {
+                b.ShieldFrame.gameObject.SetActive(hasShield);
+                b.ShieldShown = hasShield;
+            }
             if (hasShield)
             {
                 SetWidth(b.ShieldFill, Mathf.Clamp01(shield.CurrentShield / shield.MaxShield));
                 var sc = shield.ShieldColor;
-                b.ShieldImage.color = sc.a > 0f ? sc : style.enemyShield;
+                if (sc.a <= 0f) sc = style.enemyShield;
+                if (b.ShieldColor != sc) { b.ShieldImage.color = sc; b.ShieldColor = sc; }
             }
 
-            b.Group.alpha = age <= holdTime ? 1f : 1f - Mathf.Clamp01((age - holdTime) / fadeTime);
+            float alpha = age <= holdTime ? 1f : 1f - Mathf.Clamp01((age - holdTime) / fadeTime);
+            if (!Mathf.Approximately(alpha, b.Alpha)) { b.Group.alpha = alpha; b.Alpha = alpha; }
             return true;
         }
 
@@ -300,6 +320,7 @@ namespace Combat.UI
             b.Underline.color = new Color(color.r, color.g, color.b, 0.8f);
             b.Underline.gameObject.SetActive(rankUnderline);
             b.TickedMax = -1f;
+            b.TicksShown = -1;
 
             var icon = style.RankIcon(e.Rank);
             b.Icon.gameObject.SetActive(icon != null);
@@ -321,6 +342,7 @@ namespace Combat.UI
         private static void SetWidth(RectTransform rt, float frac)
         {
             var max = rt.anchorMax;
+            if (max.x == frac) return;
             max.x = frac;
             rt.anchorMax = max;
         }
@@ -343,6 +365,7 @@ namespace Combat.UI
             for (int i = 0; i < count; i++)
             {
                 var img = i < b.Ticks.Count ? b.Ticks[i] : NewTick(b);
+                img.gameObject.SetActive(true);
                 bool major = (i + 1) % every == 0;
                 float frac = (i + 1) * step / max;
                 float w = Mathf.Max(1f, Mathf.Round((major ? majorTickWidth : tickWidth) * px)) / px;
@@ -356,6 +379,7 @@ namespace Combat.UI
                 b.TickAt.Add(frac);
             }
             for (int i = count; i < b.Ticks.Count; i++) b.Ticks[i].gameObject.SetActive(false);
+            b.TicksShown = -1;
         }
 
         // 1, 2, 5, 10, 20, 25, 50, then the same pattern times 10, 100, ...
@@ -370,10 +394,21 @@ namespace Combat.UI
             return max;
         }
 
+        // Ticks are in rising order, so the first n show; only ticks that cross the fill edge change, hidden by culling
         private void ShowTicks(Bar b, float shown)
         {
-            for (int i = 0; i < b.TickAt.Count; i++)
-                b.Ticks[i].gameObject.SetActive(!ticksOnFillOnly || b.TickAt[i] < shown);
+            int count = b.TickAt.Count;
+            int n = count;
+            if (ticksOnFillOnly)
+            {
+                n = 0;
+                while (n < count && b.TickAt[n] < shown) n++;
+            }
+            if (n == b.TicksShown) return;
+            int from = b.TicksShown < 0 ? 0 : Mathf.Min(n, b.TicksShown);
+            int to = b.TicksShown < 0 ? count : Mathf.Max(n, b.TicksShown);
+            for (int i = from; i < to && i < count; i++) b.Ticks[i].canvasRenderer.cull = i >= n;
+            b.TicksShown = n;
         }
 
         private Image NewTick(Bar b)
@@ -394,14 +429,14 @@ namespace Combat.UI
                 b = Build();
                 liveBars++;
             }
-            b.Root.gameObject.SetActive(true);
+            b.Canvas.enabled = true;
             return b;
         }
 
         private void Release(Tracked t)
         {
             if (t.Bar == null) return;
-            t.Bar.Root.gameObject.SetActive(false);
+            t.Bar.Canvas.enabled = false;
             free.Push(t.Bar);
             t.Bar = null;
         }
@@ -418,7 +453,8 @@ namespace Combat.UI
             b.Root.anchorMin = b.Root.anchorMax = new Vector2(0.5f, 0.5f);
             b.Root.pivot = new Vector2(0.5f, 0f);
             b.Root.sizeDelta = new Vector2(barWidth, nameRow + 3f + shieldFrame + 1f + healthFrame);
-            b.Group = b.Root.gameObject.AddComponent<CanvasGroup>();
+            b.Canvas = b.Root.gameObject.AddComponent<Canvas>();
+            b.Group =b.Root.gameObject.AddComponent<CanvasGroup>();
             b.Group.blocksRaycasts = false;
             b.Group.interactable = false;
 
@@ -478,7 +514,8 @@ namespace Combat.UI
             b.ShieldFill = UIKit.Stretch(b.ShieldImage.rectTransform);
             b.ShieldFrame.gameObject.SetActive(false);
 
-            b.Root.gameObject.SetActive(false);
+            // Stays active from here on; the canvas does the showing
+            b.Canvas.enabled = false;
             return b;
         }
     }
