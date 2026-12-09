@@ -18,6 +18,8 @@ namespace Combat.AI.EditorTools
         private const int TopWorst = 20;
         private const int SlowestListed = 5;
         private const int BrokenDown = 3;
+        // The editor stalls as recording starts; these first frames are left out of the slowest frames
+        private const int SkipStartFrames = 30;
         private const int TopLogs = 10;
         private const int LogKeyLength = 160;
         private const int MaxThreads = 128;
@@ -115,7 +117,7 @@ namespace Combat.AI.EditorTools
             {
                 if (renderThread == 0) renderThread = FindThread(f, "Render Thread");
                 double ms = Read(f, 0, main, frameStats);
-                if (ms >= 0) NoteFrame(f, ms);
+                if (ms >= 0 && f - firstFrame >= SkipStartFrames) NoteFrame(f, ms);
                 if (renderThread > 0) Read(f, renderThread, render);
             }
             nextFrame = last + 1;
@@ -208,6 +210,7 @@ namespace Combat.AI.EditorTools
             sb.Append("Slowest frames:");
             for (int i = 0; i < slowest.Count; i++) sb.Append($"{(i == 0 ? " " : ", ")}{slowest[i].Frame} ({slowest[i].Ms:0.00} ms)");
             sb.AppendLine();
+            sb.AppendLine($"The first {SkipStartFrames} frames (the editor stalling as recording starts) are left out; the averages above still include them.");
             sb.AppendLine("The report's max frame is from the measure window before this one, so it may not be among these.");
             sb.AppendLine();
             for (int i = 0; i < worstFrames.Count; i++)
