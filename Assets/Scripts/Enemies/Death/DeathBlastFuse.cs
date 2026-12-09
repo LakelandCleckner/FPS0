@@ -13,10 +13,12 @@ namespace Combat.Enemies
         private DeathEffectContext ctx;
         private DeathDamage.Resolved damage;
         private float time;
+        private float duration;
         private Renderer shape;
         private MaterialPropertyBlock block;
 
-        public static void Begin(DeathBlastSO so, in DeathEffectContext at, DeathDamage.Resolved damage)
+        // Duration: the blast's fuse, or its chain delay; 0 = the next frame with a free detonation slot
+        public static void Begin(DeathBlastSO so, in DeathEffectContext at, DeathDamage.Resolved damage, float duration)
         {
             DeathBlastFuse f = null;
             while (pool.Count > 0 && f == null) f = pool.Pop();
@@ -30,6 +32,7 @@ namespace Combat.Enemies
             f.ctx = at;
             f.damage = damage;
             f.time = 0f;
+            f.duration = duration;
             f.transform.position = at.Position;
             f.shape.enabled = so.showWarning;
             f.gameObject.SetActive(true);
@@ -39,7 +42,9 @@ namespace Combat.Enemies
         private void Update()
         {
             time += Time.deltaTime;
-            if (time < blast.fuse) { Pulse(); return; }
+            if (time < duration) { Pulse(); return; }
+            // Frame's budget spent: try again next frame
+            if (!blast.TakeDetonationSlot()) { Pulse(); return; }
 
             gameObject.SetActive(false);
             pool.Push(this);
@@ -50,7 +55,7 @@ namespace Combat.Enemies
         private void Pulse()
         {
             if (!shape.enabled) return;
-            float t = blast.fuse > 0f ? Mathf.Clamp01(time / blast.fuse) : 1f;
+            float t = duration > 0f ? Mathf.Clamp01(time / duration) : 1f;
             float flash = 0.5f + 0.5f * Mathf.Sin(time * Mathf.Lerp(10f, 40f, t));
             shape.transform.localScale = Vector3.one * (blast.radius * 2f * Mathf.Lerp(0.2f, 0.5f, t));
             var c = blast.ColorFor(damage.Type);
