@@ -53,7 +53,7 @@ namespace Combat.Enemies
                 using var n = NumberMarker.Auto();
                 var mb = victim as MonoBehaviour;
                 Vector3 pos = mb != null ? mb.transform.position + Vector3.up * 2f : t.Point;
-                DamageNumberPool.Instance.Spawn(pos, ctx.DamageDealt, type, false, ctx.WasDebuffed);
+                DamageNumberPool.Instance.SpawnMerged(victim, pos, ctx.DamageDealt, type, ctx.WasDebuffed);
             }
             return ctx.DamageDealt;
         }

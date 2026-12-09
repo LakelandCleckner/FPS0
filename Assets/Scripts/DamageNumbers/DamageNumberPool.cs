@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using TMPro;
 using Combat.Core;
@@ -49,6 +50,12 @@ namespace Combat.Feedback
 
         private readonly Queue<DamageNumber> available = new Queue<DamageNumber>();
 
+        // Hits queued this frame by target and type; each shows as one number in LateUpdate
+        private struct Pending { public Vector3 Pos; public float Amount; public DamageTypeSO Type; public bool Debuffed; }
+        private readonly List<Pending> pending = new List<Pending>();
+        private static readonly ProfilerMarker MergedMarker = new ProfilerMarker("Combat.DamageNumber.Merged");
+        private readonly Dictionary<(object, DamageTypeSO), int> pendingIndex = new Dictionary<(object, DamageTypeSO), int>();
+
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -65,6 +72,37 @@ namespace Combat.Feedback
         }
 
         public void Return(DamageNumber n) => available.Enqueue(n);
+
+        // Adds to this frame's number for the target and type, so many hits on one target in a frame show once
+        public void SpawnMerged(object target, Vector3 worldPos, float amount, DamageTypeSO type, bool isDebuffed)
+        {
+            if (target == null) { Spawn(worldPos, amount, type, false, isDebuffed); return; }
+            var key = (target, type);
+            if (pendingIndex.TryGetValue(key, out int i))
+            {
+                var p = pending[i];
+                p.Amount += amount;
+                p.Pos = worldPos;
+                p.Debuffed |= isDebuffed;
+                pending[i] = p;
+                return;
+            }
+            pendingIndex[key] = pending.Count;
+            pending.Add(new Pending { Pos = worldPos, Amount = amount, Type = type, Debuffed = isDebuffed });
+        }
+
+        private void LateUpdate()
+        {
+            if (pending.Count == 0) return;
+            using var _ = MergedMarker.Auto();
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var p = pending[i];
+                Spawn(p.Pos, p.Amount, p.Type, false, p.Debuffed);
+            }
+            pending.Clear();
+            pendingIndex.Clear();
+        }
 
         // Spawn a number. The damage type supplies font/gradient/style for the
         // current crit/debuff combination.
