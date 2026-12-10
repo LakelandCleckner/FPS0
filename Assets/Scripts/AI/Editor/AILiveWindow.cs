@@ -515,6 +515,7 @@ namespace Combat.AI.EditorTools
             EditorGUILayout.LabelField("Spawned / killed", $"{stress.Spawned} / {stress.Killed}");
             EditorGUILayout.LabelField("Corpses / brains", $"{EnemyRagdoll.CorpseCount} / {EnemyBrain.Active.Count}");
             if (stress.PoolCounts(out int poolFree, out int poolTotal)) EditorGUILayout.LabelField(new GUIContent("Pool free / total", "Total going up mid-run means the pool ran dry and made new enemies."), new GUIContent($"{poolFree} / {poolTotal}"));
+            EditorGUILayout.LabelField(new GUIContent("Pickups on floor / free", "Gear and coin pickups lying in the world, and pooled ones waiting."), new GUIContent($"{Combat.Loot.ItemDrop.LiveCount} gear, {Combat.Economy.CoinDrop.Live.Count} coins / {Combat.Loot.PickupPool.FreeCount}"));
             EditorGUILayout.LabelField("Window", $"{s.Seconds:0.0} s, {s.Frames} frames");
 
             var old = GUI.contentColor;

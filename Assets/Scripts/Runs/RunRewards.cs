@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Combat.Economy;
 using Combat.Loadout;
+using Combat.Loot;
 using Combat.Progression;
 
 namespace Combat.Runs
@@ -23,6 +24,7 @@ namespace Combat.Runs
         private RunManager run;
         private RunRooms rooms;
         private RunChest chest;
+        private readonly List<ItemDrop> left = new List<ItemDrop>();
 
         public RunChest Chest => chest;
 
@@ -32,9 +34,8 @@ namespace Combat.Runs
             get
             {
                 if (chest == null) return 0;
-                int n = 0;
-                foreach (var d in chest.Spawned) if (d != null) n++;
-                return n;
+                chest.Left(left);
+                return left.Count;
             }
         }
 
@@ -88,8 +89,9 @@ namespace Combat.Runs
             if (inventory != null)
             {
                 int collected = 0;
-                foreach (var drop in chest.Spawned)
-                    if (drop != null && drop.Collect(inventory.transform.root)) collected++;
+                chest.Left(left);
+                foreach (var drop in left)
+                    if (drop.Collect(inventory.transform.root)) collected++;
                 if (collected > 0) Debug.Log($"[RunRewards] Collected {collected} chest drops left behind.");
             }
             chest = null;

@@ -73,7 +73,7 @@ namespace Combat.Loot
             if (!ignoreChance && Random.value >= dropChance) return null;
             if (!Roll(out var weapon, out var piece)) return null;
 
-            var drop = Instantiate(dropPrefab, Ground(position), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            var drop = PickupPool.Get(dropPrefab, Ground(position), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             if (weapon != null) drop.Init(weapon);
             else drop.Init(piece);
             return drop;

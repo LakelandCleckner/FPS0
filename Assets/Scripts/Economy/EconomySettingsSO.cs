@@ -66,6 +66,8 @@ namespace Combat.Economy
         public CoinDrop coinPrefab;
         [Tooltip("What coin pickups land on.")]
         public LayerMask groundMask = ~0;
+        [Tooltip("A new drop within this distance of a pickup of the same currency adds to it instead (m). 0 = never merge.")]
+        [Min(0f)] public float coinMergeRadius = 2f;
 
         public float TierCurve(int tier) => Mathf.Pow(tierRate, Mathf.Max(1, tier) - 1);
 
@@ -175,15 +177,36 @@ namespace Combat.Economy
             return s;
         }
 
-        // Spawns a pickup carrying the amount; null when there is nothing to drop.
+        // Spawns a pickup carrying the amount, or adds it to a nearby one of the same currency; null when there is nothing to drop.
         public CoinDrop SpawnCoins(Vector3 position, CurrencySO currency, int amount)
         {
             if (currency == null || amount <= 0) return null;
             if (coinPrefab == null) { Debug.LogWarning($"[Economy] {name} has no coin prefab; run FPS0/Economy/Setup Economy."); return null; }
             var at = Physics.Raycast(position + Vector3.up, Vector3.down, out var hit, 6f, groundMask, QueryTriggerInteraction.Ignore) ? hit.point : position;
-            var drop = Instantiate(coinPrefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+
+            var near = NearestCoin(at, currency);
+            if (near != null) { near.Add(amount); return near; }
+
+            var drop = PickupPool.Get(coinPrefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             drop.Init(currency, amount);
             return drop;
+        }
+
+        // Nearest pickup of this currency inside the merge radius that can still take more
+        private CoinDrop NearestCoin(Vector3 at, CurrencySO currency)
+        {
+            if (coinMergeRadius <= 0f) return null;
+            CoinDrop best = null;
+            float bestSq = coinMergeRadius * coinMergeRadius;
+            var live = CoinDrop.Live;
+            for (int i = 0; i < live.Count; i++)
+            {
+                var c = live[i];
+                if (c == null || c.Currency != currency || !c.CanMerge) continue;
+                float sq = (c.transform.position - at).sqrMagnitude;
+                if (sq <= bestSq) { bestSq = sq; best = c; }
+            }
+            return best;
         }
     }
 }
