@@ -24,6 +24,8 @@ namespace Combat.Testing
         public bool topUp = true;
         [Tooltip("Most spawns per frame, so a fill is spread over a few frames.")]
         [Min(1)] public int spawnsPerFrame = 10;
+        [Tooltip("A fill prewarms the pool to target + the body's Max Corpses + this, for bodies sinking or waiting to go back.")]
+        [Min(0)] public int prewarmHeadroom = 50;
 
         [Header("Placement")]
         [Min(0f)] public float minRadius = 25f;
@@ -167,7 +169,9 @@ namespace Combat.Testing
             saveArmed = false;
             if (archetype == null) { LastMessage = "No archetype set."; pending = 0; return; }
             if (FindSpawner() == null) { LastMessage = "No EnemySpawner in the scene."; pending = 0; return; }
-            spawner.Prewarm(CurrentDef(), pending);
+            // Corpses keep their instance, so the pool needs room for them too
+            var d = CurrentDef();
+            spawner.PrewarmTotal(d, target + EnemySpawner.CorpseRoom(d) + prewarmHeadroom);
             filling = pending > 0;
             LastMessage = filling ? $"Filling to {target}." : $"{alive.Count} alive.";
             // Nothing to fill: the new target's report starts now
@@ -434,6 +438,13 @@ namespace Combat.Testing
             return spawner;
         }
 
+        // Free and total instances in the archetype's body pool; false before it has one
+        public bool PoolCounts(out int free, out int total)
+        {
+            free = total = 0;
+            return archetype != null && FindSpawner() != null && spawner.PoolCounts(CurrentDef(), out free, out total);
+        }
+
         // ---- readout ----
 
         private void Record()
@@ -494,6 +505,7 @@ namespace Combat.Testing
             sb.AppendLine($"Enemy stress test: {what}");
             sb.AppendLine($"Alive {alive.Count} / target {target}, top-up {(topUp ? "on" : "off")}, alert {(alertOnSpawn ? "on" : "off")}, ring {minRadius:0}-{maxRadius:0} m");
             sb.AppendLine($"Spawned {Spawned}, killed {Killed}, corpses {EnemyRagdoll.CorpseCount}, brains {EnemyBrain.Active.Count}");
+            if (PoolCounts(out int poolFree, out int poolTotal)) sb.AppendLine($"Pool: {poolFree} free of {poolTotal} (prewarm headroom {prewarmHeadroom})");
             sb.AppendLine($"Window {s.Seconds:0.0} s, {s.Frames} frames");
             sb.AppendLine($"Frame ms: avg {s.AvgMs:0.00}, p95 {s.P95Ms:0.00}, max {s.MaxMs:0.00} ({(s.AvgMs > 0f ? 1000f / s.AvgMs : 0f):0} fps avg)");
             sb.AppendLine($"AI total ms (our markers): {s.AiMs:0.00}");

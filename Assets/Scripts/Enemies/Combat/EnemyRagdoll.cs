@@ -63,6 +63,7 @@ namespace Combat.Enemies
         [SerializeField] private Behaviour[] extraDisable;
 
         public bool IsDead { get; private set; }
+        public int MaxCorpses => Mathf.Max(1, maxCorpses);
 
         // Corpses lying on the floor right now (stress test readout)
         public static int CorpseCount => corpses.Count;
