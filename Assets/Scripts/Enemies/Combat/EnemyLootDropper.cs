@@ -18,6 +18,12 @@ namespace Combat.Enemies
         [Tooltip("Spread of extra drops around the drop point (m).")]
         [SerializeField] private float extraDropSpread = 0.75f;
 
+        [Header("Prewarm (per scene)")]
+        [Tooltip("Gear pickups made ahead of time, so a multikill doesn't create them mid-fight.")]
+        [Min(0)] [SerializeField] private int prewarmDrops = 16;
+        [Tooltip("Coin pickups made ahead of time.")]
+        [Min(0)] [SerializeField] private int prewarmCoins = 64;
+
         private CombatantHealth health;
         private EnemyDefinitionApplier definition;
         private LootTableSO tableOverride;
@@ -29,6 +35,14 @@ namespace Combat.Enemies
             health = GetComponent<CombatantHealth>();
             definition = GetComponentInParent<EnemyDefinitionApplier>();
             if (definition == null) definition = transform.root.GetComponentInChildren<EnemyDefinitionApplier>(true);
+            Prewarm(lootTable);
+            if (economy != null) PickupPool.Prewarm(economy.coinPrefab, prewarmCoins);
+        }
+
+        // Fills the pickup pool the first time this scene sees the prefab
+        private void Prewarm(LootTableSO table)
+        {
+            if (table != null) PickupPool.Prewarm(table.dropPrefab, prewarmDrops);
         }
 
         // Re-subscribed each life for pooled enemies.
@@ -39,6 +53,7 @@ namespace Combat.Enemies
         public void Configure(LootTableSO table, bool guaranteed, int extra)
         {
             tableOverride = table;
+            Prewarm(table);
             guaranteedDrop = guaranteed;
             extraDrops = Mathf.Max(0, extra);
         }

@@ -506,6 +506,7 @@ namespace Combat.Testing
             sb.AppendLine($"Alive {alive.Count} / target {target}, top-up {(topUp ? "on" : "off")}, alert {(alertOnSpawn ? "on" : "off")}, ring {minRadius:0}-{maxRadius:0} m");
             sb.AppendLine($"Spawned {Spawned}, killed {Killed}, corpses {EnemyRagdoll.CorpseCount}, brains {EnemyBrain.Active.Count}");
             if (PoolCounts(out int poolFree, out int poolTotal)) sb.AppendLine($"Pool: {poolFree} free of {poolTotal} (prewarm headroom {prewarmHeadroom})");
+            sb.AppendLine($"Pickups: {Combat.Loot.ItemDrop.LiveCount} gear and {Combat.Economy.CoinDrop.Live.Count} coins on the floor, {Combat.Loot.PickupPool.FreeCount} free");
             sb.AppendLine($"Window {s.Seconds:0.0} s, {s.Frames} frames");
             sb.AppendLine($"Frame ms: avg {s.AvgMs:0.00}, p95 {s.P95Ms:0.00}, max {s.MaxMs:0.00} ({(s.AvgMs > 0f ? 1000f / s.AvgMs : 0f):0} fps avg)");
             sb.AppendLine($"AI total ms (our markers): {s.AiMs:0.00}");

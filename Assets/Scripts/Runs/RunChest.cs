@@ -21,6 +21,19 @@ namespace Combat.Runs
 
         public bool Opened => opened;
         public readonly List<ItemDrop> Spawned = new List<ItemDrop>();
+        // Item each drop held when it fell; a pooled drop reused elsewhere holds something else
+        private readonly List<object> spawnedItems = new List<object>();
+
+        // This chest's drops still lying on the floor
+        public void Left(List<ItemDrop> into)
+        {
+            into.Clear();
+            for (int i = 0; i < Spawned.Count; i++)
+            {
+                var d = Spawned[i];
+                if (d != null && d.OnFloor && d.Item == spawnedItems[i]) into.Add(d);
+            }
+        }
 
         // Builds a chest from primitives under the parent, facing -Z local (toward the room's entrance).
         // Economy (optional) adds Gold and a rarity coin for the run's tier and deaths.
@@ -98,6 +111,7 @@ namespace Combat.Runs
                     if (drop == null) continue;
                     drop.transform.SetParent(transform.parent, true);
                     Spawned.Add(drop);
+                    spawnedItems.Add(drop.Item);
                 }
             }
             string coins = Currency();

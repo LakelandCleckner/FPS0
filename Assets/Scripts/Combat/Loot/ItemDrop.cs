@@ -36,14 +36,25 @@ namespace Combat.Loot
         // Fired on pickup: the receiving inventory, the item, and whether it went to the vault.
         public static event System.Action<PlayerInventory, object, bool> Collected;
 
+        // Drops lying in the world right now
+        public static int LiveCount { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => LiveCount = 0;
+
         private WeaponInstance weapon;
         private ArmorInstance armor;
+        private Collider trigger;
         private Vector3 visualBase;
         private float phase;
         private bool taken;
 
         public WeaponInstance Weapon => weapon;
         public ArmorInstance Armor => armor;
+        // The rolled weapon or armor piece this drop holds this life
+        public object Item => weapon != null ? (object)weapon : armor;
+        // In the world and not yet taken
+        public bool OnFloor => isActiveAndEnabled && !taken;
         public Rarity Rarity => weapon != null ? weapon.Rarity : armor != null ? armor.Rarity : Rarity.Common;
 
         public string Label
@@ -62,7 +73,23 @@ namespace Combat.Loot
         private void Awake()
         {
             if (visual != null) visualBase = visual.localPosition;
+            trigger = GetComponent<Collider>();
+        }
+
+        // Pooled: every life starts untaken with its trigger on
+        private void OnEnable()
+        {
+            LiveCount++;
+            taken = false;
+            if (trigger != null) trigger.enabled = true;
             phase = Random.value * Mathf.PI * 2f;
+        }
+
+        private void OnDisable()
+        {
+            LiveCount--;
+            weapon = null;
+            armor = null;
         }
 
         private void Update()
@@ -122,15 +149,14 @@ namespace Combat.Loot
             if (where == null) return false;
 
             taken = true;
-            var col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
+            if (trigger != null) trigger.enabled = false;
 
             var playerAudio = Find<PlayerAudio>(player);
             if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
 
             Debug.Log($"[Loot] {Label} ({Rarity}) -> {where}");
-            Collected?.Invoke(inventory, weapon != null ? (object)weapon : armor, where == "vault");
-            Destroy(gameObject);
+            Collected?.Invoke(inventory, Item, where == "vault");
+            PickupPool.Release(this);
             return true;
         }
 
