@@ -1141,6 +1141,7 @@ MonoBehaviour:
   maxCorpses: 50
   sinkTime: 1
   sinkDepth: 1.5
+  maxReleasesPerFrame: 8
   killPush: 6
   corpseShotPush: 2.5
   explosionPush: 9
@@ -1149,7 +1150,7 @@ MonoBehaviour:
   keepVelocity: 1
   jointLimitScale: 1.5
   limbAngularDamping: 0.05
-  hullCorpses: 1
+  hullCorpses: 0
   ccdSmallBonesOnly: 1
   smallBoneMass: 1.5
   corpseSolverIterations: 4

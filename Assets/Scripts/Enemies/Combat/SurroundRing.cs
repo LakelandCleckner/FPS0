@@ -40,11 +40,26 @@ namespace Combat.Enemies
         public float FlankRange => flankRange;
         public float MaxLeadTime => maxLeadTime;
 
+        // The enabled ring, so enemies don't search the scene for it on spawn
+        public static SurroundRing Active { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Active = null;
+
         // Player's flat velocity, smoothed
         public Vector3 Velocity { get; private set; }
         private Vector3 lastPosition;
 
-        private void OnEnable() => lastPosition = transform.position;
+        private void OnEnable()
+        {
+            Active = this;
+            lastPosition = transform.position;
+        }
+
+        private void OnDisable()
+        {
+            if (Active == this) Active = null;
+        }
 
         private void Update()
         {

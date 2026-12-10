@@ -208,6 +208,7 @@ namespace Combat.AI.EditorTools
             EditorGUILayout.PropertyField(so.FindProperty("topUp"));
             EditorGUILayout.PropertyField(so.FindProperty("alertOnSpawn"));
             EditorGUILayout.PropertyField(so.FindProperty("spawnsPerFrame"));
+            EditorGUILayout.PropertyField(so.FindProperty("prewarmHeadroom"), new GUIContent("Prewarm headroom", "A fill prewarms the pool to target + the body's Max Corpses + this."));
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.PrefixLabel("Spawn ring (m)");
@@ -513,6 +514,7 @@ namespace Combat.AI.EditorTools
             EditorGUILayout.LabelField("Alive", stress.Filling ? $"{stress.Alive} / {stress.target} (filling)" : $"{stress.Alive} / {stress.target}");
             EditorGUILayout.LabelField("Spawned / killed", $"{stress.Spawned} / {stress.Killed}");
             EditorGUILayout.LabelField("Corpses / brains", $"{EnemyRagdoll.CorpseCount} / {EnemyBrain.Active.Count}");
+            if (stress.PoolCounts(out int poolFree, out int poolTotal)) EditorGUILayout.LabelField(new GUIContent("Pool free / total", "Total going up mid-run means the pool ran dry and made new enemies."), new GUIContent($"{poolFree} / {poolTotal}"));
             EditorGUILayout.LabelField("Window", $"{s.Seconds:0.0} s, {s.Frames} frames");
 
             var old = GUI.contentColor;

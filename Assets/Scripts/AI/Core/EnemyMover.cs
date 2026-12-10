@@ -34,7 +34,7 @@ namespace Combat.AI
         private CombatantStats stats;
         private EnemyDefinitionApplier definition;
         private EnemyMeleeAttack melee;
-        private SurroundRing ring;
+        private static SurroundRing ring => SurroundRing.Active;
 
         private ITarget currentTarget;
         private bool shouldMove;
@@ -102,11 +102,7 @@ namespace Combat.AI
             defaultPriority = nav.avoidancePriority;
         }
 
-        private void Start()
-        {
-            ring = FindFirstObjectByType<SurroundRing>();
-            PushMovementBases();
-        }
+        private void Start() => PushMovementBases();
 
         private void OnEnable()
         {
