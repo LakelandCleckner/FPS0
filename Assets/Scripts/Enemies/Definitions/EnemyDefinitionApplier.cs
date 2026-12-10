@@ -370,6 +370,9 @@ namespace Combat.Enemies
             foreach (var so in arch.deathEffects) if (so != null) deathEffects.Add(so);
             for (int i = 0; i < layers.Count; i++)
                 foreach (var so in layers[i].deathEffects) if (so != null) deathEffects.Add(so);
+            if (deathEffects.Count == 0) return;
+            var ctx = new DeathEffectContext(transform.position, stats, resolver);
+            for (int i = 0; i < deathEffects.Count; i++) deathEffects[i].Prewarm(ctx);
         }
 
         // ---- shield ----

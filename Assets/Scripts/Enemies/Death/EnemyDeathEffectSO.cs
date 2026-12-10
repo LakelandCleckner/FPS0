@@ -131,6 +131,9 @@ namespace Combat.Enemies
 
         public abstract void Trigger(in DeathEffectContext ctx);
 
+        // Readies pooled visuals when an enemy carrying this is set up, so its first burst doesn't instantiate.
+        public virtual void Prewarm(in DeathEffectContext ctx) { }
+
         // The enemy's element when Use Enemy Element is on and it has one, else the authored type.
         protected DamageTypeSO ElementFor(in DeathEffectContext ctx, DamageTypeSO own)
         {

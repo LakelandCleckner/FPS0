@@ -56,6 +56,8 @@ namespace Combat.Enemies
         public float vfxReferenceRadius = 0f;
         [Tooltip("Recolour the VFX to the damage type's colour.")]
         public bool tintVfx = true;
+        [Tooltip("VFX made ahead of time per tint, the first time an enemy carrying this blast is set up. 0 = none.")]
+        [Min(0)] public int vfxPrewarm = 64;
 
         private ApplyStatusHitEffect statusEffect;
         private StatusSO statusFor;
@@ -72,8 +74,24 @@ namespace Combat.Enemies
         private int slotFrame = -1;
         private int slotsUsed;
 
+        // Blast and tint pairs whose VFX are already warmed this session
+        private static readonly HashSet<(DeathBlastSO, Color)> warmed = new HashSet<(DeathBlastSO, Color)>();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => detonating = 0;
+        private static void ResetStatics()
+        {
+            detonating = 0;
+            warmed.Clear();
+        }
+
+        // Warms the VFX in the tint this enemy's blast will use, once per blast and tint
+        public override void Prewarm(in DeathEffectContext ctx)
+        {
+            if (blastVfx == null || vfxPrewarm <= 0) return;
+            Color tint = VfxTintFor(ElementFor(ctx, damage.type));
+            if (!warmed.Add((this, tint))) return;
+            VfxPool.Prewarm(blastVfx, tint, vfxPrewarm);
+        }
 
         // True when this blast may detonate this frame; counts the detonation
         public bool TakeDetonationSlot()
@@ -154,13 +172,17 @@ namespace Combat.Enemies
         private void SpawnVfx(Vector3 c, DamageTypeSO type)
         {
             if (blastVfx == null) { BlastPlaceholderVfx.Spawn(c, radius, vfxLifetime, ColorFor(type)); return; }
-            // Pooled per tint, so each instance is built and tinted once; tint only reads hue and saturation, so alpha 1 changes nothing
-            Color tint = Color.clear;
-            if (tintVfx && overrideColor) tint = new Color(color.r, color.g, color.b, 1f);
-            else if (tintVfx && type != null) tint = new Color(type.color.r, type.color.g, type.color.b, 1f);
             float scale = vfxReferenceRadius > 0f ? radius / vfxReferenceRadius : 1f;
             float life = vfxLifetime > 0f ? Mathf.Max(vfxLifetime, 2f) : 0f;
-            VfxPool.Spawn(blastVfx, c, Quaternion.identity, null, tint, life, scale);
+            VfxPool.Spawn(blastVfx, c, Quaternion.identity, null, VfxTintFor(type), life, scale);
+        }
+
+        // Pooled per tint, so each instance is built and tinted once; tint only reads hue and saturation, so alpha 1 changes nothing
+        private Color VfxTintFor(DamageTypeSO type)
+        {
+            if (tintVfx && overrideColor) return new Color(color.r, color.g, color.b, 1f);
+            if (tintVfx && type != null) return new Color(type.color.r, type.color.g, type.color.b, 1f);
+            return Color.clear;
         }
     }
 }

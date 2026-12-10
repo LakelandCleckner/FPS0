@@ -6,23 +6,15 @@ using Combat.Core;
 
 namespace Combat.Feedback
 {
-    // Pools floating damage numbers. Diablo-style RELATIVE sizing: a number's
-    // size comes from its log-distance to the decaying DamageMagnitudeReference,
-    // so the biggest recent hits pop and chip damage recedes, recalibrating as
-    // the player's damage range shifts. Lifetime scales with that same relative
-    // magnitude (bigger = lingers longer), and bigger numbers rise slower so
-    // they hang near the enemy. Size/lifetime/rise all locked at spawn.
-    //
-    // Font, style (bold=crit, italic=debuff), and color gradient come from the
-    // DamageTypeSO's 2x2 (crit x debuff) state — so each type owns its own look
-    // and modifier states.
+    // Pools floating damage numbers; size, lifetime and rise come from the hit relative to recent damage, the look from its damage type.
     public class DamageNumberPool : MonoBehaviour
     {
         public static DamageNumberPool Instance { get; private set; }
 
         [Header("Prefab & Pool")]
         [SerializeField] private DamageNumber numberPrefab;
-        [SerializeField] private int initialSize = 40;
+        [Tooltip("Numbers made at scene start, so a big chain of kills doesn't create them mid-fight.")]
+        [SerializeField] private int poolSize = 150;
 
         [Header("Relative Sizing")]
         [Tooltip("Log-distance from the reference that maps to the SMALLEST size.")]
@@ -60,7 +52,7 @@ namespace Combat.Feedback
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            for (int i = 0; i < initialSize; i++)
+            for (int i = 0; i < poolSize; i++)
                 available.Enqueue(CreateOne());
         }
 
