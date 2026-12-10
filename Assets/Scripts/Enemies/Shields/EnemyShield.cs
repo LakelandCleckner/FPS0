@@ -41,6 +41,7 @@ namespace Combat.Enemies
             CurrentShield = MaxShield;
             lastHit = -999f;
             enabled = so != null;
+            if (so != null && so.breakEffect != null) so.breakEffect.Prewarm(new DeathEffectContext(transform.position, stats, hitResolver));
             if (so != null) Raised?.Invoke();
         }
 

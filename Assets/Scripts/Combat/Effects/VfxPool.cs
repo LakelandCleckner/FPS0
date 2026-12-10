@@ -40,22 +40,7 @@ namespace Combat.Effects
             if (free.TryGetValue((prefab, tint, colorize), out var stack))
                 while (stack.Count > 0 && inst == null) inst = stack.Pop();
 
-            if (inst == null)
-            {
-                var go = Object.Instantiate(prefab, root);
-                inst = go.AddComponent<VfxInstance>();
-                inst.Prefab = prefab;
-                inst.Tint = tint;
-                inst.Colorize = colorize;
-                inst.BaseScale = prefab.transform.localScale;
-                if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
-                // Effects never need shadows
-                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
-            }
+            if (inst == null) inst = Create(prefab, tint, colorize);
 
             var t = inst.transform;
             t.SetParent(parent != null ? parent : root, false);
@@ -68,6 +53,42 @@ namespace Combat.Effects
             inst.ReleaseAt = lifetime > 0f ? Time.time + lifetime : 0f;
             if (lifetime > 0f && !inst.Timed) { inst.Timed = true; timed.Add(inst); }
             return inst.gameObject;
+        }
+
+        // Tops this prefab and tint's free instances up to count, so a first burst doesn't instantiate mid-fight.
+        public static void Prewarm(GameObject prefab, Color tint, int count, bool colorize = false)
+        {
+            if (prefab == null || Quitting || count <= 0) return;
+            EnsureRoot();
+
+            if (tint.a <= 0f) { tint = Color.clear; colorize = false; }
+            var key = (prefab, tint, colorize);
+            if (!free.TryGetValue(key, out var stack)) free[key] = stack = new Stack<VfxInstance>();
+            while (stack.Count < count)
+            {
+                var inst = Create(prefab, tint, colorize);
+                inst.gameObject.SetActive(false);
+                stack.Push(inst);
+            }
+        }
+
+        // A new tinted instance under the pool root, shadows off
+        private static VfxInstance Create(GameObject prefab, Color tint, bool colorize)
+        {
+            var go = Object.Instantiate(prefab, root);
+            var inst = go.AddComponent<VfxInstance>();
+            inst.Prefab = prefab;
+            inst.Tint = tint;
+            inst.Colorize = colorize;
+            inst.BaseScale = prefab.transform.localScale;
+            if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
+            // Effects never need shadows
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            return inst;
         }
 
         // Returns an instance to its pool. Safe on null and on objects the pool didn't spawn.
