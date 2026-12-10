@@ -1991,7 +1991,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   numberPrefab: {fileID: 2466264021000554336, guid: 6438e50567a28854ab76315135ce477a, type: 3}
-  initialSize: 40
+  poolSize: 150
   minLogDistance: -2
   maxLogDistance: 2
   minSize: 2.5
@@ -2494,11 +2494,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f2c9b06762f633b4b92f84a50350aadc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  archetype: {fileID: 11400000, guid: 8fa0625f1cf517c419a1a444cfe9843d, type: 2}
+  archetype: {fileID: 11400000, guid: 3027274360ff4b568578412019dacbe0, type: 2}
   layer: {fileID: 11400000, guid: ddae06a6d5af5f5418180300f7030039, type: 2}
   target: 0
   topUp: 1
   spawnsPerFrame: 10
+  prewarmHeadroom: 50
   minRadius: 25
   maxRadius: 60
   alertOnSpawn: 1
