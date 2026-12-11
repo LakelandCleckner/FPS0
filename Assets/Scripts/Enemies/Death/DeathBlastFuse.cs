@@ -10,6 +10,7 @@ namespace Combat.Enemies
         private static readonly Stack<DeathBlastFuse> pool = new Stack<DeathBlastFuse>();
         // Fuses made by Prewarm so far; a later prewarm only adds the difference
         private static int warmedTo;
+        public static int Warmed => warmedTo;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

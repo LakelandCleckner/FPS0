@@ -4,6 +4,7 @@ using UnityEngine;
 using Combat.Core;
 using Combat.Effects;
 using Combat.Hazards;
+using Combat.Loading;
 using Combat.Stats;
 using Combat.Status;
 using Combat.Info;
@@ -88,11 +89,20 @@ namespace Combat.Enemies
         public override void Prewarm(in DeathEffectContext ctx)
         {
             if (vfxPrewarm <= 0) return;
-            DeathBlastFuse.Prewarm(vfxPrewarm);
+            int count = SceneWarmup.Scaled(vfxPrewarm);
+            DeathBlastFuse.Prewarm(count);
             if (blastVfx == null) return;
             Color tint = VfxTintFor(ElementFor(ctx, damage.type));
             if (!warmed.Add((this, tint))) return;
-            VfxPool.Prewarm(blastVfx, tint, vfxPrewarm);
+            VfxPool.Prewarm(blastVfx, tint, count);
+        }
+
+        public override void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement)
+        {
+            if (vfxPrewarm <= 0) return;
+            plan.AddFuses(vfxPrewarm);
+            var type = useEnemyElement && enemyElement != null ? enemyElement : damage.type;
+            plan.AddVfx("Blasts", blastVfx, VfxTintFor(type), vfxPrewarm);
         }
 
         // True when this blast may detonate this frame; counts the detonation

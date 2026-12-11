@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
 using Combat.Effects;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -69,8 +70,8 @@ namespace Combat.Enemies
             if (!Application.isPlaying || d == null) return;
             Color tint = d.tintVfx ? d.Color : Color.clear;
             if (!warmed.Add((d, tint))) return;
-            if (d.shellVfx != null && d.shellPrewarm > 0) VfxPool.Prewarm(d.shellVfx, tint, d.shellPrewarm, d.colorizeVfx);
-            if (d.hitVfx != null && d.hitVfxPrewarm > 0) VfxPool.Prewarm(d.hitVfx, tint, d.hitVfxPrewarm, d.colorizeVfx);
+            if (d.shellVfx != null && d.shellPrewarm > 0) VfxPool.Prewarm(d.shellVfx, tint, SceneWarmup.Scaled(d.shellPrewarm), d.colorizeVfx);
+            if (d.hitVfx != null && d.hitVfxPrewarm > 0) VfxPool.Prewarm(d.hitVfx, tint, SceneWarmup.Scaled(d.hitVfxPrewarm), d.colorizeVfx);
         }
 
         private void OnDestroy()

@@ -68,6 +68,19 @@ namespace Combat.Loot
             while (stack.Count < count) stack.Push(Create(prefab.gameObject));
         }
 
+        // Free instances of one prefab, and one more of them, for the loading screen's warm-up
+        public static int FreeOf(Component prefab)
+        {
+            EnsureRoot();
+            return StackFor(prefab.gameObject).Count;
+        }
+
+        public static void AddFree(Component prefab)
+        {
+            EnsureRoot();
+            StackFor(prefab.gameObject).Push(Create(prefab.gameObject));
+        }
+
         // Made under the inactive root, so nothing runs until it is taken out
         private static GameObject Create(GameObject prefab)
         {

@@ -1,21 +1,23 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
+using Combat.Loading;
 using Combat.Saving;
 
 namespace Combat.Runs
 {
-    // Scene changes behind a black fade. Saves right before loading; a failed save cancels the load.
+    // Scene changes behind the loading screen: saves, loads, then warms the new scene's pools. A failed save cancels the load.
     // Made on first use and kept across loads.
     public class SceneLoader : MonoBehaviour
     {
         private const float FadeOut = 0.35f;
         private const float FadeIn = 0.35f;
+        // Share of the bar the scene load takes; the warm-up fills the rest
+        private const float LoadShare = 0.3f;
 
         private static SceneLoader instance;
 
-        private CanvasGroup cover;
+        private LoadingScreen screen;
         private readonly object lockOwner = new object();
 
         public static bool Busy { get; private set; }
@@ -32,7 +34,7 @@ namespace Combat.Runs
             }
             var loader = Instance();
             Busy = true;
-            if (cut) loader.SetCover(1f);
+            if (cut) loader.screen.SetCover(1f);
             loader.StartCoroutine(loader.Load(scene, cut));
             return true;
         }
@@ -43,24 +45,8 @@ namespace Combat.Runs
             var go = new GameObject("[SceneLoader]");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<SceneLoader>();
-            instance.Build();
+            instance.screen = go.AddComponent<LoadingScreen>();
             return instance;
-        }
-
-        private void Build()
-        {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 32000;
-            var black = new GameObject("Black", typeof(RectTransform)).AddComponent<Image>();
-            black.transform.SetParent(transform, false);
-            black.color = Color.black;
-            var rt = black.rectTransform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            cover = gameObject.AddComponent<CanvasGroup>();
-            SetCover(0f);
         }
 
         private IEnumerator Load(string scene, bool cut)
@@ -68,8 +54,9 @@ namespace Combat.Runs
             var input = PlayerInputRouter.Local;
             if (input != null) input.PushLock(lockOwner);
 
-            if (cut) yield return null;
-            else yield return Fade(1f, FadeOut);
+            if (!cut) yield return screen.Fade(1f, FadeOut);
+            screen.Show("Saving", 0f);
+            yield return null;
 
             var save = SaveManager.Active;
             if (save != null && !save.SaveNow())
@@ -77,36 +64,57 @@ namespace Combat.Runs
                 Debug.LogWarning($"[SceneLoader] Save failed; not loading '{scene}' so nothing is lost.");
                 RunLaunch.Clear();
                 if (input != null) input.PopLock(lockOwner);
-                yield return Fade(0f, FadeIn);
+                screen.Hide();
+                yield return screen.Fade(0f, FadeIn);
                 Busy = false;
                 yield break;
             }
 
+            SceneWarmup.Begin();
             var op = SceneManager.LoadSceneAsync(scene);
-            while (!op.isDone) yield return null;
-            // A launched run starts one frame after Start; stay black through it.
-            yield return null;
-            yield return null;
-
-            Busy = false;
-            yield return Fade(0f, FadeIn);
-        }
-
-        private IEnumerator Fade(float to, float duration)
-        {
-            float from = cover.alpha;
-            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            while (!op.isDone)
             {
-                SetCover(Mathf.Lerp(from, to, t / duration));
+                // Unity reports 0.9 once loaded, then activates the scene in one go
+                float p = Mathf.Clamp01(op.progress / 0.9f);
+                screen.Show(p < 1f ? $"Loading {scene} {p * 100f:0}%" : $"Starting {scene}", p * LoadShare);
                 yield return null;
             }
-            SetCover(to);
+            yield return Warm(null, LoadShare);
         }
 
-        private void SetCover(float alpha)
+        // Played straight from a scene with something to warm (Dungeon, StressTest): no load, just the warm-up.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void WarmFirstScene()
         {
-            cover.alpha = alpha;
-            cover.blocksRaycasts = alpha > 0f;
+            var plan = SceneWarmup.Collect();
+            if (plan.Empty) return;
+            var loader = Instance();
+            Busy = true;
+            SceneWarmup.Begin();
+            loader.screen.SetCover(1f);
+            loader.StartCoroutine(loader.Warm(plan, 0f));
+        }
+
+        // Warms the loaded scene with the player held still, then shows it. Null plan = collect it here.
+        private IEnumerator Warm(WarmupPlan plan, float from)
+        {
+            var input = PlayerInputRouter.Local;
+            if (input != null) input.PushLock(lockOwner);
+            screen.Show("Starting " + SceneManager.GetActiveScene().name, from);
+            // Every Start has run by the next frame
+            yield return null;
+
+            yield return SceneWarmup.Run(plan ?? SceneWarmup.Collect(), screen, from);
+            SceneWarmup.End();
+
+            // A launched run starts once the warm-up ends; stay black through it.
+            yield return null;
+            yield return null;
+
+            if (input != null) input.PopLock(lockOwner);
+            Busy = false;
+            screen.Hide();
+            yield return screen.Fade(0f, FadeIn);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
