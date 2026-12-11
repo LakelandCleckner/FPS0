@@ -56,7 +56,7 @@ namespace Combat.Enemies
         public float vfxReferenceRadius = 0f;
         [Tooltip("Recolour the VFX to the damage type's colour.")]
         public bool tintVfx = true;
-        [Tooltip("VFX made ahead of time per tint, the first time an enemy carrying this blast is set up. 0 = none.")]
+        [Tooltip("VFX made ahead of time per tint, and fuses shared by all blasts, the first time an enemy carrying this blast is set up. 0 = none.")]
         [Min(0)] public int vfxPrewarm = 256;
 
         private ApplyStatusHitEffect statusEffect;
@@ -84,10 +84,12 @@ namespace Combat.Enemies
             warmed.Clear();
         }
 
-        // Warms the VFX in the tint this enemy's blast will use, once per blast and tint
+        // Warms the fuses, and the VFX in the tint this enemy's blast will use, once per blast and tint
         public override void Prewarm(in DeathEffectContext ctx)
         {
-            if (blastVfx == null || vfxPrewarm <= 0) return;
+            if (vfxPrewarm <= 0) return;
+            DeathBlastFuse.Prewarm(vfxPrewarm);
+            if (blastVfx == null) return;
             Color tint = VfxTintFor(ElementFor(ctx, damage.type));
             if (!warmed.Add((this, tint))) return;
             VfxPool.Prewarm(blastVfx, tint, vfxPrewarm);
