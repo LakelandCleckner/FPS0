@@ -64,6 +64,7 @@ namespace Combat.Status
 
         private void Update()
         {
+            using var marker = Combat.AI.AIProfiling.StatusVfx.Auto();
             if (status.auraScalesWithStacks) Refresh();
             if (status.fadeOutTime > 0f && receiver != null)
             {

@@ -17,6 +17,23 @@ namespace Combat.Hazards
         private static Collider[] overlap = new Collider[128];
         private static readonly HashSet<object> seen = new HashSet<object>();
 
+        // Collider to its enemy hitbox, misses included; hitboxes are authored on the prefabs, so a live collider's answer never changes
+        private const int HitboxCacheLimit = 8192;
+        private static readonly Dictionary<Collider, EnemyHitbox> hitboxOf = new Dictionary<Collider, EnemyHitbox>(512);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => hitboxOf.Clear();
+
+        private static EnemyHitbox HitboxOf(Collider col)
+        {
+            if (hitboxOf.TryGetValue(col, out var hb)) return hb;
+            // Destroyed colliders stay as keys; the limit bounds that
+            if (hitboxOf.Count >= HitboxCacheLimit) hitboxOf.Clear();
+            hb = col.GetComponentInParent<EnemyHitbox>();
+            hitboxOf[col] = hb;
+            return hb;
+        }
+
         // Everyone in a sphere. A zero mask skips that side. Exclude is usually the effect's owner.
         // Accept filters per collider, so one stray limb outside an area can't drop the whole body.
         public static void InSphere(Vector3 centre, float radius, int playerMask, int enemyMask, ICombatant exclude,
@@ -39,27 +56,32 @@ namespace Combat.Hazards
                 var col = overlap[i];
                 if (col == null) continue;
                 int bit = 1 << col.gameObject.layer;
-                Vector3 point = col.ClosestPoint(centre);
-                if (accept != null && !accept(point)) continue;
 
+                // Owner first, so the other colliders of a body already found skip the closest point and accept checks
                 if ((playerMask & bit) != 0)
                 {
                     var hurt = col.GetComponentInParent<PlayerHurtbox>();
                     if (hurt != null)
                     {
                         var t = hurt.Target;
-                        if (t != null && t != exclude && !t.IsDying && seen.Add(hurt))
-                            results.Add(new Target { Combatant = t, Hurtbox = hurt, Point = point });
+                        if (t == null || t == exclude || t.IsDying || seen.Contains(hurt)) continue;
+                        Vector3 p = col.ClosestPoint(centre);
+                        if (accept != null && !accept(p)) continue;
+                        seen.Add(hurt);
+                        results.Add(new Target { Combatant = t, Hurtbox = hurt, Point = p });
                         continue;
                     }
                 }
 
                 if ((enemyMask & bit) != 0)
                 {
-                    var hb = col.GetComponentInParent<EnemyHitbox>();
+                    var hb = HitboxOf(col);
                     if (hb == null || hb.combatant == null) continue;
                     ICombatant c = hb.combatant;
-                    if (c == exclude || c.IsDying || !seen.Add(c)) continue;
+                    if (c == exclude || c.IsDying || seen.Contains(c)) continue;
+                    Vector3 point = col.ClosestPoint(centre);
+                    if (accept != null && !accept(point)) continue;
+                    seen.Add(c);
                     results.Add(new Target { Combatant = c, Point = point });
                 }
             }

@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43cad185cacbc0d4892083090f3731fe, type: 3}
+  m_Name: StressSuite
+  m_EditorClassIdentifier: 
+  settleSeconds: 5
+  measureSeconds: 10
+  weapon: {fileID: 11400000, guid: 55d65e0a6948491399fb432581723b98, type: 2}
+  steps:
+  - run: 0
+    enemies: 0
+    layer: {fileID: 0}
+    topUp: 0
+    player: 0
+  - run: 1
+    enemies: 50
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 2
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 3
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 0
+    player: 1
+  - run: 4
+    enemies: 50
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+  - run: 5
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+  - run: 6
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+  - run: 7
+    enemies: 100
+    layer: {fileID: 11400000, guid: 94ee5400543c4ce09bb00e418f77698e, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+  - run: 8
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: 2c3506ec21153694b9dc51e7df2a289d, type: 2}
+    weapon: {fileID: 0}
+  - run: 9
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: 46a0959a9a044873a636c58474f5db30, type: 2}
+    weapon: {fileID: 0}
+  - run: 10
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: 1088f9e4dc5046fca51cf01453c4ee08, type: 2}
+    weapon: {fileID: 0}
+  - run: 11
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: d796eba52a3c6c54d87d12cc358c04cb, type: 2}
+    weapon: {fileID: 0}
+  - run: 12
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: c7540b71143b4cb8a524dc4bbd10cb16, type: 2}
+    weapon: {fileID: 0}
+  - run: 13
+    enemies: 100
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: 00935cade343416da63767f055416c3c, type: 2}
+    weapon: {fileID: 0}
+  - run: 14
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 1
+    player: 0
+    measureSeconds: 15
+    mixLayers: []
+    statuses:
+    - {fileID: 11400000, guid: 2c3506ec21153694b9dc51e7df2a289d, type: 2}
+    - {fileID: 11400000, guid: 46a0959a9a044873a636c58474f5db30, type: 2}
+    - {fileID: 11400000, guid: 1088f9e4dc5046fca51cf01453c4ee08, type: 2}
+    - {fileID: 11400000, guid: d796eba52a3c6c54d87d12cc358c04cb, type: 2}
+    - {fileID: 11400000, guid: c7540b71143b4cb8a524dc4bbd10cb16, type: 2}
+    weapon: {fileID: 0}
+  - run: 15
+    enemies: 100
+    layer: {fileID: 11400000, guid: ddae06a6d5af5f5418180300f7030039, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers: []
+    statuses: []
+    weapon: {fileID: 11400000, guid: 55d65e0a6948491399fb432581723b98, type: 2}
+  - run: 16
+    enemies: 100
+    layer: {fileID: 11400000, guid: 60f7113de6432724c8f42d477b5b38a3, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers: []
+    statuses: []
+    weapon: {fileID: 11400000, guid: e505058aeb244e4da1b1b05f65f3465b, type: 2}
+  - run: 17
+    enemies: 100
+    layer: {fileID: 11400000, guid: 7de44570bd949224f92221a4831f22e7, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers: []
+    statuses: []
+    weapon: {fileID: 11400000, guid: 3b5a146af88a4df5a6173bd43da427be, type: 2}
+  - run: 18
+    enemies: 100
+    layer: {fileID: 11400000, guid: 58ec003c204f62646a7fa3dfa451cd59, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers: []
+    statuses: []
+    weapon: {fileID: 11400000, guid: 99683d43d1834f638a6074e9fec46a61, type: 2}
+  - run: 19
+    enemies: 100
+    layer: {fileID: 11400000, guid: 49103b2097c824d44b36a48546591ab7, type: 2}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers: []
+    statuses: []
+    weapon: {fileID: 11400000, guid: e14a17528b7a46ff8e811f08744c4399, type: 2}
+  - run: 20
+    enemies: 200
+    layer: {fileID: 0}
+    topUp: 1
+    player: 2
+    measureSeconds: 30
+    mixLayers:
+    - {fileID: 11400000, guid: ddae06a6d5af5f5418180300f7030039, type: 2}
+    - {fileID: 11400000, guid: 60f7113de6432724c8f42d477b5b38a3, type: 2}
+    - {fileID: 11400000, guid: 7de44570bd949224f92221a4831f22e7, type: 2}
+    - {fileID: 11400000, guid: 58ec003c204f62646a7fa3dfa451cd59, type: 2}
+    - {fileID: 11400000, guid: 49103b2097c824d44b36a48546591ab7, type: 2}
+    statuses: []
+    weapon: {fileID: 11400000, guid: 55d65e0a6948491399fb432581723b98, type: 2}

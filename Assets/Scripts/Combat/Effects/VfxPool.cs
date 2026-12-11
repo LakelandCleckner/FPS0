@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 namespace Combat.Effects
 {
@@ -9,7 +11,11 @@ namespace Combat.Effects
         private static readonly Dictionary<(GameObject, Color, bool), Stack<VfxInstance>> free = new Dictionary<(GameObject, Color, bool), Stack<VfxInstance>>();
         private static readonly List<VfxInstance> timed = new List<VfxInstance>(32);
         private static readonly List<VfxInstance> pending = new List<VfxInstance>(8);
+        // Instances made per prefab and tint, for the mid-fight create warning
+        private static readonly Dictionary<(GameObject, Color, bool), int> made = new Dictionary<(GameObject, Color, bool), int>();
         private static Transform root;
+
+        private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.VfxPool.Create");
 
         // True while play mode or the app is shutting down; pooled objects may already be destroyed
         public static bool Quitting { get; private set; }
@@ -20,6 +26,7 @@ namespace Combat.Effects
             free.Clear();
             timed.Clear();
             pending.Clear();
+            made.Clear();
             root = null;
             Quitting = false;
             Application.quitting -= OnQuitting;
@@ -42,19 +49,8 @@ namespace Combat.Effects
 
             if (inst == null)
             {
-                var go = Object.Instantiate(prefab, root);
-                inst = go.AddComponent<VfxInstance>();
-                inst.Prefab = prefab;
-                inst.Tint = tint;
-                inst.Colorize = colorize;
-                inst.BaseScale = prefab.transform.localScale;
-                if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
-                // Effects never need shadows
-                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
+                inst = Create(prefab, tint, colorize);
+                WarnMidFight(prefab, tint, colorize);
             }
 
             var t = inst.transform;
@@ -68,6 +64,67 @@ namespace Combat.Effects
             inst.ReleaseAt = lifetime > 0f ? Time.time + lifetime : 0f;
             if (lifetime > 0f && !inst.Timed) { inst.Timed = true; timed.Add(inst); }
             return inst.gameObject;
+        }
+
+        // Tops this prefab and tint's free instances up to count, so a first burst doesn't instantiate mid-fight.
+        public static void Prewarm(GameObject prefab, Color tint, int count, bool colorize = false)
+        {
+            if (prefab == null || Quitting || count <= 0) return;
+            EnsureRoot();
+
+            if (tint.a <= 0f) { tint = Color.clear; colorize = false; }
+            var key = (prefab, tint, colorize);
+            if (!free.TryGetValue(key, out var stack)) free[key] = stack = new Stack<VfxInstance>();
+            while (stack.Count < count)
+            {
+                var inst = Create(prefab, tint, colorize);
+                inst.gameObject.SetActive(false);
+                stack.Push(inst);
+            }
+        }
+
+        // Names the effect and tint whose free stack ran dry, with how many of that pool are out
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private static void WarnMidFight(GameObject prefab, Color tint, bool colorize)
+        {
+            var key = (prefab, tint, colorize);
+            made.TryGetValue(key, out int total);
+            int freeCount = free.TryGetValue(key, out var stack) ? stack.Count : 0;
+            string tintName = tint.a > 0f ? "#" + ColorUtility.ToHtmlStringRGB(tint) : "none";
+            Debug.LogWarning("[VfxPool] Created " + prefab.name + " mid-fight (tint " + tintName + (colorize ? ", colorized" : "")
+                             + "): " + (total - freeCount) + " in use of " + total + " made, " + timed.Count + " timed overall");
+        }
+
+        // A new tinted instance under the pool root, shadows off
+        private static VfxInstance Create(GameObject prefab, Color tint, bool colorize)
+        {
+            var key = (prefab, tint, colorize);
+            made.TryGetValue(key, out int n);
+            made[key] = n + 1;
+            using var _ = CreateMarker.Auto();
+            // Prefab name as a child sample, so a capture shows which effect grew its pool
+            Profiler.BeginSample(prefab.name);
+            var inst = CreateInstance(prefab, tint, colorize);
+            Profiler.EndSample();
+            return inst;
+        }
+
+        private static VfxInstance CreateInstance(GameObject prefab, Color tint, bool colorize)
+        {
+            var go = Object.Instantiate(prefab, root);
+            var inst = go.AddComponent<VfxInstance>();
+            inst.Prefab = prefab;
+            inst.Tint = tint;
+            inst.Colorize = colorize;
+            inst.BaseScale = prefab.transform.localScale;
+            if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
+            // Effects never need shadows
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            return inst;
         }
 
         // Returns an instance to its pool. Safe on null and on objects the pool didn't spawn.
@@ -89,7 +146,8 @@ namespace Combat.Effects
 
         private static void ReleaseInstance(VfxInstance inst)
         {
-            if (inst == null || !inst.gameObject.activeSelf) return;
+            // Already free = inactive under the pool root; a hidden instance still parented elsewhere is released
+            if (inst == null || !inst.gameObject.activeSelf && inst.transform.parent == root) return;
             inst.gameObject.SetActive(false);
             inst.transform.SetParent(root, false);
             var key = (inst.Prefab, inst.Tint, inst.Colorize);

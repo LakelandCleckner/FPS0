@@ -46,6 +46,7 @@ namespace Combat.Sources
             if (wielder == null)
                 wielder = GetComponentInParent<CombatantStats>();
             Rebuild();
+            TracerVfx.Prewarm(BaseDamageType);
         }
 
         public void Rebuild()
