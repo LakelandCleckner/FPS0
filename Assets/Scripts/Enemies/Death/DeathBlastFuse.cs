@@ -8,6 +8,15 @@ namespace Combat.Enemies
     public class DeathBlastFuse : MonoBehaviour
     {
         private static readonly Stack<DeathBlastFuse> pool = new Stack<DeathBlastFuse>();
+        // Fuses made by Prewarm so far; a later prewarm only adds the difference
+        private static int warmedTo;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            pool.Clear();
+            warmedTo = 0;
+        }
 
         private DeathBlastSO blast;
         private DeathEffectContext ctx;
@@ -22,21 +31,38 @@ namespace Combat.Enemies
         {
             DeathBlastFuse f = null;
             while (pool.Count > 0 && f == null) f = pool.Pop();
-            if (f == null)
-            {
-                f = new GameObject("DeathBlastFuse").AddComponent<DeathBlastFuse>();
-                f.block = new MaterialPropertyBlock();
-                f.shape = HazardTargets.MakeShape(PrimitiveType.Sphere, "Warning", f.transform);
-            }
+            if (f == null) f = Create();
+            // Warning sphere only made for blasts that show one
+            if (so.showWarning && f.shape == null) f.shape = HazardTargets.MakeShape(PrimitiveType.Sphere, "Warning", f.transform);
             f.blast = so;
             f.ctx = at;
             f.damage = damage;
             f.time = 0f;
             f.duration = duration;
             f.transform.position = at.Position;
-            f.shape.enabled = so.showWarning;
+            if (f.shape != null) f.shape.enabled = so.showWarning;
             f.gameObject.SetActive(true);
             f.Pulse();
+        }
+
+        // Makes free fuses ahead of time, up to the largest count asked for this session
+        public static void Prewarm(int count)
+        {
+            for (; warmedTo < count; warmedTo++)
+            {
+                var f = Create();
+                f.gameObject.SetActive(false);
+                pool.Push(f);
+            }
+        }
+
+        // Kept across scene loads so a warmed pool survives into the next scene
+        private static DeathBlastFuse Create()
+        {
+            var f = new GameObject("DeathBlastFuse").AddComponent<DeathBlastFuse>();
+            DontDestroyOnLoad(f.gameObject);
+            f.block = new MaterialPropertyBlock();
+            return f;
         }
 
         private void Update()
@@ -54,7 +80,7 @@ namespace Combat.Enemies
         // Grows toward the blast radius and flashes faster as it nears zero.
         private void Pulse()
         {
-            if (!shape.enabled) return;
+            if (shape == null || !shape.enabled) return;
             float t = duration > 0f ? Mathf.Clamp01(time / duration) : 1f;
             float flash = 0.5f + 0.5f * Mathf.Sin(time * Mathf.Lerp(10f, 40f, t));
             shape.transform.localScale = Vector3.one * (blast.radius * 2f * Mathf.Lerp(0.2f, 0.5f, t));
