@@ -51,8 +51,26 @@ namespace Combat.Effects
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
+        // Most impact effects warmed per type; enough for the throttled rate over one lifetime
+        private const int MaxImpactPrewarm = 32;
+        // Types whose impact effects are already warmed this session
+        private static readonly HashSet<DamageTypeSO> warmed = new HashSet<DamageTypeSO>();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => instance = null;
+        private static void ResetStatics()
+        {
+            instance = null;
+            warmed.Clear();
+        }
+
+        // Makes the type's impact effects ahead of time, once per type, so the first shots don't instantiate
+        public static void Prewarm(DamageTypeSO type)
+        {
+            if (!Uses(type) || type.hitVfx == null || !Application.isPlaying || !warmed.Add(type)) return;
+            float interval = Mathf.Max(0.02f, type.hitVfxInterval);
+            int count = Mathf.Clamp(Mathf.CeilToInt(type.hitVfxLifetime / interval) + 1, 1, MaxImpactPrewarm);
+            VfxPool.Prewarm(type.hitVfx, type.color, count, type.colorizeVfx);
+        }
 
         // True when this type draws tracers; the tracer then owns the impact effect.
         public static bool Uses(DamageTypeSO type) => type != null && type.tracer && type.tracerSpeed > 0f;

@@ -44,3 +44,4 @@ MonoBehaviour:
   blastVfx: {fileID: 2852749916858317326, guid: 7808f6b25f91dae4f9fe9444281616f3, type: 3}
   vfxReferenceRadius: 0
   tintVfx: 1
+  vfxPrewarm: 128

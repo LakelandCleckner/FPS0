@@ -38,6 +38,8 @@ namespace Combat.Enemies
         public GameObject shellVfx;
         [Tooltip("Gap between the body and the shell (m).")]
         [Min(0f)] public float shellPadding = 0.25f;
+        [Tooltip("Shells made ahead of time per tint, the first time a shield of this kind is set up. 0 = none.")]
+        [Min(0)] public int shellPrewarm = 128;
         [Tooltip("Plays where a shot hits the shield.")]
         public GameObject hitVfx;
         [Min(0.05f)] public float hitVfxLifetime = 1f;
