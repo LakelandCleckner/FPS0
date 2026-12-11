@@ -67,6 +67,10 @@ namespace Combat.Feedback
 
         public void Return(DamageNumber n) => available.Enqueue(n);
 
+        // For the loading screen's warm-up
+        public int FreeCount => available.Count;
+        public void AddFree() => available.Enqueue(CreateOne());
+
         // Adds to this frame's number for the target and type, so many hits on one target in a frame show once
         public void SpawnMerged(object target, Vector3 worldPos, float amount, DamageTypeSO type, bool isDebuffed)
         {

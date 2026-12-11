@@ -64,6 +64,10 @@ namespace Combat.Feedback
             return n;
         }
 
+        // For the loading screen's warm-up
+        public int FreeCount => pool.Count;
+        public void AddFree() => pool.Enqueue(CreateOne());
+
         public void Release(AccumulatorNumber n)
         {
             if (groups.TryGetValue(n.Target, out var group))

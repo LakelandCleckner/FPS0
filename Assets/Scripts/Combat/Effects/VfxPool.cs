@@ -83,6 +83,13 @@ namespace Combat.Effects
             }
         }
 
+        // Free instances of this prefab and tint
+        public static int FreeCount(GameObject prefab, Color tint, bool colorize = false)
+        {
+            if (tint.a <= 0f) { tint = Color.clear; colorize = false; }
+            return free.TryGetValue((prefab, tint, colorize), out var stack) ? stack.Count : 0;
+        }
+
         // Names the effect and tint whose free stack ran dry, with how many of that pool are out
         [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         private static void WarnMidFight(GameObject prefab, Color tint, bool colorize)

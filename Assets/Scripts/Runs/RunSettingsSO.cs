@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loading;
 
 namespace Combat.Runs
 {
@@ -27,6 +28,10 @@ namespace Combat.Runs
         [Min(0f)] public float budgetGrowthPerTier = 0.03f;
         [Tooltip("Room budget never goes above this many times the base budget.")]
         [Min(1f)] public float maxBudgetMultiplier = 3f;
+
+        [Header("Warm-up")]
+        [Tooltip("Most enemies alive at once. Bodies and effects for this many are made behind the loading screen.")]
+        [Min(1)] public int maxEnemies = 60;
 
         [Header("Boss")]
         [Tooltip("Tier layer that makes a boss.")]
@@ -85,6 +90,29 @@ namespace Combat.Runs
             if (pool.Count == 0) return default;
             var arch = pool[Random.Range(0, pool.Count)];
             return new EnemySpawnDef(null, arch, bossTier != null ? new List<EnemyModifierSO> { bossTier } : null);
+        }
+
+        // Max Enemies split over the squad pool by how often each member turns up, plus one of every boss.
+        public void AddWarmup(WarmupPlan plan)
+        {
+            plan.Expect(maxEnemies);
+            plan.AddLootTable(chestLoot);
+
+            if (roomSettings != null)
+            {
+                // Same filter the room generator picks waves from
+                var pool = roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0);
+                foreach (var squad in pool)
+                {
+                    float perEnemy = (float)maxEnemies / (pool.Count * squad.TotalCount);
+                    foreach (var m in squad.members)
+                        if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
+                }
+            }
+
+            var layers = bossTier != null ? new List<EnemyModifierSO> { bossTier } : null;
+            foreach (var b in bosses)
+                if (b != null) plan.AddEnemy(new EnemySpawnDef(null, b, layers), 1, corpses: false);
         }
 
         public float ProgressFor(EnemyRank rank)

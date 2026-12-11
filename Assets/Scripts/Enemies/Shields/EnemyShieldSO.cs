@@ -1,6 +1,7 @@
 using UnityEngine;
 using Combat.Core;
 using Combat.Info;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -56,6 +57,15 @@ namespace Combat.Enemies
         [Range(0f, 1f)] public float flickerBelow = 0.25f;
 
         public Color Color => element != null ? element.color : fallbackColor;
+
+        // Shells, hit effects and the break effect. Carriers = enemies wearing this shield, one shell each.
+        public void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement, int carriers)
+        {
+            Color tint = tintVfx ? Color : Color.clear;
+            plan.AddVfx("Shields", shellVfx, tint, shellPrewarm, colorizeVfx, carriers);
+            plan.AddVfx("Shield hits", hitVfx, tint, hitVfxPrewarm, colorizeVfx);
+            if (breakEffect != null) breakEffect.AddWarmup(plan, enemyElement);
+        }
 
         public void Describe(Describer d)
         {

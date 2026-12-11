@@ -209,6 +209,7 @@ namespace Combat.AI.EditorTools
             EditorGUILayout.PropertyField(so.FindProperty("alertOnSpawn"));
             EditorGUILayout.PropertyField(so.FindProperty("spawnsPerFrame"));
             EditorGUILayout.PropertyField(so.FindProperty("prewarmHeadroom"), new GUIContent("Prewarm headroom", "A fill prewarms the pool to target + the body's Max Corpses + this."));
+            EditorGUILayout.PropertyField(so.FindProperty("warmUpFor"), new GUIContent("Warm up for", "Enemies warmed behind the loading screen on entering the scene, with the archetype and layer above. Set it before play. 0 = none."));
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.PrefixLabel("Spawn ring (m)");

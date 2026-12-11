@@ -3,6 +3,7 @@ using Combat.Core;
 using Combat.Stats;
 using Combat.Status;
 using Combat.Info;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -133,6 +134,9 @@ namespace Combat.Enemies
 
         // Readies pooled visuals when an enemy carrying this is set up, so its first burst doesn't instantiate.
         public virtual void Prewarm(in DeathEffectContext ctx) { }
+
+        // Adds the same visuals to a loading screen warm-up, before any enemy exists. Element = the enemy's, null when none.
+        public virtual void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement) { }
 
         // The enemy's element when Use Enemy Element is on and it has one, else the authored type.
         protected DamageTypeSO ElementFor(in DeathEffectContext ctx, DamageTypeSO own)

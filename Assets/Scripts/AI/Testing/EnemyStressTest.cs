@@ -6,12 +6,13 @@ using UnityEngine;
 using UnityEngine.AI;
 using Combat.AI;
 using Combat.Enemies;
+using Combat.Loading;
 using Combat.Spawning;
 
 namespace Combat.Testing
 {
     // Enemy count stress test: keeps N enemies alive in a ring around the player and records frame and AI cost.
-    public class EnemyStressTest : MonoBehaviour
+    public class EnemyStressTest : MonoBehaviour, IWarmupSource
     {
         [Header("What to spawn")]
         public EnemyArchetypeSO archetype;
@@ -26,6 +27,8 @@ namespace Combat.Testing
         [Min(1)] public int spawnsPerFrame = 10;
         [Tooltip("A fill prewarms the pool to target + the body's Max Corpses + this, for bodies sinking or waiting to go back.")]
         [Min(0)] public int prewarmHeadroom = 50;
+        [Tooltip("Enemies warmed behind the loading screen when the scene starts, with the archetype and layer set then. 0 = none.")]
+        [Min(0)] public int warmUpFor = 200;
 
         [Header("Placement")]
         [Min(0f)] public float minRadius = 25f;
@@ -157,6 +160,13 @@ namespace Combat.Testing
         {
             if (alive.Remove(b)) Killed++;
             parts.Remove(b);
+        }
+
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (warmUpFor <= 0 || archetype == null) return;
+            plan.Expect(warmUpFor);
+            plan.AddEnemy(CurrentDef(), warmUpFor, prewarmHeadroom);
         }
 
         // ---- controls ----
@@ -346,7 +356,7 @@ namespace Combat.Testing
         private void HandleKeys()
         {
             var input = PlayerInputRouter.For(this);
-            if (input == null || !input.DebugEnabled) return;
+            if (input == null || !input.DebugEnabled || SceneWarmup.Pending) return;
             var d = input.Debug;
             if (d.StressSpawn50.WasPressedThisFrame()) SetTarget(50);
             if (d.StressSpawn100.WasPressedThisFrame()) SetTarget(100);
