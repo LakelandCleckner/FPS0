@@ -46,6 +46,7 @@ namespace Combat.Feedback
         private struct Pending { public Vector3 Pos; public float Amount; public DamageTypeSO Type; public bool Debuffed; }
         private readonly List<Pending> pending = new List<Pending>();
         private static readonly ProfilerMarker MergedMarker = new ProfilerMarker("Combat.DamageNumber.Merged");
+        private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.DamageNumber.Create");
         private readonly Dictionary<(object, DamageTypeSO), int> pendingIndex = new Dictionary<(object, DamageTypeSO), int>();
 
         private void Awake()
@@ -58,6 +59,7 @@ namespace Combat.Feedback
 
         private DamageNumber CreateOne()
         {
+            using var _ = CreateMarker.Auto();
             var n = Instantiate(numberPrefab, transform);
             n.gameObject.SetActive(false);
             return n;

@@ -44,6 +44,8 @@ namespace Combat.Enemies
         [Min(0.01f)] public float hitVfxScale = 0.5f;
         [Tooltip("Fewest seconds between hit effects.")]
         [Min(0f)] public float hitVfxInterval = 0.08f;
+        [Tooltip("Hit effects made ahead of time per tint, the first time a shield of this kind is set up. 0 = none.")]
+        [Min(0)] public int hitVfxPrewarm = 64;
         [Tooltip("Tint the shell, hits and pop to the shield colour.")]
         public bool tintVfx = true;
         [Tooltip("Also tint white and grey parts.")]
