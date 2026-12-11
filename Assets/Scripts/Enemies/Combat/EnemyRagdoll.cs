@@ -24,6 +24,8 @@ namespace Combat.Enemies
         [SerializeField] private float sinkTime = 1f;
         [Tooltip("How far the body sinks (m).")]
         [SerializeField] private float sinkDepth = 1.5f;
+        [Tooltip("Most sunk corpses returned to the pool per frame; the rest wait out of sight. 0 = no limit.")]
+        [Min(0)] [SerializeField] private int maxReleasesPerFrame = 8;
 
         [Header("Pushes (velocity change, m/s)")]
         [Tooltip("Killing shot.")]
@@ -49,10 +51,35 @@ namespace Combat.Enemies
         [Tooltip("Corpses keep the mesh-fit HB_Hull colliders instead of the simple bone colliders (test: may jitter where hulls overlap).")]
         [SerializeField] private bool hullCorpses = false;
 
+        [Header("Physics cost")]
+        [Tooltip("Speculative CCD only on bones at or under Small Bone Mass (head, arms); heavier bones go discrete. Off = every bone gets it.")]
+        [SerializeField] private bool ccdSmallBonesOnly = false;
+        [Tooltip("Heaviest bone (kg) that keeps speculative CCD when Ccd Small Bones Only is on.")]
+        [Min(0f)] [SerializeField] private float smallBoneMass = 1.5f;
+        [Tooltip("Solver iterations on corpse bones. 0 = each body's own (project default).")]
+        [Range(0, 20)] [SerializeField] private int corpseSolverIterations = 0;
+
         [Header("Extra components to switch off on death")]
         [SerializeField] private Behaviour[] extraDisable;
 
         public bool IsDead { get; private set; }
+        public int MaxCorpses => Mathf.Max(1, maxCorpses);
+
+        // Corpses lying on the floor right now (stress test readout)
+        public static int CorpseCount => corpses.Count;
+
+        // Every corpse straight back to its pool (stress suite, between runs)
+        public static void ReleaseAllCorpses()
+        {
+            for (int i = corpses.Count - 1; i >= 0; i--)
+            {
+                var c = corpses[i];
+                corpses.RemoveAt(i);
+                if (c == null) continue;
+                if (c.adapter != null) c.adapter.Release();
+                else Destroy(c.gameObject);
+            }
+        }
 
         private const float BlastMemory = 0.2f;
 
@@ -60,11 +87,26 @@ namespace Combat.Enemies
         private static readonly List<(Vector3 centre, float radius, float time)> blasts
             = new List<(Vector3, float, float)>();
 
+        // Pool returns taken this frame, shared by every corpse
+        private static int releaseFrame = -1;
+        private static int releasesThisFrame;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             corpses.Clear();
             blasts.Clear();
+            releaseFrame = -1;
+            releasesThisFrame = 0;
+        }
+
+        private static bool TakeReleaseSlot(int limit)
+        {
+            if (limit <= 0) return true;
+            if (Time.frameCount != releaseFrame) { releaseFrame = Time.frameCount; releasesThisFrame = 0; }
+            if (releasesThisFrame >= limit) return false;
+            releasesThisFrame++;
+            return true;
         }
 
         private struct ColliderState { public Collider col; public bool enabled; public bool trigger; }
@@ -81,6 +123,7 @@ namespace Combat.Enemies
         private bool[] bodyKinematic;
         private RigidbodyInterpolation[] bodyInterp;
         private CollisionDetectionMode[] bodyDetection;
+        private int[] bodySolverIterations;
         private ColliderState[] ragdollColliders;
         private ColliderState[] hitColliders;
         private bool usingHulls;
@@ -130,6 +173,7 @@ namespace Combat.Enemies
             bodyKinematic = new bool[bodies.Length];
             bodyInterp = new RigidbodyInterpolation[bodies.Length];
             bodyDetection = new CollisionDetectionMode[bodies.Length];
+            bodySolverIterations = new int[bodies.Length];
 
             var ragdoll = new List<ColliderState>();
             var others = new List<ColliderState>();
@@ -194,6 +238,7 @@ namespace Combat.Enemies
         private void HandleDeath()
         {
             if (IsDead) return;
+            using var marker = AIProfiling.Ragdoll.Auto();
             IsDead = true;
 
             Vector3 inherited = nav != null && nav.enabled ? nav.velocity * keepVelocity : Vector3.zero;
@@ -218,10 +263,13 @@ namespace Combat.Enemies
                 bodyKinematic[i] = rb.isKinematic;
                 bodyInterp[i] = rb.interpolation;
                 bodyDetection[i] = rb.collisionDetectionMode;
+                bodySolverIterations[i] = rb.solverIterations;
                 rb.isKinematic = false;
                 rb.interpolation = RigidbodyInterpolation.Interpolate;
                 // Stops small fast parts (the head) tunnelling into the floor
-                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                bool ccd = !ccdSmallBonesOnly || rb.mass <= smallBoneMass;
+                rb.collisionDetectionMode = ccd ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+                if (corpseSolverIterations > 0) rb.solverIterations = corpseSolverIterations;
                 rb.linearVelocity = inherited;
                 rb.angularVelocity = Vector3.zero;
                 bodyAngularDamping[i] = rb.angularDamping;
@@ -282,6 +330,8 @@ namespace Combat.Enemies
                 }
             }
 
+            // A chain's corpses sink together; spread their pool returns so the rebinds and re-enables don't land in one frame
+            while (!TakeReleaseSlot(maxReleasesPerFrame)) yield return null;
             if (adapter != null) adapter.Release();
             else Destroy(gameObject);
         }
@@ -375,6 +425,7 @@ namespace Combat.Enemies
                 rb.isKinematic = bodyKinematic[i];
                 rb.interpolation = bodyInterp[i];
                 rb.collisionDetectionMode = bodyDetection[i];
+                rb.solverIterations = bodySolverIterations[i];
                 rb.angularDamping = bodyAngularDamping[i];
             }
 

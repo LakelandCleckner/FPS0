@@ -338,6 +338,7 @@ namespace Combat.AI
 
         private void Update()
         {
+            using var marker = AIProfiling.Brain.Auto();
             UpdateShield();
             if (Profile == null) return;
             UpdateDefensiveness(Time.deltaTime);

@@ -125,6 +125,7 @@ namespace Combat.AI
 
         private void Update()
         {
+            using var marker = AIProfiling.Perception.Auto();
             var t = AITargets.Player;
             if (t == null) return;
 

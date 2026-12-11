@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Loot;
 
 namespace Combat.Economy
 {
-    // Currency lying in the world. Pulls toward the player when close; walk over it to take it. Never despawns.
+    // Currency lying in the world. Pulls toward the player when close; walk over it to take it. Never despawns; pooled.
     public class CoinDrop : MonoBehaviour
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -42,6 +43,7 @@ namespace Combat.Economy
 
         private CurrencySO currency;
         private int amount;
+        private Collider trigger;
         private Vector3 visualBase;
         private float phase;
         private float pull;
@@ -49,6 +51,8 @@ namespace Combat.Economy
 
         public CurrencySO Currency => currency;
         public int Amount => amount;
+        // Can still take more of its currency (not flying in or taken)
+        public bool CanMerge => !taken && pull <= 0f;
 
         public void Init(CurrencySO c, int value)
         {
@@ -57,13 +61,25 @@ namespace Combat.Economy
             Tint(c != null ? c.color : Color.white);
         }
 
+        // Another drop of the same currency folded into this one
+        public void Add(int value) => amount += Mathf.Max(0, value);
+
         private void Awake()
         {
             if (visual != null) visualBase = visual.localPosition;
+            trigger = GetComponent<Collider>();
+        }
+
+        // Pooled: every life starts untaken, unpulled, trigger on
+        private void OnEnable()
+        {
+            live.Add(this);
+            taken = false;
+            pull = 0f;
+            if (trigger != null) trigger.enabled = true;
             phase = UnityEngine.Random.value * Mathf.PI * 2f;
         }
 
-        private void OnEnable() => live.Add(this);
         private void OnDisable() => live.Remove(this);
 
         private void Update()
@@ -124,15 +140,14 @@ namespace Combat.Economy
             if (wallet == null) return false;
 
             taken = true;
-            var col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
+            if (trigger != null) trigger.enabled = false;
 
             wallet.Add(currency, amount);
             var playerAudio = wallet.transform.root.GetComponentInChildren<PlayerAudio>();
             if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
 
             Collected?.Invoke(wallet, currency, amount);
-            Destroy(gameObject);
+            PickupPool.Release(this);
             return true;
         }
 

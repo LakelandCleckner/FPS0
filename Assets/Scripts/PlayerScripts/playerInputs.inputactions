@@ -1401,6 +1401,56 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "StressSpawn50",
+                    "type": "Button",
+                    "id": "f2816c4e-b830-4bce-a4ee-2259331d0d51",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "StressSpawn100",
+                    "type": "Button",
+                    "id": "a51c58ef-6e03-4cda-98c6-55e4712b0ce4",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "StressSpawn200",
+                    "type": "Button",
+                    "id": "57a9412d-986d-4440-a6c8-942ddcad82a9",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "StressClear",
+                    "type": "Button",
+                    "id": "137617ec-9494-4473-8af3-5a63d14402c7",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "StressTopUp",
+                    "type": "Button",
+                    "id": "091a91f6-f903-41ed-a6f0-aaa9ee83109f",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -2897,6 +2947,226 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "GrantCurrency",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt+Shift",
+                    "id": "9f2e86f7-5286-4877-ae91-02bcb871cf78",
+                    "path": "TwoModifiers",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StressSpawn50",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier1",
+                    "id": "33ae3c52-a8c3-4dd0-8e06-1ed487122b97",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn50",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "modifier2",
+                    "id": "b5c3b675-400a-4bb1-8bbb-739f5c0b4bda",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn50",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "25b4556c-273f-4ad9-82c0-b59cbec33759",
+                    "path": "<Keyboard>/z",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn50",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt+Shift",
+                    "id": "96011246-82f9-4619-8471-f0ec42397786",
+                    "path": "TwoModifiers",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StressSpawn100",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier1",
+                    "id": "9ffda5ef-473c-40a2-b521-a7c6ab5f68e5",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn100",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "modifier2",
+                    "id": "b33b217e-b4b3-45b8-80aa-62e831270e27",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn100",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "3f396602-af14-4821-8944-248e36845d51",
+                    "path": "<Keyboard>/x",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn100",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt+Shift",
+                    "id": "61170b79-9fee-4a7c-b85a-e4f8cbbb716d",
+                    "path": "TwoModifiers",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StressSpawn200",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier1",
+                    "id": "1afa9428-7553-4a02-8872-20e18824e077",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn200",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "modifier2",
+                    "id": "f09863bc-73b1-4709-b743-d7ded52c14eb",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn200",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "5efaf2de-2e04-4732-83dc-6db997b0d1d9",
+                    "path": "<Keyboard>/c",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressSpawn200",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt+Shift",
+                    "id": "ec0863ed-5c57-4d9e-904f-c1d5aa208187",
+                    "path": "TwoModifiers",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StressClear",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier1",
+                    "id": "f239d2e7-2c0c-42b5-ae0e-7d7a9f97f525",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressClear",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "modifier2",
+                    "id": "e3cacae9-5029-4a61-9a46-ca279559f78f",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressClear",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "d184cfbd-e98c-4372-9738-07bc4cdbb6c4",
+                    "path": "<Keyboard>/m",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressClear",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "Alt+Shift",
+                    "id": "66f88ddc-3460-42d8-8505-200a8f7df1e9",
+                    "path": "TwoModifiers",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "StressTopUp",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "modifier1",
+                    "id": "d20ad45d-2d69-4362-ab71-0ecf5ab9aba5",
+                    "path": "<Keyboard>/alt",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressTopUp",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "modifier2",
+                    "id": "86fde424-5eb2-4721-8386-e1729cf0decf",
+                    "path": "<Keyboard>/shift",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressTopUp",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "binding",
+                    "id": "4c9e67a7-060c-4762-9990-5419533672cd",
+                    "path": "<Keyboard>/u",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "StressTopUp",
                     "isComposite": false,
                     "isPartOfComposite": true
                 }

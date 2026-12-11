@@ -26,6 +26,8 @@ MonoBehaviour:
   fuse: 0
   showWarning: 0
   heightOffset: 1
+  chainDelay: 0.05
+  maxPerFrame: 8
   damage:
     basis: 1
     stat: {fileID: 11400000, guid: 567ae5b1446e15f4fa964763da816586, type: 2}
@@ -43,3 +45,4 @@ MonoBehaviour:
   blastVfx: {fileID: 2852749916858317326, guid: 7808f6b25f91dae4f9fe9444281616f3, type: 3}
   vfxReferenceRadius: 0
   tintVfx: 1
+  vfxPrewarm: 128

@@ -14,6 +14,9 @@ namespace Combat.Spawning
         private readonly Stack<EnemyPoolHandle> free = new Stack<EnemyPoolHandle>();
 
         public GameObject Prefab => prefab;
+        public int FreeCount => free.Count;
+        // Every instance this pool has made, free or out
+        public int Count { get; private set; }
 
         // setup runs once per new instance, before its first Start (e.g. assigning its enemy variant).
         public EnemyPool(GameObject prefab, Transform parent, System.Action<GameObject> setup = null)
@@ -75,6 +78,7 @@ namespace Combat.Spawning
         private EnemyPoolHandle Create(Vector3 position, Quaternion rotation)
         {
             var go = Object.Instantiate(prefab, position, rotation, parent);
+            Count++;
             setup?.Invoke(go);
             return new EnemyPoolHandle(go);
         }

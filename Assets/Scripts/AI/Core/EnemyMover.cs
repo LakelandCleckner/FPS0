@@ -34,7 +34,7 @@ namespace Combat.AI
         private CombatantStats stats;
         private EnemyDefinitionApplier definition;
         private EnemyMeleeAttack melee;
-        private SurroundRing ring;
+        private static SurroundRing ring => SurroundRing.Active;
 
         private ITarget currentTarget;
         private bool shouldMove;
@@ -102,11 +102,7 @@ namespace Combat.AI
             defaultPriority = nav.avoidancePriority;
         }
 
-        private void Start()
-        {
-            ring = FindFirstObjectByType<SurroundRing>();
-            PushMovementBases();
-        }
+        private void Start() => PushMovementBases();
 
         private void OnEnable()
         {
@@ -311,6 +307,7 @@ namespace Combat.AI
 
         private void Update()
         {
+            using var marker = AIProfiling.Mover.Auto();
             // Wind-up: keep closing at a fraction of speed; plant from the first damage frame
             bool swinging = melee != null && melee.IsSwinging;
             bool windupMove = swinging && melee.InWindup && melee.WindupMoveSpeed > 0f;
@@ -412,6 +409,7 @@ namespace Combat.AI
         // Face mode turns the body after the path has moved it
         private void LateUpdate()
         {
+            using var marker = AIProfiling.Mover.Auto();
             if (faceOwner == null || lookOwner == null || agent.IsPaused || Stunned) return;
             if (melee != null && melee.IsSwinging) return;
             Vector3 to = LookPoint - transform.position;

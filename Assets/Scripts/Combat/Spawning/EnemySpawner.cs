@@ -18,7 +18,7 @@ namespace Combat.Spawning
             public EnemyVariantSO variant;
             [Tooltip("Used when Variant is empty.")]
             public EnemyArchetypeSO archetype;
-            [Tooltip("Instances created at scene start so first spawns don't hitch.")]
+            [Tooltip("Instances created at scene start so first spawns don't hitch. The body's Max Corpses is added on top, since corpses keep their instance.")]
             [Min(0)] public int prewarm;
         }
 
@@ -50,9 +50,48 @@ namespace Combat.Spawning
             foreach (var v in variants)
             {
                 if (v.prewarm <= 0) continue;
-                var id = RegisterBody(new EnemySpawnDef(v.variant, v.archetype));
-                if (id != null) poolsById[id].Prewarm(v.prewarm);
+                var def = new EnemySpawnDef(v.variant, v.archetype);
+                var id = RegisterBody(def);
+                if (id != null) poolsById[id].Prewarm(v.prewarm + CorpseRoom(def));
             }
+        }
+
+        // Tops this definition's body pool up to at least this many free instances.
+        public void Prewarm(EnemySpawnDef def, int free)
+        {
+            var id = RegisterBody(def);
+            if (id == null) return;
+            var pool = poolsById[id];
+            if (pool.FreeCount < free) pool.Prewarm(free - pool.FreeCount);
+        }
+
+        // Tops this definition's body pool up to at least this many instances in all, free or out.
+        public void PrewarmTotal(EnemySpawnDef def, int total)
+        {
+            var id = RegisterBody(def);
+            if (id == null) return;
+            var pool = poolsById[id];
+            if (pool.Count < total) pool.Prewarm(total - pool.Count);
+        }
+
+        // The body's corpse cap: instances a corpse holds on to after death. 0 without a ragdoll.
+        public static int CorpseRoom(EnemySpawnDef def)
+        {
+            var prefab = def.Prefab;
+            var ragdoll = prefab != null ? prefab.GetComponent<EnemyRagdoll>() : null;
+            return ragdoll != null ? ragdoll.MaxCorpses : 0;
+        }
+
+        // Free and total instances in this definition's body pool; false when it has no pool yet.
+        public bool PoolCounts(EnemySpawnDef def, out int free, out int total)
+        {
+            free = total = 0;
+            var prefab = def.Prefab;
+            if (prefab == null || !idByBody.TryGetValue(prefab, out var id)) return false;
+            var pool = poolsById[id];
+            free = pool.FreeCount;
+            total = pool.Count;
+            return true;
         }
 
         // ---- definitions ----
