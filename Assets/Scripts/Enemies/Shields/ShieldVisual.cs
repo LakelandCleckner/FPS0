@@ -15,6 +15,7 @@ namespace Combat.Enemies
         private const float RiseFlicker = 0.12f;
         private const float PopTime = 0.14f;
         private const int BurstCount = 36;
+        private const int BurstMaxParticles = 4096;
 
         private EnemyShield shield;
         private CombatantHealth health;
@@ -32,8 +33,8 @@ namespace Combat.Enemies
         private float offUntil;
         private float nextFlicker;
         private float lastHitVfx = -999f;
-        private ParticleSystem burst;
-
+        // One world-space burst shared by every shield, built on the first bind of a scene
+        private static ParticleSystem burst;
         private static Material burstMaterial;
 
         public void Bind(EnemyShield s, CombatantHealth h)
@@ -50,6 +51,7 @@ namespace Combat.Enemies
                 health = h;
                 if (health != null) { health.Damaged += OnDamaged; health.OnDeath += OnDeath; }
             }
+            if (burst == null && Application.isPlaying) burst = CreateBurst();
             Sync();
         }
 
@@ -292,11 +294,10 @@ namespace Combat.Enemies
             }
         }
 
-        private ParticleSystem CreateBurst()
+        private static ParticleSystem CreateBurst()
         {
             var go = new GameObject("ShieldBurst");
             go.SetActive(false);
-            go.transform.SetParent(transform, false);
             var ps = go.AddComponent<ParticleSystem>();
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = BurstMaterial();
@@ -311,7 +312,7 @@ namespace Combat.Enemies
             main.loop = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0.6f;
-            main.maxParticles = BurstCount * 3;
+            main.maxParticles = BurstMaxParticles;
             var em = ps.emission;
             em.enabled = false;
             var shape = ps.shape;

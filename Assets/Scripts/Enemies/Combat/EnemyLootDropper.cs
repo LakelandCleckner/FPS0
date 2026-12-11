@@ -39,10 +39,12 @@ namespace Combat.Enemies
             if (economy != null) PickupPool.Prewarm(economy.coinPrefab, prewarmCoins);
         }
 
-        // Fills the pickup pool the first time this scene sees the prefab
+        // Fills the pickup pool the first time this scene sees the prefab, and resolves the table's pools
         private void Prewarm(LootTableSO table)
         {
-            if (table != null) PickupPool.Prewarm(table.dropPrefab, prewarmDrops);
+            if (table == null) return;
+            PickupPool.Prewarm(table.dropPrefab, prewarmDrops);
+            table.WarmPools();
         }
 
         // Re-subscribed each life for pooled enemies.

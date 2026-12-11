@@ -127,6 +127,9 @@ namespace Combat.Loot
         public Rarity MythicFallback(int atTier)
             => progression != null ? progression.HighestUnlocked(GateTier(atTier), Rarity.Legendary) : Rarity.Legendary;
 
+        // Resolves the pools ahead of the first roll, so an empty table's project scan happens at scene start.
+        public void WarmPools() => RefreshPools();
+
         public bool HasMythicItems()
         {
             RefreshPools();
