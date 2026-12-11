@@ -1991,7 +1991,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   numberPrefab: {fileID: 2466264021000554336, guid: 6438e50567a28854ab76315135ce477a, type: 3}
-  poolSize: 150
+  poolSize: 300
   minLogDistance: -2
   maxLogDistance: 2
   minSize: 2.5
@@ -3114,7 +3114,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   prefab: {fileID: 7065464729431281798, guid: bc89033c7328ccb49a0df6e12cfb5456, type: 3}
-  initialSize: 150
+  initialSize: 300
   releaseWindow: 0.7
   releaseFadeTime: 0.3
   columnGap: 0.01
