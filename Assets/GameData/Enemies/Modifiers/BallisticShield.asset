@@ -24,7 +24,7 @@ MonoBehaviour:
   shellVfx: {fileID: 4853561577682342984, guid: 87b023117ee4f5347bfdcba1eb53ed43, type: 3}
   shellPadding: 0.25
   hitVfx: {fileID: 8696420156708651756, guid: ef18a42496f9dfb49a693429ff67d049, type: 3}
-  hitVfxLifetime: 1
+  hitVfxLifetime: 2
   hitVfxScale: 0.5
   hitVfxInterval: 0.08
   tintVfx: 0
