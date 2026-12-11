@@ -37,11 +37,11 @@ namespace Combat.Enemies
         private static ParticleSystem burst;
         private static Material burstMaterial;
 
-        // Shield and tint pairs whose hit effects are already warmed this session
-        private static readonly HashSet<(EnemyShieldSO, Color)> warmedHits = new HashSet<(EnemyShieldSO, Color)>();
+        // Shield and tint pairs whose shells and hit effects are already warmed this session
+        private static readonly HashSet<(EnemyShieldSO, Color)> warmed = new HashSet<(EnemyShieldSO, Color)>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => warmedHits.Clear();
+        private static void ResetStatics() => warmed.Clear();
 
         public void Bind(EnemyShield s, CombatantHealth h)
         {
@@ -58,17 +58,19 @@ namespace Combat.Enemies
                 if (health != null) { health.Damaged += OnDamaged; health.OnDeath += OnDeath; }
             }
             if (burst == null && Application.isPlaying) burst = CreateBurst();
+            // Warmed before Sync so the first shell comes from the pool too
+            Warm(shield != null ? shield.Definition : null);
             Sync();
-            WarmHits();
         }
 
-        // Makes this shield's hit effects ahead of time, once per shield and tint
-        private void WarmHits()
+        // Makes this shield's shells and hit effects ahead of time, once per shield and tint
+        private static void Warm(EnemyShieldSO d)
         {
-            if (!Application.isPlaying || def == null || def.hitVfx == null || def.hitVfxPrewarm <= 0) return;
-            Color tint = def.tintVfx ? def.Color : Color.clear;
-            if (!warmedHits.Add((def, tint))) return;
-            VfxPool.Prewarm(def.hitVfx, tint, def.hitVfxPrewarm, def.colorizeVfx);
+            if (!Application.isPlaying || d == null) return;
+            Color tint = d.tintVfx ? d.Color : Color.clear;
+            if (!warmed.Add((d, tint))) return;
+            if (d.shellVfx != null && d.shellPrewarm > 0) VfxPool.Prewarm(d.shellVfx, tint, d.shellPrewarm, d.colorizeVfx);
+            if (d.hitVfx != null && d.hitVfxPrewarm > 0) VfxPool.Prewarm(d.hitVfx, tint, d.hitVfxPrewarm, d.colorizeVfx);
         }
 
         private void OnDestroy()

@@ -11,6 +11,8 @@ namespace Combat.Effects
         private static readonly Dictionary<(GameObject, Color, bool), Stack<VfxInstance>> free = new Dictionary<(GameObject, Color, bool), Stack<VfxInstance>>();
         private static readonly List<VfxInstance> timed = new List<VfxInstance>(32);
         private static readonly List<VfxInstance> pending = new List<VfxInstance>(8);
+        // Instances made per prefab and tint, for the mid-fight create warning
+        private static readonly Dictionary<(GameObject, Color, bool), int> made = new Dictionary<(GameObject, Color, bool), int>();
         private static Transform root;
 
         private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.VfxPool.Create");
@@ -24,6 +26,7 @@ namespace Combat.Effects
             free.Clear();
             timed.Clear();
             pending.Clear();
+            made.Clear();
             root = null;
             Quitting = false;
             Application.quitting -= OnQuitting;
@@ -44,7 +47,11 @@ namespace Combat.Effects
             if (free.TryGetValue((prefab, tint, colorize), out var stack))
                 while (stack.Count > 0 && inst == null) inst = stack.Pop();
 
-            if (inst == null) inst = Create(prefab, tint, colorize);
+            if (inst == null)
+            {
+                inst = Create(prefab, tint, colorize);
+                WarnMidFight(prefab, tint, colorize);
+            }
 
             var t = inst.transform;
             t.SetParent(parent != null ? parent : root, false);
@@ -76,9 +83,24 @@ namespace Combat.Effects
             }
         }
 
+        // Names the effect and tint whose free stack ran dry, with how many of that pool are out
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private static void WarnMidFight(GameObject prefab, Color tint, bool colorize)
+        {
+            var key = (prefab, tint, colorize);
+            made.TryGetValue(key, out int total);
+            int freeCount = free.TryGetValue(key, out var stack) ? stack.Count : 0;
+            string tintName = tint.a > 0f ? "#" + ColorUtility.ToHtmlStringRGB(tint) : "none";
+            Debug.LogWarning("[VfxPool] Created " + prefab.name + " mid-fight (tint " + tintName + (colorize ? ", colorized" : "")
+                             + "): " + (total - freeCount) + " in use of " + total + " made, " + timed.Count + " timed overall");
+        }
+
         // A new tinted instance under the pool root, shadows off
         private static VfxInstance Create(GameObject prefab, Color tint, bool colorize)
         {
+            var key = (prefab, tint, colorize);
+            made.TryGetValue(key, out int n);
+            made[key] = n + 1;
             using var _ = CreateMarker.Auto();
             // Prefab name as a child sample, so a capture shows which effect grew its pool
             Profiler.BeginSample(prefab.name);
