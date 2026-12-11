@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Core;
 
@@ -53,8 +54,11 @@ namespace Combat.Feedback
                 pool.Enqueue(CreateOne());
         }
 
+        private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.AccumulatorNumber.Create");
+
         private AccumulatorNumber CreateOne()
         {
+            using var _ = CreateMarker.Auto();
             var n = Instantiate(prefab, transform);
             n.gameObject.SetActive(false);
             return n;

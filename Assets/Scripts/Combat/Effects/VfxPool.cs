@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 namespace Combat.Effects
 {
@@ -10,6 +12,8 @@ namespace Combat.Effects
         private static readonly List<VfxInstance> timed = new List<VfxInstance>(32);
         private static readonly List<VfxInstance> pending = new List<VfxInstance>(8);
         private static Transform root;
+
+        private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.VfxPool.Create");
 
         // True while play mode or the app is shutting down; pooled objects may already be destroyed
         public static bool Quitting { get; private set; }
@@ -74,6 +78,16 @@ namespace Combat.Effects
 
         // A new tinted instance under the pool root, shadows off
         private static VfxInstance Create(GameObject prefab, Color tint, bool colorize)
+        {
+            using var _ = CreateMarker.Auto();
+            // Prefab name as a child sample, so a capture shows which effect grew its pool
+            Profiler.BeginSample(prefab.name);
+            var inst = CreateInstance(prefab, tint, colorize);
+            Profiler.EndSample();
+            return inst;
+        }
+
+        private static VfxInstance CreateInstance(GameObject prefab, Color tint, bool colorize)
         {
             var go = Object.Instantiate(prefab, root);
             var inst = go.AddComponent<VfxInstance>();

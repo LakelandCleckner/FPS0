@@ -57,7 +57,7 @@ namespace Combat.Enemies
         [Tooltip("Recolour the VFX to the damage type's colour.")]
         public bool tintVfx = true;
         [Tooltip("VFX made ahead of time per tint, the first time an enemy carrying this blast is set up. 0 = none.")]
-        [Min(0)] public int vfxPrewarm = 64;
+        [Min(0)] public int vfxPrewarm = 128;
 
         private ApplyStatusHitEffect statusEffect;
         private StatusSO statusFor;

@@ -37,6 +37,12 @@ namespace Combat.Enemies
         private static ParticleSystem burst;
         private static Material burstMaterial;
 
+        // Shield and tint pairs whose hit effects are already warmed this session
+        private static readonly HashSet<(EnemyShieldSO, Color)> warmedHits = new HashSet<(EnemyShieldSO, Color)>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => warmedHits.Clear();
+
         public void Bind(EnemyShield s, CombatantHealth h)
         {
             if (shield != s)
@@ -53,6 +59,16 @@ namespace Combat.Enemies
             }
             if (burst == null && Application.isPlaying) burst = CreateBurst();
             Sync();
+            WarmHits();
+        }
+
+        // Makes this shield's hit effects ahead of time, once per shield and tint
+        private void WarmHits()
+        {
+            if (!Application.isPlaying || def == null || def.hitVfx == null || def.hitVfxPrewarm <= 0) return;
+            Color tint = def.tintVfx ? def.Color : Color.clear;
+            if (!warmedHits.Add((def, tint))) return;
+            VfxPool.Prewarm(def.hitVfx, tint, def.hitVfxPrewarm, def.colorizeVfx);
         }
 
         private void OnDestroy()
@@ -80,7 +96,8 @@ namespace Combat.Enemies
         }
 
         private void OnRaised() { if (isActiveAndEnabled) Sync(); }
-        private void OnDeath() => Hide();
+        // Corpses show no shell, so it goes back to the pool for the next spawn
+        private void OnDeath() => Release();
 
         // ------------------------------------------------------------------ states
 
