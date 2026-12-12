@@ -21,8 +21,9 @@ namespace Combat.Loading
     {
         // Prewarm counts on shields and blasts are tuned for this many enemies at once
         public const int ReferenceEnemies = 200;
-        // Damage numbers and accumulators at the reference
-        private const int ReferenceNumbers = 300;
+        // At the reference: floating numbers (328 out at once seen with 100 enemies) and damage totals
+        private const int ReferenceNumbers = 800;
+        private const int ReferenceTotals = 300;
         // Longer clips are music and ambience, left to load when played
         private const float MaxClipSeconds = 10f;
         private const int ClipEstimate = 20;
@@ -164,11 +165,10 @@ namespace Combat.Loading
             int fusesMade = DeathBlastFuse.Warmed;
             Add(steps, "Blast fuses", SceneWarmup.Scaled(fuses) - fusesMade, 0.2f, i => DeathBlastFuse.Prewarm(fusesMade + i + 1));
 
-            int numbers = SceneWarmup.Scaled(ReferenceNumbers);
             var floating = DamageNumberPool.Instance;
-            if (floating != null) Add(steps, "Damage numbers", numbers - floating.FreeCount, 1f, i => floating.AddFree());
+            if (floating != null) Add(steps, "Damage numbers", SceneWarmup.Scaled(ReferenceNumbers) - floating.FreeCount, 1f, i => floating.AddFree());
             var rolling = DamageAccumulatorRegistry.Instance;
-            if (rolling != null) Add(steps, "Damage totals", numbers - rolling.FreeCount, 1f, i => rolling.AddFree());
+            if (rolling != null) Add(steps, "Damage totals", SceneWarmup.Scaled(ReferenceTotals) - rolling.FreeCount, 1f, i => rolling.AddFree());
 
             // Last, once everything above has pulled its clips into memory
             List<AudioClip> clips = null;
@@ -176,7 +176,12 @@ namespace Combat.Loading
             {
                 Label = "Sounds",
                 Total = ClipEstimate,
-                Prepare = s => { clips = UnloadedClips(); s.Total = clips.Count; },
+                Prepare = s =>
+                {
+                    clips = UnloadedClips(out int found, out int loaded);
+                    s.Total = clips.Count;
+                    s.Label = $"Sounds ({found} short clips, {loaded} already loaded)";
+                },
                 Make = i => { if (clips[i] != null) clips[i].LoadAudioData(); }
             });
             return steps;
@@ -188,12 +193,17 @@ namespace Combat.Loading
         }
 
         // Every short clip something loaded refers to, whose samples would otherwise load on first play
-        private static List<AudioClip> UnloadedClips()
+        private static List<AudioClip> UnloadedClips(out int found, out int loaded)
         {
+            found = loaded = 0;
             var list = new List<AudioClip>();
             foreach (var c in Resources.FindObjectsOfTypeAll<AudioClip>())
-                if (c.hideFlags == HideFlags.None && c.length <= MaxClipSeconds && c.loadType != AudioClipLoadType.Streaming
-                    && c.loadState == AudioDataLoadState.Unloaded) list.Add(c);
+            {
+                if (c.hideFlags != HideFlags.None || c.length > MaxClipSeconds || c.loadType == AudioClipLoadType.Streaming) continue;
+                found++;
+                if (c.loadState == AudioDataLoadState.Loaded) loaded++;
+                else if (c.loadState == AudioDataLoadState.Unloaded) list.Add(c);
+            }
             return list;
         }
     }

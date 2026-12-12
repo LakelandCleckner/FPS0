@@ -31,7 +31,7 @@ namespace Combat.Runs
 
         [Header("Warm-up")]
         [Tooltip("Most enemies alive at once. Bodies and effects for this many are made behind the loading screen.")]
-        [Min(1)] public int maxEnemies = 60;
+        [Min(1)] public int maxEnemies = 100;
 
         [Header("Boss")]
         [Tooltip("Tier layer that makes a boss.")]

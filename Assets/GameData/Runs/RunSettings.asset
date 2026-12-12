@@ -24,7 +24,7 @@ MonoBehaviour:
   roomOrigin: {x: 0, y: 0, z: 1000}
   budgetGrowthPerTier: 0.03
   maxBudgetMultiplier: 3
-  maxEnemies: 60
+  maxEnemies: 100
   bossTier: {fileID: 11400000, guid: 76028f58cc6ce404b8cd39ede8a06fa2, type: 2}
   bosses:
   - {fileID: 11400000, guid: 8fa0625f1cf517c419a1a444cfe9843d, type: 2}
