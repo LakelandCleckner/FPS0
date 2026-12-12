@@ -6,7 +6,10 @@ using Combat.Effects;
 using Combat.Enemies;
 using Combat.Feedback;
 using Combat.Loot;
+using Combat.Saving;
 using Combat.Spawning;
+using Combat.Status;
+using Combat.Weapons;
 
 namespace Combat.Loading
 {
@@ -26,7 +29,6 @@ namespace Combat.Loading
         private const int ReferenceTotals = 300;
         // Longer clips are music and ambience, left to load when played
         private const float MaxClipSeconds = 10f;
-        private const int ClipEstimate = 20;
 
         // One kind of thing to make; Make builds item i of Total
         public sealed class Step
@@ -59,6 +61,9 @@ namespace Combat.Loading
         private readonly List<Vfx> vfx = new List<Vfx>();
         private readonly List<LootTableSO> tables = new List<LootTableSO>();
         private readonly Dictionary<Component, int> pickups = new Dictionary<Component, int>();
+        private readonly HashSet<AudioClip> clips = new HashSet<AudioClip>();
+        private readonly HashSet<StatusSO> statuses = new HashSet<StatusSO>();
+        private readonly HashSet<DamageTypeSO> types = new HashSet<DamageTypeSO>();
         private int fuses;
         private int expected;
 
@@ -124,6 +129,44 @@ namespace Combat.Loading
             if (prefab == null || count <= 0) return;
             pickups.TryGetValue(prefab, out int n);
             pickups[prefab] = Mathf.Max(n, count);
+            if (prefab is IWarmupSource source) source.AddWarmup(this);
+        }
+
+        // Samples of short clips load behind the cover instead of on first play
+        public void AddClip(AudioClip clip)
+        {
+            if (clip != null && clip.length <= MaxClipSeconds && clip.loadType != AudioClipLoadType.Streaming) clips.Add(clip);
+        }
+
+        // Its aura and end effect, and whatever it converts to
+        public void AddStatus(StatusSO status)
+        {
+            if (status != null && statuses.Add(status)) status.AddWarmup(this);
+        }
+
+        // The type's hit sound and the status it applies
+        public void AddDamageType(DamageTypeSO type)
+        {
+            if (type == null || !types.Add(type)) return;
+            AddClip(type.hitSound);
+            AddStatus(type.status);
+        }
+
+        // Any weapon can drop or be equipped mid-run, so all of them count
+        private void AddWeapons()
+        {
+            var registry = SaveRegistry.Active;
+            if (registry != null)
+                foreach (var w in registry.weapons)
+                {
+                    if (w == null) continue;
+                    AddClip(w.fireClip);
+                    AddClip(w.emptyClip);
+                    AddClip(w.reloadClip);
+                    AddDamageType(w.baseDamageType);
+                }
+            // By index: reaching a type can load another, which adds to the list
+            for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
         }
 
         // ---- steps ----
@@ -132,6 +175,7 @@ namespace Combat.Loading
         public List<Step> Build()
         {
             var steps = new List<Step>();
+            AddWeapons();
 
             if (tables.Count > 0)
                 Add(steps, "Loot tables", tables.Count, 10f, i => tables[i].WarmPools());
@@ -170,19 +214,14 @@ namespace Combat.Loading
             var rolling = DamageAccumulatorRegistry.Instance;
             if (rolling != null) Add(steps, "Damage totals", SceneWarmup.Scaled(ReferenceTotals) - rolling.FreeCount, 1f, i => rolling.AddFree());
 
-            // Last, once everything above has pulled its clips into memory
-            List<AudioClip> clips = null;
+            // Added even with nothing to load, so the readout shows how many clips it knows
+            var unloaded = new List<AudioClip>();
+            foreach (var c in clips) if (c.loadState == AudioDataLoadState.Unloaded) unloaded.Add(c);
             steps.Add(new Step
             {
-                Label = "Sounds",
-                Total = ClipEstimate,
-                Prepare = s =>
-                {
-                    clips = UnloadedClips(out int found, out int loaded);
-                    s.Total = clips.Count;
-                    s.Label = $"Sounds ({found} short clips, {loaded} already loaded)";
-                },
-                Make = i => { if (clips[i] != null) clips[i].LoadAudioData(); }
+                Label = $"Sounds ({clips.Count} clips, {clips.Count - unloaded.Count} already loaded)",
+                Total = unloaded.Count,
+                Make = i => unloaded[i].LoadAudioData()
             });
             return steps;
         }
@@ -190,21 +229,6 @@ namespace Combat.Loading
         private static void Add(List<Step> steps, string label, int total, float cost, Action<int> make)
         {
             if (total > 0) steps.Add(new Step { Label = label, Total = total, Cost = cost, Make = make });
-        }
-
-        // Every short clip something loaded refers to, whose samples would otherwise load on first play
-        private static List<AudioClip> UnloadedClips(out int found, out int loaded)
-        {
-            found = loaded = 0;
-            var list = new List<AudioClip>();
-            foreach (var c in Resources.FindObjectsOfTypeAll<AudioClip>())
-            {
-                if (c.hideFlags != HideFlags.None || c.length > MaxClipSeconds || c.loadType == AudioClipLoadType.Streaming) continue;
-                found++;
-                if (c.loadState == AudioDataLoadState.Loaded) loaded++;
-                else if (c.loadState == AudioDataLoadState.Unloaded) list.Add(c);
-            }
-            return list;
         }
     }
 }

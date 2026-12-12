@@ -35,6 +35,8 @@ namespace Combat.Core
 
         private static readonly System.Collections.Generic.List<DamageTypeSO> loaded = new System.Collections.Generic.List<DamageTypeSO>();
 
+        public static System.Collections.Generic.IReadOnlyList<DamageTypeSO> Loaded => loaded;
+
         private void OnEnable() { if (!loaded.Contains(this)) loaded.Add(this); }
         private void OnDisable() => loaded.Remove(this);
 
