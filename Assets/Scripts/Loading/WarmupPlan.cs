@@ -64,6 +64,7 @@ namespace Combat.Loading
         private readonly HashSet<AudioClip> clips = new HashSet<AudioClip>();
         private readonly HashSet<StatusSO> statuses = new HashSet<StatusSO>();
         private readonly HashSet<DamageTypeSO> types = new HashSet<DamageTypeSO>();
+        private readonly List<Step> extras = new List<Step>();
         private int fuses;
         private int expected;
 
@@ -118,6 +119,9 @@ namespace Combat.Loading
         }
 
         public void AddFuses(int reference) => fuses = Mathf.Max(fuses, reference);
+
+        // For a source that makes its own items; total is what it still needs
+        public void AddStep(string label, int total, float cost, Action<int> make) => Add(extras, label, total, cost, make);
 
         public void AddLootTable(LootTableSO table)
         {
@@ -217,6 +221,8 @@ namespace Combat.Loading
             if (floating != null) Add(steps, "Damage numbers", SceneWarmup.Scaled(ReferenceNumbers) - floating.FreeCount, 1f, i => floating.AddFree());
             var rolling = DamageAccumulatorRegistry.Instance;
             if (rolling != null) Add(steps, "Damage totals", SceneWarmup.Scaled(ReferenceTotals) - rolling.FreeCount, 1f, i => rolling.AddFree());
+
+            steps.AddRange(extras);
 
             // Added even with nothing to load, so the readout shows how many clips it knows
             var unloaded = new List<AudioClip>();
