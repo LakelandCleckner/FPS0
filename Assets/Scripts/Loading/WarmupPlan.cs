@@ -177,6 +177,10 @@ namespace Combat.Loading
             var steps = new List<Step>();
             AddWeapons();
 
+#if UNITY_EDITOR
+            if (CodeWarmup.Wanted) steps.Add(CodeWarmup.Step());
+#endif
+
             if (tables.Count > 0)
                 Add(steps, "Loot tables", tables.Count, 10f, i => tables[i].WarmPools());
 
