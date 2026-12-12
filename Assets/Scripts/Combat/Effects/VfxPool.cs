@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Profiling;
+using Combat.Loading;
 
 namespace Combat.Effects
 {
@@ -11,8 +12,8 @@ namespace Combat.Effects
         private static readonly Dictionary<(GameObject, Color, bool), Stack<VfxInstance>> free = new Dictionary<(GameObject, Color, bool), Stack<VfxInstance>>();
         private static readonly List<VfxInstance> timed = new List<VfxInstance>(32);
         private static readonly List<VfxInstance> pending = new List<VfxInstance>(8);
-        // Instances made per prefab and tint, for the mid-fight create warning
-        private static readonly Dictionary<(GameObject, Color, bool), int> made = new Dictionary<(GameObject, Color, bool), int>();
+        // Counts per prefab and tint, for the pool readout and the mid-fight create warning
+        private static readonly Dictionary<(GameObject, Color, bool), PoolStat> stats = new Dictionary<(GameObject, Color, bool), PoolStat>();
         private static Transform root;
 
         private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.VfxPool.Create");
@@ -26,7 +27,7 @@ namespace Combat.Effects
             free.Clear();
             timed.Clear();
             pending.Clear();
-            made.Clear();
+            stats.Clear();
             root = null;
             Quitting = false;
             Application.quitting -= OnQuitting;
@@ -47,11 +48,11 @@ namespace Combat.Effects
             if (free.TryGetValue((prefab, tint, colorize), out var stack))
                 while (stack.Count > 0 && inst == null) inst = stack.Pop();
 
-            if (inst == null)
-            {
-                inst = Create(prefab, tint, colorize);
-                WarnMidFight(prefab, tint, colorize);
-            }
+            bool created = inst == null;
+            if (created) inst = Create(prefab, tint, colorize);
+            inst.InUse = true;
+            inst.Stat.Out(created);
+            if (created) WarnMidFight(inst);
 
             var t = inst.transform;
             t.SetParent(parent != null ? parent : root, false);
@@ -90,24 +91,32 @@ namespace Combat.Effects
             return free.TryGetValue((prefab, tint, colorize), out var stack) ? stack.Count : 0;
         }
 
-        // Names the effect and tint whose free stack ran dry, with how many of that pool are out
-        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        private static void WarnMidFight(GameObject prefab, Color tint, bool colorize)
+        // Readout group for this prefab and tint (Shields, Blasts); Effects until set
+        public static void SetGroup(GameObject prefab, Color tint, bool colorize, string group)
+        {
+            if (tint.a <= 0f) { tint = Color.clear; colorize = false; }
+            StatFor(prefab, tint, colorize).Group = group;
+        }
+
+        private static PoolStat StatFor(GameObject prefab, Color tint, bool colorize)
         {
             var key = (prefab, tint, colorize);
-            made.TryGetValue(key, out int total);
-            int freeCount = free.TryGetValue(key, out var stack) ? stack.Count : 0;
-            string tintName = tint.a > 0f ? "#" + ColorUtility.ToHtmlStringRGB(tint) : "none";
-            Debug.LogWarning("[VfxPool] Created " + prefab.name + " mid-fight (tint " + tintName + (colorize ? ", colorized" : "")
-                             + "): " + (total - freeCount) + " in use of " + total + " made, " + timed.Count + " timed overall");
+            if (stats.TryGetValue(key, out var s)) return s;
+            string name = prefab.name + (tint.a > 0f ? " #" + ColorUtility.ToHtmlStringRGB(tint) : "") + (colorize ? " colorized" : "");
+            return stats[key] = PoolStats.Add("Effects", name);
+        }
+
+        // Names the effect and tint whose free stack ran dry, with how many of that pool are out
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private static void WarnMidFight(VfxInstance inst)
+        {
+            var s = inst.Stat;
+            Debug.LogWarning("[VfxPool] Created " + s.Name + " mid-fight: " + s.InUse + " in use of " + s.Total + " made, " + timed.Count + " timed overall");
         }
 
         // A new tinted instance under the pool root, shadows off
         private static VfxInstance Create(GameObject prefab, Color tint, bool colorize)
         {
-            var key = (prefab, tint, colorize);
-            made.TryGetValue(key, out int n);
-            made[key] = n + 1;
             using var _ = CreateMarker.Auto();
             // Prefab name as a child sample, so a capture shows which effect grew its pool
             Profiler.BeginSample(prefab.name);
@@ -123,6 +132,8 @@ namespace Combat.Effects
             inst.Prefab = prefab;
             inst.Tint = tint;
             inst.Colorize = colorize;
+            inst.Stat = StatFor(prefab, tint, colorize);
+            inst.Stat.Made();
             inst.BaseScale = prefab.transform.localScale;
             if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
             // Effects never need shadows
@@ -155,6 +166,7 @@ namespace Combat.Effects
         {
             // Already free = inactive under the pool root; a hidden instance still parented elsewhere is released
             if (inst == null || !inst.gameObject.activeSelf && inst.transform.parent == root) return;
+            if (inst.InUse) { inst.InUse = false; inst.Stat.In(); }
             inst.gameObject.SetActive(false);
             inst.transform.SetParent(root, false);
             var key = (inst.Prefab, inst.Tint, inst.Colorize);

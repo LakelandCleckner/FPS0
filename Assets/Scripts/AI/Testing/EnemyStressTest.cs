@@ -209,6 +209,7 @@ namespace Combat.Testing
             parts.Clear();
             LastMessage = "Cleared.";
             ResetStats();
+            PoolStats.ResetCounts();
         }
 
         public void ResetStats()
@@ -523,6 +524,8 @@ namespace Combat.Testing
             for (int r = 0; r < RowDefs.Length; r++)
                 sb.AppendLine($"  {RowDefs[r].label} ({RowDefs[r].marker}): {rowAvg[r]:0.00} ms");
             sb.AppendLine("Built-in rows read 0 when the marker name is not found.");
+            sb.AppendLine();
+            sb.Append(PoolStats.Report());
             return sb.ToString();
         }
 

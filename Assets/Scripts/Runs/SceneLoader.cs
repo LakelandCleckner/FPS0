@@ -87,7 +87,7 @@ namespace Combat.Runs
         private static void WarmFirstScene()
         {
             var plan = SceneWarmup.Collect();
-            if (plan.Empty) return;
+            if (plan.Empty) { PoolStats.ResetCounts(); return; }
             var loader = Instance();
             Busy = true;
             SceneWarmup.Begin();

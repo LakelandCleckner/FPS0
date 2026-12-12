@@ -135,6 +135,8 @@ namespace Combat.Testing
                 EnemyRagdoll.ReleaseAllCorpses();
                 pilot.PlaceAt(startPos, startRot);
                 yield return Wait(ResetSeconds, tag + ": resetting");
+                // Pool peaks per run, without the last run's corpses and effects
+                Combat.Loading.PoolStats.ResetCounts();
 
                 var want = step.Weapon(suite);
                 if (want != null && !weaponRefused && StressWeapon.EquippedDef != want)

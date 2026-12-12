@@ -156,6 +156,7 @@ namespace Combat.Loading
             {
                 var e = v;
                 int count = Mathf.Max(SceneWarmup.Scaled(e.Reference), e.Carriers);
+                VfxPool.SetGroup(e.Prefab, e.Tint, e.Colorize, e.Group);
                 int free = VfxPool.FreeCount(e.Prefab, e.Tint, e.Colorize);
                 Add(steps, e.Group + ": " + e.Prefab.name, count - free, 2f, i => VfxPool.Prewarm(e.Prefab, e.Tint, free + i + 1, e.Colorize));
             }

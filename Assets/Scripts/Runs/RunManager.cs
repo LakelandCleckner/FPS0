@@ -57,6 +57,9 @@ namespace Combat.Runs
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
             HasRooms = GetComponent<RunRooms>() != null;
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
+#if UNITY_EDITOR
+            RunPoolReport.Attach(this);
+#endif
         }
 
         // Bodies and effects for this run's rooms and bosses.

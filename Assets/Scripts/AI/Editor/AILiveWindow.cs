@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using Combat.Encounters;
 using Combat.Enemies;
+using Combat.Loading;
 using Combat.Testing;
 using static Combat.Progression.EditorTools.LabGui;
 
@@ -20,7 +21,7 @@ namespace Combat.AI.EditorTools
         private const string SuiteFolder = "Assets/GameData/Testing";
 
         private Vector2 scroll;
-        private bool sceneOpen = true, stressOpen = true, suiteOpen = true, readoutOpen = true;
+        private bool sceneOpen = true, stressOpen = true, suiteOpen = true, readoutOpen = true, poolsOpen = true, stepsOpen;
         private StressSuiteSO suite;
         private bool suiteLookedUp;
         private double nextEnvCheck;
@@ -64,6 +65,7 @@ namespace Combat.AI.EditorTools
             if (Section(ref stressOpen, "Stress test")) StressSection(stress);
             if (Section(ref suiteOpen, "Suite")) SuiteSection(stress);
             if (Section(ref readoutOpen, "Readout")) ReadoutSection(stress);
+            if (Section(ref poolsOpen, "Pools")) PoolsSection();
             EditorGUILayout.EndScrollView();
         }
 
@@ -537,6 +539,62 @@ namespace Combat.AI.EditorTools
                 }
             }
             EditorGUILayout.HelpBox("Bars are each row's share of the average frame. Indented rows are the AI markers. Built-in rows read 0 when their marker name isn't found.", MessageType.None);
+        }
+
+        // ------------------------------------------------------------------ pools
+
+        private const float CountWidth = 56f;
+
+        // Every pool in the open scenes: red ran out mid-run, grey used under a quarter of what was made ahead
+        private void PoolsSection()
+        {
+            if (!Application.isPlaying) { EditorGUILayout.HelpBox("Shows in play mode, in any scene. Dungeon runs also save a pool report to the reports folder when they end.", MessageType.None); return; }
+            if (SceneWarmup.Pending) { EditorGUILayout.HelpBox("Warming up...", MessageType.None); return; }
+
+            int max = SceneWarmup.MaxEnemies;
+            var old = GUI.contentColor;
+            GUI.contentColor = PoolStats.PeakEnemies > max ? Bad : old;
+            EditorGUILayout.LabelField(new GUIContent("Most enemies alive", "Highest count since the last reset. Over the number warmed for means Max Enemies is too low."),
+                new GUIContent($"{PoolStats.PeakEnemies} (warmed for {max}, {PoolStats.EnemiesAlive} now)"), EditorStyles.boldLabel);
+            GUI.contentColor = old;
+
+            PoolRow("Pool", "Ready", "In use", "Peak", "Created", EditorStyles.miniBoldLabel);
+            string group = null;
+            foreach (var s in PoolStats.Rows())
+            {
+                if (s.Total == 0 && s.Peak == 0) continue;
+                if (s.Group != group) { group = s.Group; EditorGUILayout.LabelField(group, EditorStyles.boldLabel); }
+                GUI.contentColor = s.RanOut ? Bad : s.Oversized ? Color.gray : old;
+                PoolRow("  " + s.Name, s.Ready.ToString(), s.InUse.ToString(), s.Peak.ToString(), s.Created.ToString(), EditorStyles.label);
+                GUI.contentColor = old;
+            }
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(new GUIContent("Reset pool counts", "Peaks and mid-run creates start again from now."))) PoolStats.ResetCounts();
+                if (GUILayout.Button("Copy pool report")) { EditorGUIUtility.systemCopyBuffer = PoolStats.Report(); ShowNotification(new GUIContent("Copied")); }
+            }
+
+            var steps = SceneWarmup.LastSteps;
+            if (steps.Count > 0)
+            {
+                stepsOpen = EditorGUILayout.Foldout(stepsOpen, $"Last warm-up: {SceneWarmup.LastSeconds:0.00} s", true);
+                if (stepsOpen)
+                    foreach (var t in steps) EditorGUILayout.LabelField("  " + t.Label, $"{t.Made} in {t.Ms:0.0} ms");
+            }
+            EditorGUILayout.HelpBox("Ready = made ahead. Created = made mid-run because the pool was empty (red). Grey = peak under a quarter of ready. Enemy bodies in use include corpses. Counts reset after each warm-up, at each run start and on Clear.", MessageType.None);
+        }
+
+        private static void PoolRow(string name, string ready, string inUse, string peak, string created, GUIStyle style)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(new GUIContent(name, name.Trim()), style, GUILayout.MinWidth(80), GUILayout.ExpandWidth(true));
+                GUILayout.Label(ready, style, GUILayout.Width(CountWidth));
+                GUILayout.Label(inUse, style, GUILayout.Width(CountWidth));
+                GUILayout.Label(peak, style, GUILayout.Width(CountWidth));
+                GUILayout.Label(created, style, GUILayout.Width(CountWidth));
+            }
         }
 
         // Reports folder: editable, kept in EditorPrefs, never inside the project
