@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loading;
 using Combat.Progression;
 using Combat.Sources;
 
@@ -9,7 +10,7 @@ namespace Combat.Runs
 {
     // One run at a time: picks the tier, counts down the timer, fills progress from kills, and ends cleared or failed.
     // Rooms, the boss, deaths and rewards hook into its events.
-    public class RunManager : MonoBehaviour
+    public class RunManager : MonoBehaviour, IWarmupSource
     {
         public enum State { Idle, Running, Boss, Cleared, Failed }
 
@@ -56,12 +57,23 @@ namespace Combat.Runs
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
             HasRooms = GetComponent<RunRooms>() != null;
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
+#if UNITY_EDITOR
+            RunPoolReport.Attach(this);
+#endif
+        }
+
+        // Bodies and effects for this run's rooms and bosses.
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (HasRooms && settings != null) settings.AddWarmup(plan);
         }
 
         // A frame after Start, so the save, HUD and respawn point are ready before a launched run begins.
+        // Also waits for the warm-up, so the timer never runs behind the loading screen.
         private IEnumerator Start()
         {
             yield return null;
+            while (SceneWarmup.Pending) yield return null;
             if (!HasRooms || !RunLaunch.TryTake(out int tier)) yield break;
             if (StartRun(tier)) Launched = true;
             else Debug.LogWarning($"[RunManager] Couldn't start launched tier {tier}; highest cleared is {HighestCleared}.");

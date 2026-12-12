@@ -3,6 +3,7 @@ using UnityEngine;
 using Combat.Core;
 using Combat.Stats;
 using Combat.Info;
+using Combat.Loading;
 
 namespace Combat.Status
 {
@@ -141,6 +142,20 @@ namespace Combat.Status
         public bool transferResetsTickCadence = false;
 
 
+
+        // Auras and end effects made ahead of time, at the 200-enemy reference
+        private const int AuraPrewarm = 80;
+
+        // Tint of the aura and end effect; clear = the prefab's own colors
+        public Color VfxTint => tintAura && damageType != null ? damageType.color : Color.clear;
+
+        // Aura, end effect and the status this converts to
+        public void AddWarmup(WarmupPlan plan)
+        {
+            plan.AddVfx("Statuses", auraVfx, VfxTint, AuraPrewarm, colorizeAura);
+            plan.AddVfx("Statuses", endVfx, VfxTint, AuraPrewarm, colorizeAura);
+            plan.AddStatus(convertsTo);
+        }
 
         // Most stacks the aura shows: the stack cap (or the custom count), one below conversion.
         public int AuraMaxStacks

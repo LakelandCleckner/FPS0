@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 using Combat.Core;
+using Combat.Loading;
 
 namespace Combat.Feedback
 {
@@ -37,6 +38,7 @@ namespace Combat.Feedback
         [SerializeField] private float maxSize = 12f;
 
         private readonly Queue<AccumulatorNumber> pool = new Queue<AccumulatorNumber>();
+        private PoolStat stat;
 
         private class TargetGroup
         {
@@ -50,6 +52,7 @@ namespace Combat.Feedback
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            stat = PoolStats.Add("Damage numbers", "Totals", this);
             for (int i = 0; i < initialSize; i++)
                 pool.Enqueue(CreateOne());
         }
@@ -61,7 +64,19 @@ namespace Combat.Feedback
             using var _ = CreateMarker.Auto();
             var n = Instantiate(prefab, transform);
             n.gameObject.SetActive(false);
+            stat.Made();
             return n;
+        }
+
+        // For the loading screen's warm-up
+        public int FreeCount => pool.Count;
+        public void AddFree() => pool.Enqueue(CreateOne());
+
+        // Every used number comes back through here
+        private void Return(AccumulatorNumber n)
+        {
+            pool.Enqueue(n);
+            stat.In();
         }
 
         public void Release(AccumulatorNumber n)
@@ -74,7 +89,7 @@ namespace Combat.Feedback
                 else
                     Layout(group);
             }
-            pool.Enqueue(n);
+            Return(n);
         }
 
         public void Report(
@@ -99,7 +114,9 @@ namespace Combat.Feedback
                 return;
             }
 
-            var n = pool.Count > 0 ? pool.Dequeue() : CreateOne();
+            bool created = pool.Count == 0;
+            var n = created ? CreateOne() : pool.Dequeue();
+            stat.Out(created);
             n.Begin(
                 registry: this,
                 target: target,
@@ -138,7 +155,7 @@ namespace Combat.Feedback
                 if (n != null)
                 {
                     n.gameObject.SetActive(false);
-                    pool.Enqueue(n);
+                    Return(n);
                 }
             }
             group.byEffect.Clear();
@@ -166,7 +183,7 @@ namespace Combat.Feedback
                 var n = staleBuffer[i];
                 group.byEffect.Remove(n.EffectKey);
                 n.gameObject.SetActive(false);
-                pool.Enqueue(n);
+                Return(n);
             }
 
             if (group.byEffect.Count == 0)

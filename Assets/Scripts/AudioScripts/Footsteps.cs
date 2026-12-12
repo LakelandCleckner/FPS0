@@ -1,7 +1,8 @@
 using UnityEngine;
 using System.Collections;
+using Combat.Loading;
 
-public class Footsteps : MonoBehaviour
+public class Footsteps : MonoBehaviour, IWarmupSource
 {
     [Header("References")]
     [SerializeField] private PlayerMovement playerMovement;
@@ -13,6 +14,11 @@ public class Footsteps : MonoBehaviour
     [SerializeField] private float baseStepDelay = 0.5f;
 
     private bool isStepping;
+
+    public void AddWarmup(WarmupPlan plan)
+    {
+        foreach (var clip in footstepClips) plan.AddClip(clip);
+    }
 
     void Update()
     {

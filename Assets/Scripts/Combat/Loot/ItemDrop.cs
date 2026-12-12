@@ -1,5 +1,6 @@
 using UnityEngine;
 using Combat.Armor;
+using Combat.Loading;
 using Combat.Loadout;
 using Combat.Perks;
 using Combat.UI;
@@ -8,7 +9,7 @@ using Combat.Weapons;
 namespace Combat.Loot
 {
     // A rolled item lying in the world. Walk over it to take it: carried if there's room, else the vault.
-    public class ItemDrop : MonoBehaviour
+    public class ItemDrop : MonoBehaviour, IWarmupSource
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -69,6 +70,8 @@ namespace Combat.Loot
 
         public void Init(WeaponInstance item) { weapon = item; armor = null; Tint(); }
         public void Init(ArmorInstance item) { armor = item; weapon = null; Tint(); }
+
+        public void AddWarmup(WarmupPlan plan) => plan.AddClip(pickupClip);
 
         private void Awake()
         {

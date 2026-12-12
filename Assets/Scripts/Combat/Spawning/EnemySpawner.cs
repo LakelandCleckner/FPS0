@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loading;
 
 namespace Combat.Spawning
 {
@@ -8,7 +9,7 @@ namespace Combat.Spawning
     //   Spawn      - one enemy at an exact position; every other form is built on it.
     //   SpawnGroup - several of one definition scattered around a point, fighting as a squad.
     //   SpawnSquad - a mixed squad asset.
-    public class EnemySpawner : MonoBehaviour
+    public class EnemySpawner : MonoBehaviour, IWarmupSource
     {
         // A body to pool ahead of time: an archetype, or a hand-made variant.
         [System.Serializable]
@@ -46,7 +47,8 @@ namespace Combat.Spawning
         // Prewarm after every Awake, so the scene's GOAP manager exists for new instances.
         private void Start()
         {
-            if (variants == null) return;
+            // The loading screen's warm-up makes these instead
+            if (variants == null || SceneWarmup.Pending) return;
             foreach (var v in variants)
             {
                 if (v.prewarm <= 0) continue;
@@ -54,6 +56,12 @@ namespace Combat.Spawning
                 var id = RegisterBody(def);
                 if (id != null) poolsById[id].Prewarm(v.prewarm + CorpseRoom(def));
             }
+        }
+
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (variants == null) return;
+            foreach (var v in variants) plan.AddEnemy(new EnemySpawnDef(v.variant, v.archetype), v.prewarm);
         }
 
         // Tops this definition's body pool up to at least this many free instances.

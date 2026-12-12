@@ -1,5 +1,6 @@
 using UnityEngine;
 using Combat.Economy;
+using Combat.Loading;
 using Combat.Loot;
 using Combat.Progression;
 
@@ -45,6 +46,21 @@ namespace Combat.Enemies
             if (table == null) return;
             PickupPool.Prewarm(table.dropPrefab, prewarmDrops);
             table.WarmPools();
+        }
+
+        // Read off the prefab. Table = the definition's, null when it sets none.
+        public void AddWarmup(WarmupPlan plan, LootTableSO table)
+        {
+            AddTable(plan, lootTable);
+            AddTable(plan, table);
+            if (economy != null) plan.AddPickup(economy.coinPrefab, prewarmCoins);
+        }
+
+        private void AddTable(WarmupPlan plan, LootTableSO table)
+        {
+            if (table == null) return;
+            plan.AddLootTable(table);
+            plan.AddPickup(table.dropPrefab, prewarmDrops);
         }
 
         // Re-subscribed each life for pooled enemies.

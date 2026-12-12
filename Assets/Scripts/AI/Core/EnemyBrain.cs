@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using Combat.AI.Goap;
 using Combat.Enemies;
+using Combat.Loading;
 using Combat.Spawning;
 
 namespace Combat.AI
@@ -231,6 +232,7 @@ namespace Combat.AI
         private void OnEnable()
         {
             Active.Add(this);
+            PoolStats.SetEnemies(Active.Count);
             perception.Changed += HandlePerceptionChanged;
             perception.Contact += HandleContact;
             AnyDied += HandleAllyDied;
@@ -243,6 +245,7 @@ namespace Combat.AI
         {
             int i = Active.IndexOf(this);
             if (i >= 0) { Active[i] = Active[Active.Count - 1]; Active.RemoveAt(Active.Count - 1); }
+            PoolStats.SetEnemies(Active.Count);
             perception.Changed -= HandlePerceptionChanged;
             perception.Contact -= HandleContact;
             AnyDied -= HandleAllyDied;
