@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Loading;
 using Combat.Loot;
 
 namespace Combat.Economy
 {
     // Currency lying in the world. Pulls toward the player when close; walk over it to take it. Never despawns; pooled.
-    public class CoinDrop : MonoBehaviour
+    public class CoinDrop : MonoBehaviour, IWarmupSource
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -63,6 +64,8 @@ namespace Combat.Economy
 
         // Another drop of the same currency folded into this one
         public void Add(int value) => amount += Mathf.Max(0, value);
+
+        public void AddWarmup(WarmupPlan plan) => plan.AddClip(pickupClip);
 
         private void Awake()
         {
