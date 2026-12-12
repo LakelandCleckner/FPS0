@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Loading;
 
 namespace Combat.Loot
 {
@@ -10,6 +11,7 @@ namespace Combat.Loot
         private static readonly Dictionary<GameObject, GameObject> prefabOf = new Dictionary<GameObject, GameObject>();
         // Prefabs already prewarmed in this scene
         private static readonly HashSet<GameObject> warmed = new HashSet<GameObject>();
+        private static readonly Dictionary<GameObject, PoolStat> stats = new Dictionary<GameObject, PoolStat>();
         private static Transform root;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -18,6 +20,7 @@ namespace Combat.Loot
             free.Clear();
             prefabOf.Clear();
             warmed.Clear();
+            stats.Clear();
             root = null;
         }
 
@@ -40,7 +43,9 @@ namespace Combat.Loot
             var stack = StackFor(prefab.gameObject);
             GameObject go = null;
             while (stack.Count > 0 && go == null) go = stack.Pop();
-            if (go == null) go = Create(prefab.gameObject);
+            bool created = go == null;
+            if (created) go = Create(prefab.gameObject);
+            StatFor(prefab.gameObject).Out(created);
 
             go.transform.SetPositionAndRotation(position, rotation);
             go.transform.SetParent(null, true);
@@ -56,6 +61,7 @@ namespace Combat.Loot
             EnsureRoot();
             go.transform.SetParent(root, false);
             StackFor(prefab).Push(go);
+            StatFor(prefab).In();
         }
 
         // Tops this prefab's free instances up to count, once per scene, so later calls never create mid-fight
@@ -86,7 +92,15 @@ namespace Combat.Loot
         {
             var go = Object.Instantiate(prefab, root);
             prefabOf[go] = prefab;
+            StatFor(prefab).Made();
             return go;
+        }
+
+        // Lives as long as this scene's root
+        private static PoolStat StatFor(GameObject prefab)
+        {
+            if (!stats.TryGetValue(prefab, out var s)) stats[prefab] = s = PoolStats.Add("Pickups", prefab.name, root);
+            return s;
         }
 
         private static Stack<GameObject> StackFor(GameObject prefab)
@@ -102,6 +116,7 @@ namespace Combat.Loot
             free.Clear();
             prefabOf.Clear();
             warmed.Clear();
+            stats.Clear();
             var go = new GameObject("[PickupPool]");
             go.SetActive(false);
             root = go.transform;
