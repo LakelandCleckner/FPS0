@@ -1,4 +1,5 @@
 using UnityEngine;
+using Combat.Loading;
 
 namespace Combat.Effects
 {
@@ -11,8 +12,16 @@ namespace Combat.Effects
         internal bool Colorize;
         internal float ReleaseAt;
         internal bool Timed;
+        internal PoolStat Stat;
+        internal bool InUse;
         private ParticleSystem[] systems;
         private TrailRenderer[] trails;
+
+        // Lost with its parent, e.g. a shell on an enemy whose scene unloads
+        private void OnDestroy()
+        {
+            if (Stat != null) Stat.Destroyed(InUse);
+        }
 
         // Replays particles and clears trails so a reused instance starts fresh.
         internal void Restart()

@@ -1,10 +1,11 @@
 using UnityEngine;
+using Combat.Loading;
 using Combat.Loadout;
 
 namespace Combat.Weapons
 {
     // Ammo pickup: refills a shared pool if one is set, otherwise the held weapon's own reserves.
-    public class AmmoPickup : MonoBehaviour
+    public class AmmoPickup : MonoBehaviour, IWarmupSource
     {
         public enum AmountUnit { Rounds, Magazines }
 
@@ -22,6 +23,8 @@ namespace Combat.Weapons
         [SerializeField] private bool consumeWhenUnused = false;
 
         private bool taken;
+
+        public void AddWarmup(WarmupPlan plan) => plan.AddClip(ammoCollectClip);
 
         // Stay as well as Enter so an unused pickup still works after a swap while standing on it.
         private void OnTriggerEnter(Collider other) => TryCollect(other);

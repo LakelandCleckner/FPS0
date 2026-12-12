@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Hazards;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -10,12 +11,16 @@ namespace Combat.Enemies
         private static readonly Stack<DeathBlastFuse> pool = new Stack<DeathBlastFuse>();
         // Fuses made by Prewarm so far; a later prewarm only adds the difference
         private static int warmedTo;
+        public static int Warmed => warmedTo;
+        private static PoolStat stat;
+        private static PoolStat Stat => stat ??= PoolStats.Add("Blast fuses", "DeathBlastFuse");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             pool.Clear();
             warmedTo = 0;
+            stat = null;
         }
 
         private DeathBlastSO blast;
@@ -31,7 +36,9 @@ namespace Combat.Enemies
         {
             DeathBlastFuse f = null;
             while (pool.Count > 0 && f == null) f = pool.Pop();
-            if (f == null) f = Create();
+            bool created = f == null;
+            if (created) f = Create();
+            Stat.Out(created);
             // Warning sphere only made for blasts that show one
             if (so.showWarning && f.shape == null) f.shape = HazardTargets.MakeShape(PrimitiveType.Sphere, "Warning", f.transform);
             f.blast = so;
@@ -62,6 +69,7 @@ namespace Combat.Enemies
             var f = new GameObject("DeathBlastFuse").AddComponent<DeathBlastFuse>();
             DontDestroyOnLoad(f.gameObject);
             f.block = new MaterialPropertyBlock();
+            Stat.Made();
             return f;
         }
 
@@ -74,6 +82,7 @@ namespace Combat.Enemies
 
             gameObject.SetActive(false);
             pool.Push(this);
+            Stat.In();
             blast.Detonate(ctx, damage);
         }
 

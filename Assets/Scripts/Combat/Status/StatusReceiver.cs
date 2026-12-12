@@ -165,9 +165,8 @@ namespace Combat.Status
             if (status.overlayMaterial != null) Overlay().Add(status);
 
             if (status.auraVfx == null) return;
-            Color tint = status.tintAura && status.damageType != null ? status.damageType.color : Color.clear;
             var t = transform;
-            var fx = VfxPool.Spawn(status.auraVfx, t.TransformPoint(status.auraOffset), t.rotation, t, tint, 0f, status.auraScale, status.colorizeAura);
+            var fx = VfxPool.Spawn(status.auraVfx, t.TransformPoint(status.auraOffset), t.rotation, t, status.VfxTint, 0f, status.auraScale, status.colorizeAura);
             if (fx == null) return;
             auras[status] = fx;
 
@@ -209,9 +208,8 @@ namespace Combat.Status
 
             if (playEnd && status.endVfx != null && (converted || !status.endVfxOnConvertOnly) && gameObject.activeInHierarchy)
             {
-                Color tint = status.tintAura && status.damageType != null ? status.damageType.color : Color.clear;
                 VfxPool.Spawn(status.endVfx, transform.TransformPoint(status.auraOffset), Quaternion.identity, null,
-                              tint, status.endVfxLifetime, status.auraScale, status.colorizeAura);
+                              status.VfxTint, status.endVfxLifetime, status.auraScale, status.colorizeAura);
             }
         }
 

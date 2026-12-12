@@ -65,8 +65,10 @@ namespace Combat.Testing
         // Editor-only facts the runtime can't read (Game view VSync), added to every header
         public static string EditorNote { get; set; } = "";
 
+        private const string StressTitle = "FPS0 enemy stress report";
+
         // Writes header, run lines and body to a new file; returns its full path, or null on failure
-        public static string Save(string fileStem, string runLines, string body, string folder = null)
+        public static string Save(string fileStem, string runLines, string body, string folder = null, string title = StressTitle)
         {
             try
             {
@@ -74,7 +76,7 @@ namespace Combat.Testing
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, fileStem + ".txt");
                 for (int i = 2; File.Exists(path); i++) path = Path.Combine(dir, fileStem + "_" + i + ".txt");
-                File.WriteAllText(path, Ascii(MachineHeader() + runLines + Environment.NewLine + body), Encoding.ASCII);
+                File.WriteAllText(path, Ascii(MachineHeader(title) + runLines + Environment.NewLine + body), Encoding.ASCII);
                 LastSaved = path;
                 return path;
             }
@@ -116,10 +118,10 @@ namespace Combat.Testing
         }
 
         // Machine, settings and scene the run was made on
-        public static string MachineHeader()
+        public static string MachineHeader(string title = StressTitle)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("FPS0 enemy stress report");
+            sb.AppendLine(title);
             sb.AppendLine($"Saved: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"Unity: {Application.unityVersion}, {(Application.isEditor ? "editor play mode" : Debug.isDebugBuild ? "development build" : "release build")}");
             sb.AppendLine($"CPU: {SystemInfo.processorType}, {SystemInfo.processorCount} threads, {SystemInfo.systemMemorySize} MB RAM");

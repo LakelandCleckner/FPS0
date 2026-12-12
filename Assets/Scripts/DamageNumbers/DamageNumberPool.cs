@@ -3,6 +3,7 @@ using Unity.Profiling;
 using UnityEngine;
 using TMPro;
 using Combat.Core;
+using Combat.Loading;
 
 namespace Combat.Feedback
 {
@@ -41,6 +42,7 @@ namespace Combat.Feedback
         [SerializeField] private TMP_FontAsset fallbackFont;
 
         private readonly Queue<DamageNumber> available = new Queue<DamageNumber>();
+        private PoolStat stat;
 
         // Hits queued this frame by target and type; each shows as one number in LateUpdate
         private struct Pending { public Vector3 Pos; public float Amount; public DamageTypeSO Type; public bool Debuffed; }
@@ -53,6 +55,7 @@ namespace Combat.Feedback
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            stat = PoolStats.Add("Damage numbers", "Floating", this);
             for (int i = 0; i < poolSize; i++)
                 available.Enqueue(CreateOne());
         }
@@ -62,10 +65,19 @@ namespace Combat.Feedback
             using var _ = CreateMarker.Auto();
             var n = Instantiate(numberPrefab, transform);
             n.gameObject.SetActive(false);
+            stat.Made();
             return n;
         }
 
-        public void Return(DamageNumber n) => available.Enqueue(n);
+        public void Return(DamageNumber n)
+        {
+            available.Enqueue(n);
+            stat.In();
+        }
+
+        // For the loading screen's warm-up
+        public int FreeCount => available.Count;
+        public void AddFree() => available.Enqueue(CreateOne());
 
         // Adds to this frame's number for the target and type, so many hits on one target in a frame show once
         public void SpawnMerged(object target, Vector3 worldPos, float amount, DamageTypeSO type, bool isDebuffed)
@@ -102,7 +114,9 @@ namespace Combat.Feedback
         // current crit/debuff combination.
         public void Spawn(Vector3 worldPos, float amount, DamageTypeSO type, bool isCrit, bool isDebuffed)
         {
-            var n = available.Count > 0 ? available.Dequeue() : CreateOne();
+            bool created = available.Count == 0;
+            var n = created ? CreateOne() : available.Dequeue();
+            stat.Out(created);
 
             // Relative magnitude: where does this hit sit vs recent typical damage?
             float logDist = DamageMagnitudeReference.Instance != null

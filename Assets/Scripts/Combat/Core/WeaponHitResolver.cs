@@ -1,12 +1,13 @@
 using Combat.Feedback;
 using Combat.Events;
+using Combat.Loading;
 using Combat.Sources;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Combat.Core
 {
-    public class WeaponHitResolver : MonoBehaviour, IHitResolver
+    public class WeaponHitResolver : MonoBehaviour, IHitResolver, IWarmupSource
     {
         [SerializeField] private HitmarkerUI hitmarkerUI;
         [SerializeField] private PlayerAudio playerAudio;
@@ -152,6 +153,13 @@ namespace Combat.Core
                 shot.Clear();
                 pendingPool.Push(shot);
             }
+        }
+
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (!playFeedback) return;
+            plan.AddClip(hitmarkerClip);
+            plan.AddClip(killClip);
         }
 
         private void Awake()
