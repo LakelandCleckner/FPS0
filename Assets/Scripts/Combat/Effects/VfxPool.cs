@@ -136,6 +136,13 @@ namespace Combat.Effects
             inst.Stat.Made();
             inst.BaseScale = prefab.transform.localScale;
             if (tint.a > 0f) VfxTint.Apply(go, tint, colorize);
+            // Prefabs set to destroy or disable themselves when done would drain the pool or come back with parts missing
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                if (main.stopAction == ParticleSystemStopAction.Destroy || main.stopAction == ParticleSystemStopAction.Disable)
+                    main.stopAction = ParticleSystemStopAction.None;
+            }
             // Effects never need shadows
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
