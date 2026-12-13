@@ -36,6 +36,8 @@ namespace Combat.Enemies
         [SerializeField] private float explosionPush = 9f;
         [Tooltip("Upward bias of an explosion push.")]
         [SerializeField] private float explosionLift = 0.5f;
+        [Tooltip("Most push stacked blasts can give one corpse; refills over half a second.")]
+        [Min(0f)] [SerializeField] private float maxBlastPush = 9f;
         [Tooltip("Share of a shot push the rest of the body gets (the struck bone gets all of it).")]
         [Range(0f, 1f)] [SerializeField] private float bodyShare = 0.3f;
         [Tooltip("Share of the enemy's movement speed the body keeps on death.")]
@@ -82,6 +84,8 @@ namespace Combat.Enemies
         }
 
         private const float BlastMemory = 0.2f;
+        private const float BlastRefillTime = 0.5f;
+        private const float BlastReachScale = 1.2f;
 
         private static readonly List<EnemyRagdoll> corpses = new List<EnemyRagdoll>();
         private static readonly List<(Vector3 centre, float radius, float time)> blasts
@@ -109,7 +113,7 @@ namespace Combat.Enemies
             return true;
         }
 
-        private struct ColliderState { public Collider col; public bool enabled; public bool trigger; }
+        private struct ColliderState { public Collider col; public bool enabled; public bool trigger; public int layer; }
         private struct BoneState { public Transform t; public Vector3 pos; public Quaternion rot; }
 
         private CombatantHealth health;
@@ -134,6 +138,10 @@ namespace Combat.Enemies
         private Transform hips;
         private Coroutine lifeRoutine;
         private bool sinking;
+
+        // Blast push this corpse can still take (m/s), and when it was last refilled
+        private float blastPushLeft;
+        private float blastRefillAt;
 
         private void Awake()
         {
@@ -193,7 +201,7 @@ namespace Combat.Enemies
 
             foreach (var c in GetComponentsInChildren<Collider>(true))
             {
-                var s = new ColliderState { col = c, enabled = c.enabled, trigger = c.isTrigger };
+                var s = new ColliderState { col = c, enabled = c.enabled, trigger = c.isTrigger, layer = c.gameObject.layer };
                 // Any collider under a bone body except the hit hulls (attachedRigidbody is null while disabled)
                 var body = c.GetComponentInParent<Rigidbody>(true);
                 bool isRagdoll = body != null && System.Array.IndexOf(bodies, body) >= 0 && !IsHull(c.transform);
@@ -252,10 +260,20 @@ namespace Combat.Enemies
 
             // Read at death so it can be flipped in Play mode
             usingHulls = hullCorpses;
+            int corpseLayer = LayerMask.NameToLayer(PhysicsLayers.Corpse);
             foreach (var s in hitColliders)
-                s.col.enabled = usingHulls && s.enabled && IsHull(s.col.transform);
+            {
+                bool keep = usingHulls && s.enabled && IsHull(s.col.transform);
+                if (keep && corpseLayer >= 0) s.col.gameObject.layer = corpseLayer;
+                s.col.enabled = keep;
+            }
             if (!usingHulls)
-                foreach (var s in ragdollColliders) { s.col.isTrigger = false; s.col.enabled = true; }
+                foreach (var s in ragdollColliders)
+                {
+                    if (corpseLayer >= 0) s.col.gameObject.layer = corpseLayer;
+                    s.col.isTrigger = false;
+                    s.col.enabled = true;
+                }
 
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -286,6 +304,7 @@ namespace Combat.Enemies
             }
 
             // Thrown by any on-kill blast that just went off (the blast's own kills resolve after it)
+            ResetBlastPush();
             float now = Time.time;
             blasts.RemoveAll(b => now - b.time > BlastMemory);
             foreach (var b in blasts)
@@ -398,10 +417,37 @@ namespace Combat.Enemies
             return l;
         }
 
+        // The one place blasts push a corpse: scaled to what is left of its allowance
         private void ApplyBlast(Vector3 centre, float radius)
         {
+            float now = Time.time;
+            blastPushLeft = Mathf.Min(maxBlastPush, blastPushLeft + maxBlastPush * (now - blastRefillAt) / BlastRefillTime);
+            blastRefillAt = now;
+            if (blastPushLeft <= 0f) return;
+
+            float reach = radius * BlastReachScale;
+            float push = StrongestPush(centre, reach);
+            if (push <= 0f) return;
+
+            float scale = Mathf.Min(1f, blastPushLeft / push);
+            blastPushLeft -= push * scale;
             foreach (var rb in bodies)
-                rb.AddExplosionForce(explosionPush, centre, radius * 1.2f, explosionLift, ForceMode.VelocityChange);
+                rb.AddExplosionForce(explosionPush * scale, centre, reach, explosionLift, ForceMode.VelocityChange);
+        }
+
+        // Push the nearest bone gets from a blast, falling off to nothing at its reach
+        private float StrongestPush(Vector3 centre, float reach)
+        {
+            float best = float.MaxValue;
+            foreach (var rb in bodies)
+                best = Mathf.Min(best, (rb.worldCenterOfMass - centre).sqrMagnitude);
+            return explosionPush * Mathf.Clamp01(1f - Mathf.Sqrt(best) / reach);
+        }
+
+        private void ResetBlastPush()
+        {
+            blastPushLeft = maxBlastPush;
+            blastRefillAt = Time.time;
         }
 
         // ===== Pool =====
@@ -438,8 +484,8 @@ namespace Combat.Enemies
             }
 
             foreach (var b in bones) b.t.SetLocalPositionAndRotation(b.pos, b.rot);
-            foreach (var s in ragdollColliders) { s.col.enabled = s.enabled; s.col.isTrigger = s.trigger; }
-            foreach (var s in hitColliders) s.col.enabled = s.enabled;
+            foreach (var s in ragdollColliders) { s.col.enabled = s.enabled; s.col.isTrigger = s.trigger; s.col.gameObject.layer = s.layer; }
+            foreach (var s in hitColliders) { s.col.enabled = s.enabled; s.col.gameObject.layer = s.layer; }
 
             for (int i = 0; i < disableOnDeath.Count && i < wasEnabled.Count; i++)
                 disableOnDeath[i].enabled = wasEnabled[i];
@@ -458,6 +504,7 @@ namespace Combat.Enemies
         {
             IsDead = false;
             sinking = false;
+            ResetBlastPush();
         }
     }
 }

@@ -19,7 +19,24 @@ namespace Combat.Core
             }
         }
 
+        // Dead enemies: hit by shots, the world and each other; not by living enemies or the player
+        public const string Corpse = "Corpse";
+
+        private static int corpseMask = -1;
+
+        public static int CorpseMask
+        {
+            get
+            {
+                if (corpseMask < 0) corpseMask = LayerMask.GetMask(Corpse);
+                return corpseMask;
+            }
+        }
+
         // A cast mask with body blockers removed
         public static int ShotMask(int mask) => mask & ~BlockerMask;
+
+        // A cast mask that looks through corpses
+        public static int NoCorpses(int mask) => mask & ~CorpseMask;
     }
 }

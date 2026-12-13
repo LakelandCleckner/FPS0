@@ -18,7 +18,7 @@ namespace Combat.Hazards
         [Tooltip("Seconds to grow to full size.")]
         public float growTime = 0.3f;
         [Tooltip("What the pool settles onto.")]
-        public LayerMask groundLayers = ~((1 << 7) | (1 << 8));
+        public LayerMask groundLayers = ~((1 << 7) | (1 << 8) | (1 << 11));
         [Tooltip("Colour comes from the damage type; this sets how see-through it is.")]
         [Range(0f, 1f)] public float opacity = 0.45f;
         [Tooltip("Used when there's no damage type.")]

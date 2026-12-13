@@ -431,14 +431,15 @@ MonoBehaviour:
   corpseShotPush: 2.5
   explosionPush: 9
   explosionLift: 0.5
+  maxBlastPush: 9
   bodyShare: 0.3
   keepVelocity: 1
   jointLimitScale: 1.5
   limbAngularDamping: 0.05
   hullCorpses: 0
-  ccdSmallBonesOnly: 0
+  ccdSmallBonesOnly: 1
   smallBoneMass: 1.5
-  corpseSolverIterations: 0
+  corpseSolverIterations: 4
   extraDisable: []
 --- !u!114 &7426946134002300957
 MonoBehaviour:

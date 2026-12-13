@@ -24,4 +24,4 @@ MonoBehaviour:
     stopOnEnvironment: 1
     collisionMask:
       serializedVersion: 2
-      m_Bits: 469
+      m_Bits: 2517
