@@ -548,6 +548,10 @@ namespace Combat.AI.EditorTools
         // Every pool in the open scenes: red ran out mid-run, grey used under a quarter of what was made ahead
         private void PoolsSection()
         {
+            bool compile = CodeWarmup.Enabled;
+            bool picked = EditorGUILayout.ToggleLeft(new GUIContent("Compile code during the warm-up", "Editor only. Compiles the game's methods on the first warm-up of a play session, so the first fight doesn't stall on it. Set it before play."), compile);
+            if (picked != compile) CodeWarmup.Enabled = picked;
+
             if (!Application.isPlaying) { EditorGUILayout.HelpBox("Shows in play mode, in any scene. Dungeon runs also save a pool report to the reports folder when they end.", MessageType.None); return; }
             if (SceneWarmup.Pending) { EditorGUILayout.HelpBox("Warming up...", MessageType.None); return; }
 

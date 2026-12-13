@@ -3,13 +3,14 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Combat.Enemies;
+using Combat.Loading;
 
 namespace Combat.UI
 {
     // Overhead enemy health bars: rank icon and name over a framed bar with scaling ticks, a delayed damage chip,
     // a heal chip the fill climbs to, and a shield layer. Shown while aimed at or recently damaged; bosses excluded.
     [RequireComponent(typeof(RectTransform))]
-    public class EnemyHealthBars : MonoBehaviour
+    public class EnemyHealthBars : MonoBehaviour, IWarmupSource
     {
         [SerializeField] private UIStyleSO style;
         [Tooltip("Aim ray source. Empty = the main camera.")]
@@ -417,6 +418,21 @@ namespace Combat.UI
             img.rectTransform.pivot = new Vector2(0f, 1f);
             b.Ticks.Add(img);
             return img;
+        }
+
+        // Every bar the cap allows, so a blast that shows many at once builds none
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (style != null) plan.AddStep("Health bars", maxBars - liveBars, 5f, i => AddFree());
+        }
+
+        // Ticks included: they are most of a bar's objects
+        private void AddFree()
+        {
+            var b = Build();
+            while (b.Ticks.Count < maxTicks) NewTick(b);
+            free.Push(b);
+            liveBars++;
         }
 
         private Bar Rent()

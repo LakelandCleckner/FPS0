@@ -79,32 +79,31 @@ namespace Combat.Runs
                 screen.Show(p < 1f ? $"Loading {scene} {p * 100f:0}%" : $"Starting {scene}", p * LoadShare);
                 yield return null;
             }
-            yield return Warm(null, LoadShare);
+            yield return Warm(LoadShare);
         }
 
         // Played straight from a scene with something to warm (Dungeon, StressTest): no load, just the warm-up.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void WarmFirstScene()
         {
-            var plan = SceneWarmup.Collect();
-            if (plan.Empty) { PoolStats.ResetCounts(); return; }
+            if (SceneWarmup.Collect().Empty) { PoolStats.ResetCounts(); return; }
             var loader = Instance();
             Busy = true;
             SceneWarmup.Begin();
             loader.screen.SetCover(1f);
-            loader.StartCoroutine(loader.Warm(plan, 0f));
+            loader.StartCoroutine(loader.Warm(0f));
         }
 
-        // Warms the loaded scene with the player held still, then shows it. Null plan = collect it here.
-        private IEnumerator Warm(WarmupPlan plan, float from)
+        // Warms the loaded scene with the player held still, then shows it.
+        private IEnumerator Warm(float from)
         {
             var input = PlayerInputRouter.Local;
             if (input != null) input.PushLock(lockOwner);
             screen.Show("Starting " + SceneManager.GetActiveScene().name, from);
-            // Every Start has run by the next frame
+            // Every Start has run by the next frame, so the player's weapons are there to hand over their hit sounds
             yield return null;
 
-            yield return SceneWarmup.Run(plan ?? SceneWarmup.Collect(), screen, from);
+            yield return SceneWarmup.Run(SceneWarmup.Collect(), screen, from);
             SceneWarmup.End();
 
             // A launched run starts once the warm-up ends; stay black through it.
