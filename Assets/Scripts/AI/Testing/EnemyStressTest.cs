@@ -524,6 +524,11 @@ namespace Combat.Testing
             for (int r = 0; r < RowDefs.Length; r++)
                 sb.AppendLine($"  {RowDefs[r].label} ({RowDefs[r].marker}): {rowAvg[r]:0.00} ms");
             sb.AppendLine("Built-in rows read 0 when the marker name is not found.");
+            var planner = GoapControllerMono.Active;
+            if (planner != null)
+                sb.AppendLine(planner.planEveryFrame
+                    ? $"Planning: every enemy every frame, {planner.PlansPerSecond:0} plans/s"
+                    : $"Planning: {planner.nearRate:0.#}/s to {planner.nearDistance:0} m, {planner.midRate:0.#}/s to {planner.farDistance:0} m, {planner.farRate:0.#}/s beyond; {planner.PlansPerSecond:0} plans/s, {planner.PlansPerFrame:0.0} per frame");
             sb.AppendLine();
             sb.Append(PoolStats.Report());
             return sb.ToString();

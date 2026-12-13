@@ -563,8 +563,8 @@ namespace Combat.AI
             if (ranged != null) ranged.ResetAim();
             Raise(EnemyDecision.TakingCover);
             if (hasFiringPoint) ClearFiringPoint();
-            // Switch plans now unless a burst is going; the shoot action resolves after it
-            if (!had && (ranged == null || ranged.CurrentPhase != EnemyRangedAttack.Phase.Bursting)) Replan();
+            // A burst pins the plan; the request waits for it to end
+            Replan();
         }
 
         private void ClearCombatCover()
@@ -672,6 +672,7 @@ namespace Combat.AI
             if (ranged != null) ranged.ResetAim();
             if (!valid) Raise(EnemyDecision.Advancing);
             else if (hadPoint) Raise(EnemyDecision.Repositioning);
+            Replan();
         }
 
         private void ClearFiringPoint()

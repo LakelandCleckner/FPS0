@@ -21,7 +21,7 @@ namespace Combat.AI.EditorTools
         private const string SuiteFolder = "Assets/GameData/Testing";
 
         private Vector2 scroll;
-        private bool sceneOpen = true, stressOpen = true, suiteOpen = true, readoutOpen = true, poolsOpen = true, stepsOpen;
+        private bool sceneOpen = true, stressOpen = true, suiteOpen = true, readoutOpen = true, planningOpen = true, poolsOpen = true, stepsOpen;
         private StressSuiteSO suite;
         private bool suiteLookedUp;
         private double nextEnvCheck;
@@ -32,6 +32,8 @@ namespace Combat.AI.EditorTools
         private bool rifleLookedUp;
         private EnemyStressTest cached;
         private bool lookedUp;
+        private GoapControllerMono planner;
+        private bool plannerLookedUp;
         private NavMeshSurface baking;
         private string folderWarning = "";
 
@@ -40,7 +42,7 @@ namespace Combat.AI.EditorTools
 
         private void OnEnable() { EditorApplication.hierarchyChanged += Forget; EditorApplication.projectChanged += ForgetSuite; }
         private void OnDisable() { EditorApplication.hierarchyChanged -= Forget; EditorApplication.projectChanged -= ForgetSuite; }
-        private void Forget() { lookedUp = false; cached = null; }
+        private void Forget() { lookedUp = false; cached = null; plannerLookedUp = false; planner = null; }
         private void ForgetSuite() { suiteLookedUp = false; rifleLookedUp = false; }
 
         private void OnInspectorUpdate() { if (Application.isPlaying || baking != null) Repaint(); }
@@ -65,6 +67,7 @@ namespace Combat.AI.EditorTools
             if (Section(ref stressOpen, "Stress test")) StressSection(stress);
             if (Section(ref suiteOpen, "Suite")) SuiteSection(stress);
             if (Section(ref readoutOpen, "Readout")) ReadoutSection(stress);
+            if (Section(ref planningOpen, "Planning")) PlanningSection();
             if (Section(ref poolsOpen, "Pools")) PoolsSection();
             EditorGUILayout.EndScrollView();
         }
@@ -539,6 +542,43 @@ namespace Combat.AI.EditorTools
                 }
             }
             EditorGUILayout.HelpBox("Bars are each row's share of the average frame. Indented rows are the AI markers. Built-in rows read 0 when their marker name isn't found.", MessageType.None);
+        }
+
+        // ------------------------------------------------------------------ planning
+
+        // Scene lookup cached until the hierarchy changes
+        private GoapControllerMono Planner
+        {
+            get
+            {
+                if (Application.isPlaying && GoapControllerMono.Active != null) return GoapControllerMono.Active;
+                if (!plannerLookedUp) { planner = FindFirstObjectByType<GoapControllerMono>(FindObjectsInactive.Include); plannerLookedUp = true; }
+                return planner;
+            }
+        }
+
+        // How often enemies re-plan by distance, and how many plans that comes to
+        private void PlanningSection()
+        {
+            var p = Planner;
+            if (p == null) { EditorGUILayout.HelpBox("No GOAP controller in the scene.", MessageType.None); return; }
+
+            var so = new SerializedObject(p);
+            so.Update();
+            EditorGUILayout.PropertyField(so.FindProperty("nearRate"), new GUIContent("Near plans per second"));
+            EditorGUILayout.PropertyField(so.FindProperty("nearDistance"), new GUIContent("Near up to (m)"));
+            EditorGUILayout.PropertyField(so.FindProperty("midRate"), new GUIContent("Middle plans per second"));
+            EditorGUILayout.PropertyField(so.FindProperty("farDistance"), new GUIContent("Middle up to (m)"));
+            EditorGUILayout.PropertyField(so.FindProperty("farRate"), new GUIContent("Far plans per second"));
+            EditorGUILayout.PropertyField(so.FindProperty("planEveryFrame"));
+            so.ApplyModifiedProperties();
+
+            if (Application.isPlaying)
+            {
+                EditorGUILayout.LabelField("Enemies near / middle / far", $"{p.NearCount} / {p.MidCount} / {p.FarCount}");
+                EditorGUILayout.LabelField("Plans", $"{p.PlansPerSecond:0} per second, {p.PlansPerFrame:0.0} per frame", EditorStyles.boldLabel);
+            }
+            EditorGUILayout.HelpBox("Spotting the player, being hit while unaware, a broken shield or a new cover spot plans on the next frame at any distance. Values are saved per scene; changes made in play mode are lost.", MessageType.None);
         }
 
         // ------------------------------------------------------------------ pools
