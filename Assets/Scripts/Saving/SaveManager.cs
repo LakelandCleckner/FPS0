@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Armor;
 using Combat.Attributes;
@@ -22,6 +24,10 @@ namespace Combat.Saving
         [Min(0f)] [SerializeField] private float autosaveDelay = 3f;
         [SerializeField] private bool logSaves = false;
 
+        private static readonly ProfilerMarker GatherMarker = new ProfilerMarker("Save.Gather");
+        // Only saves the game waits for; autosaves write on a worker thread
+        private static readonly ProfilerMarker WriteMarker = new ProfilerMarker("Save.Write");
+
         public static SaveManager Active { get; private set; }
 
         private PlayerXp xp;
@@ -39,11 +45,14 @@ namespace Combat.Saving
         private bool ready;
         private bool dirty;
         private float dueAt;
+        // Autosave still being written, and what it holds
+        private Task<bool> writing;
+        private SaveData writingData;
 
         public int Slot { get; private set; }
         // A save exists but couldn't be read; autosave stays off so it isn't overwritten.
         public bool Blocked { get; private set; }
-        public bool Dirty => dirty;
+        public bool Dirty => dirty || writing != null;
         public SaveData Current => current;
         public SaveRegistrySO Registry => registry;
 
@@ -103,7 +112,12 @@ namespace Combat.Saving
 
         private void Update()
         {
-            if (dirty && Time.unscaledTime >= dueAt) SaveNow();
+            if (writing != null)
+            {
+                if (!writing.IsCompleted) return;
+                FinishAutosave();
+            }
+            if (dirty && Time.unscaledTime >= dueAt) Autosave();
         }
 
         // Before anything is torn down, so every component is still there to gather from.
@@ -118,27 +132,71 @@ namespace Combat.Saving
         public void MarkDirty()
         {
             if (!ready || Blocked || dirty) return;
+            QueueSave();
+        }
+
+        private void QueueSave()
+        {
             dirty = true;
             dueAt = Time.unscaledTime + autosaveDelay;
         }
 
+        // Gathers now, then writes on a worker thread.
+        private void Autosave()
+        {
+            writingData = Snapshot();
+            dirty = false;
+            writing = SaveFiles.WriteInBackground(Slot, writingData);
+        }
+
+        // Waits for the autosave if it is still writing. A failed one is saved again after the delay.
+        private void FinishAutosave()
+        {
+            if (writing == null) return;
+            bool ok = writing.Result;
+            var data = writingData;
+            writing = null;
+            writingData = null;
+            if (ok) HandleSaved(data);
+            else if (!dirty) QueueSave();
+        }
+
+        // Saves before returning, after any autosave still being written.
         public bool SaveNow()
         {
             if (Blocked) { Debug.LogWarning("[Save] Not saving: the slot couldn't be read when it loaded.", this); return false; }
-            var data = Gather();
-            data.slot = Slot.ToString();
-            data.savedAt = DateTime.UtcNow.ToString("o");
-            if (!SaveFiles.Write(Slot, data)) return false;
-            current = data;
+            FinishAutosave();
+            var data = Snapshot();
+            bool ok;
+            using (WriteMarker.Auto()) ok = SaveFiles.Write(Slot, data);
+            if (!ok) { QueueSave(); return false; }
             dirty = false;
-            if (logSaves) Debug.Log($"[Save] Slot {Slot} saved.", this);
-            Saved?.Invoke(this);
+            HandleSaved(data);
             return true;
         }
 
+        private void HandleSaved(SaveData data)
+        {
+            current = data;
+            if (logSaves) Debug.Log($"[Save] Slot {Slot} saved.", this);
+            Saved?.Invoke(this);
+        }
+
+        private SaveData Snapshot()
+        {
+            using (GatherMarker.Auto())
+            {
+                var data = Gather();
+                data.slot = Slot.ToString();
+                data.savedAt = DateTime.UtcNow.ToString("o");
+                return data;
+            }
+        }
+
+        // Every section is replaced, never edited: the rest are shared with the last save, which may still be writing.
         private SaveData Gather()
         {
-            var d = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(current));
+            var d = current.ShallowCopy();
             d.version = SaveData.CurrentVersion;
 
             if (xp != null && xp.Player != null)
@@ -153,7 +211,7 @@ namespace Combat.Saving
 
             if (attributes != null && attributes.Library != null)
             {
-                d.attributes.Clear();
+                d.attributes = new List<AttributeData>();
                 foreach (var a in attributes.Library.attributes)
                 {
                     string id = SaveRegistrySO.IdOf(a);
@@ -163,7 +221,7 @@ namespace Combat.Saving
 
             if (gear != null)
             {
-                d.mastery.Clear();
+                d.mastery = new List<TrackData>();
                 foreach (var m in gear.MasteryTracks)
                     if (m != null && m.archetype != null && m.track != null)
                         d.mastery.Add(new TrackData { id = SaveRegistrySO.IdOf(m.archetype), level = m.track.Level, xp = m.track.Xp });
@@ -186,9 +244,9 @@ namespace Combat.Saving
 
             if (inventory != null)
             {
-                d.carriedWeapons.Clear();
-                d.carriedArmor.Clear();
-                d.ammo.Clear();
+                d.carriedWeapons = new List<WeaponData>();
+                d.carriedArmor = new List<ArmorData>();
+                d.ammo = new List<AmountData>();
                 foreach (var w in inventory.Weapons) d.carriedWeapons.Add(ItemSaves.ToData(w));
                 foreach (var a in inventory.Armor) d.carriedArmor.Add(ItemSaves.ToData(a));
                 foreach (var kv in inventory.Pools)
@@ -197,8 +255,8 @@ namespace Combat.Saving
 
             if (vault != null)
             {
-                d.vaultWeapons.Clear();
-                d.vaultArmor.Clear();
+                d.vaultWeapons = new List<WeaponData>();
+                d.vaultArmor = new List<ArmorData>();
                 foreach (var w in vault.Weapons) d.vaultWeapons.Add(ItemSaves.ToData(w));
                 foreach (var a in vault.Armor) d.vaultArmor.Add(ItemSaves.ToData(a));
             }
@@ -208,7 +266,7 @@ namespace Combat.Saving
                 // Amounts of currencies that didn't load stay in the save.
                 var reg = registry != null ? registry : SaveRegistry.Active;
                 var kept = d.currencies.FindAll(c => reg == null || reg.Currency(c.id) == null);
-                d.currencies.Clear();
+                d.currencies = new List<AmountData>();
                 foreach (var kv in wallet.Amounts)
                 {
                     string id = SaveRegistrySO.IdOf(kv.Key);
@@ -217,7 +275,7 @@ namespace Combat.Saving
                 d.currencies.AddRange(kept);
             }
 
-            if (run != null) d.runs.highestCleared = run.HighestCleared;
+            if (run != null) d.runs = new RunData { highestCleared = run.HighestCleared };
             return d;
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Combat.Saving
@@ -11,6 +12,9 @@ namespace Combat.Saving
         private const string ActiveSlotKey = "FPS0.SaveSlot";
 
         public enum ReadResult { Loaded, Missing, Failed }
+
+        // The latest background write; everything else that touches the files waits for it first.
+        private static Task<bool> writing;
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "Saves");
         public static string PathOf(int slot) => Path.Combine(Folder, $"slot_{slot}.json");
@@ -30,6 +34,7 @@ namespace Combat.Saving
         {
             data = null;
             problem = null;
+            WaitForWrite();
             if (!Exists(slot)) return ReadResult.Missing;
 
             if (TryParse(PathOf(slot), out data, out problem)) return ReadResult.Loaded;
@@ -66,18 +71,40 @@ namespace Combat.Saving
         // Writes the slot; the previous save becomes the backup. False (and logged) on failure.
         public static bool Write(int slot, SaveData data)
         {
-            string path = PathOf(slot);
+            WaitForWrite();
+            return WriteTo(slot, PathOf(slot), BackupOf(slot), data);
+        }
+
+        // Same as Write, on a worker thread. The data must not change until it finishes.
+        public static Task<bool> WriteInBackground(int slot, SaveData data)
+        {
+            WaitForWrite();
+            // Paths come from Unity, which only answers on the main thread
+            string path = PathOf(slot), backup = BackupOf(slot);
+            writing = Task.Run(() => WriteTo(slot, path, backup, data));
+            return writing;
+        }
+
+        public static void WaitForWrite()
+        {
+            if (writing == null) return;
+            writing.Wait();
+            writing = null;
+        }
+
+        private static bool WriteTo(int slot, string path, string backup, SaveData data)
+        {
             string temp = path + ".tmp";
             try
             {
-                Directory.CreateDirectory(Folder);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(temp, JsonUtility.ToJson(data, true));
                 if (File.Exists(path))
                 {
-                    try { File.Replace(temp, path, BackupOf(slot)); }
+                    try { File.Replace(temp, path, backup); }
                     catch (PlatformNotSupportedException)
                     {
-                        File.Copy(path, BackupOf(slot), true);
+                        File.Copy(path, backup, true);
                         File.Delete(path);
                         File.Move(temp, path);
                     }
@@ -117,6 +144,7 @@ namespace Combat.Saving
         // Copies a slot's save and backup over another slot.
         public static bool Copy(int from, int to)
         {
+            WaitForWrite();
             if (from == to || !Exists(from)) return false;
             try
             {
@@ -136,6 +164,7 @@ namespace Combat.Saving
         // Removes the slot's save and backup.
         public static void Delete(int slot)
         {
+            WaitForWrite();
             foreach (var p in new[] { PathOf(slot), BackupOf(slot), PathOf(slot) + ".tmp" })
                 if (File.Exists(p)) File.Delete(p);
         }
