@@ -54,7 +54,7 @@ namespace Combat.Spawning
                 if (v.prewarm <= 0) continue;
                 var def = new EnemySpawnDef(v.variant, v.archetype);
                 var id = RegisterBody(def);
-                if (id != null) poolsById[id].Prewarm(v.prewarm + CorpseRoom(def));
+                if (id != null) poolsById[id].Prewarm(v.prewarm + CorpseRoom(def), def.HasShield ? ReadyShield : null);
             }
         }
 
@@ -70,16 +70,19 @@ namespace Combat.Spawning
             var id = RegisterBody(def);
             if (id == null) return;
             var pool = poolsById[id];
-            if (pool.FreeCount < free) pool.Prewarm(free - pool.FreeCount);
+            if (pool.FreeCount < free) pool.Prewarm(free - pool.FreeCount, def.HasShield ? ReadyShield : null);
         }
 
+        private static readonly System.Action<GameObject> ReadyShield = go => go.GetComponent<EnemyDefinitionApplier>().ReadyShield();
+
         // Tops this definition's body pool up to at least this many instances in all, free or out.
-        public void PrewarmTotal(EnemySpawnDef def, int total)
+        // shields = other definitions on this body carry one, even if this one doesn't.
+        public void PrewarmTotal(EnemySpawnDef def, int total, bool shields = false)
         {
             var id = RegisterBody(def);
             if (id == null) return;
             var pool = poolsById[id];
-            if (pool.Count < total) pool.Prewarm(total - pool.Count);
+            if (pool.Count < total) pool.Prewarm(total - pool.Count, shields || def.HasShield ? ReadyShield : null);
         }
 
         // The body's corpse cap: instances a corpse holds on to after death. 0 without a ragdoll.

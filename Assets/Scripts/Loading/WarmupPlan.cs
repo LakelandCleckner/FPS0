@@ -45,7 +45,7 @@ namespace Combat.Loading
         {
             public EnemySpawnDef Def;
             public int Alive, Spare;
-            public bool Corpses;
+            public bool Corpses, Shields;
         }
 
         private sealed class Vfx
@@ -99,6 +99,7 @@ namespace Combat.Loading
                 if (m.lootTable != null) table = m.lootTable;
             }
 
+            body.Shields |= shield != null;
             if (shield != null) shield.AddWarmup(this, element, alive);
             foreach (var e in arch.deathEffects) if (e != null) e.AddWarmup(this, element);
             foreach (var m in layers)
@@ -202,7 +203,7 @@ namespace Combat.Loading
                     var def = b.Def;
                     int total = b.Alive + b.Spare + (b.Corpses ? EnemySpawner.CorpseRoom(def) : 0);
                     spawner.PoolCounts(def, out _, out int have);
-                    Add(steps, "Enemies: " + def.Archetype.StatSourceLabel, total - have, 10f, i => spawner.PrewarmTotal(def, have + i + 1));
+                    Add(steps, "Enemies: " + def.Archetype.StatSourceLabel, total - have, 10f, i => spawner.PrewarmTotal(def, have + i + 1, b.Shields));
                 }
 
             foreach (var v in vfx)

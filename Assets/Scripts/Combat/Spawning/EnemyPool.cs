@@ -29,11 +29,15 @@ namespace Combat.Spawning
             stat = PoolStats.Add("Enemies", prefab.name, parent);
         }
 
-        // Creates instances up front and parks them in the pool, so first spawns don't hitch.
-        public void Prewarm(int count)
+        // Creates instances up front and parks them in the pool, so first spawns don't hitch. ready runs once on each.
+        public void Prewarm(int count, System.Action<GameObject> ready = null)
         {
             for (int i = 0; i < count; i++)
-                Park(Create(parent.position, parent.rotation));
+            {
+                var handle = Create(parent.position, parent.rotation);
+                ready?.Invoke(handle.GameObject);
+                Park(handle);
+            }
         }
 
         // prepare runs before the instance comes alive: before reactivation on reuse, before Start when new.
