@@ -51,7 +51,8 @@ namespace Combat.Interaction
             if (cam == null) return null;
 
             var t = cam.transform;
-            int count = Physics.RaycastNonAlloc(t.position, t.forward, hits, range, mask, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(t.position, t.forward, hits, range,
+                                               Combat.Core.PhysicsLayers.NoCorpses(mask), QueryTriggerInteraction.Ignore);
             Collider nearest = null;
             float best = float.MaxValue;
             for (int i = 0; i < count; i++)
