@@ -756,6 +756,7 @@ MonoBehaviour:
   corpseShotPush: 2.5
   explosionPush: 9
   explosionLift: 0.5
+  maxBlastPush: 9
   bodyShare: 0.3
   keepVelocity: 1
   jointLimitScale: 1.5
