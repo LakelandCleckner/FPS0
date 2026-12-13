@@ -762,9 +762,9 @@ MonoBehaviour:
   jointLimitScale: 1.5
   limbAngularDamping: 0.05
   hullCorpses: 0
-  ccdSmallBonesOnly: 0
+  ccdSmallBonesOnly: 1
   smallBoneMass: 1.5
-  corpseSolverIterations: 0
+  corpseSolverIterations: 4
   extraDisable: []
 --- !u!114 &9096735689435923189
 MonoBehaviour:
