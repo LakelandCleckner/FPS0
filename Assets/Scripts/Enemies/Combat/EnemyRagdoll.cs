@@ -306,7 +306,10 @@ namespace Combat.Enemies
             // Thrown by any on-kill blast that just went off (the blast's own kills resolve after it)
             ResetBlastPush();
             float now = Time.time;
-            blasts.RemoveAll(b => now - b.time > BlastMemory);
+            // Oldest first, so the expired ones are at the front
+            int expired = 0;
+            while (expired < blasts.Count && now - blasts[expired].time > BlastMemory) expired++;
+            if (expired > 0) blasts.RemoveRange(0, expired);
             foreach (var b in blasts)
                 if ((transform.position - b.centre).sqrMagnitude <= b.radius * b.radius) ApplyBlast(b.centre, b.radius);
 

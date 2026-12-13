@@ -264,6 +264,54 @@ namespace Combat.Diagnostics
             "alreadyHit",       // the per-context set is unused; the shared one is live
         };
 
+        // ------------------------------------------------------------------
+        // HitContext, reuse site 4: DeathEffectTargets (death blasts and pools)
+        // ------------------------------------------------------------------
+
+        // Set fresh for every hit in RentHit.
+        private static readonly string[] DeathPerHit =
+        {
+            "Target",
+            "HitPoint",
+            "SourceFaction",
+            "DamageType",
+            "Source",
+            "HitboxMultiplier",
+            "BodyPartHit",
+            "ApplyStatusTickDamage",
+            "Attacker",
+            "Effects",
+            "ChainDepth",
+            "MaxChainDepth",    // ConductiveArc raises it mid-resolution
+            "ChainFalloff",
+            "ChainGrowth",
+            "DedupMode",
+            "ShowFloatingNumber",
+            "Shot",
+            "alreadyHit",       // via ResetAlreadyHit()
+            "DamageDealt",
+            "WasKill",
+            "WasHeadshot",
+            "WasDebuffed",
+        };
+
+        private static readonly string[] DeathExternallyManaged =
+        {
+            "CritMultiplier",
+            "WasCrit",
+            "ConditionBonus",
+            "ConditionFactor",
+        };
+
+        // Left at construction defaults; nothing on this path writes them.
+        private static readonly string[] DeathUnused =
+        {
+            "ApplyDamageToTarget",
+            "DamageSource",
+            "SourceStatus",
+            "FeedsAccumulator",
+            "sharedAlreadyHit",
+        };
 
 
         // ------------------------------------------------------------------
@@ -296,6 +344,10 @@ namespace Combat.Diagnostics
                 ("externally managed", ChainExternallyManaged),
                 ("unused at this site", ChainUnused));
 
+            AuditType(typeof(HitContext), "HitContext @ DeathEffectTargets", report,
+                ("reset-per-hit", DeathPerHit),
+                ("externally managed", DeathExternallyManaged),
+                ("unused at this site", DeathUnused));
 
             AuditSettableProperties(typeof(HitContext), report);
 

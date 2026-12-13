@@ -152,20 +152,31 @@ namespace Combat.Enemies
             using (VfxMarker.Auto()) SpawnVfx(c, dmg.Type);
             using (RagdollMarker.Auto()) EnemyRagdoll.Blast(c, radius);
 
-            // Local list: a kill here can set off another death effect mid-loop.
-            var found = new List<HazardTargets.Target>(8);
+            // Rented, not shared: a kill here can set off another death effect mid-loop.
+            var scratch = DeathEffectTargets.RentScratch();
+            try { HitAll(ctx, dmg, scratch); }
+            finally { DeathEffectTargets.Return(scratch); }
+        }
+
+        private void HitAll(in DeathEffectContext ctx, DeathDamage.Resolved dmg, DeathEffectTargets.Scratch scratch)
+        {
+            Vector3 c = ctx.Position;
+            var found = scratch.Targets;
             using (FindMarker.Auto()) DeathEffectTargets.Find(c, radius, this, ctx.Owner, found);
             if (found.Count == 0) return;
 
             var status = StatusFor(dmg.Type, applyStatus);
             if (status != statusFor) { statusFor = status; statusEffect = status != null ? new ApplyStatusHitEffect(status) : null; }
 
+            var effects = scratch.Effects;
+            effects.Add(scratch.Damage);
+            if (statusEffect != null) effects.Add(statusEffect);
+
             for (int i = 0; i < found.Count; i++)
             {
                 var t = found[i];
                 float k = Mathf.Clamp01(Vector3.Distance(c, t.Point) / Mathf.Max(0.01f, radius));
-                var effects = new List<IHitEffect>(2) { new DamageHitEffect(dmg.Spec(Mathf.Lerp(1f, edgeDamage, k))) };
-                if (statusEffect != null) effects.Add(statusEffect);
+                scratch.Damage.SetSpec(dmg.Spec(Mathf.Lerp(1f, edgeDamage, k)));
                 DeathEffectTargets.Hit(ctx, this, t, effects, dmg.Type);
                 if (slow > 0f && !t.Combatant.IsDying) using (SlowMarker.Auto()) TimedSlow.Apply(t.Combatant.Stats, slowStat, slow, slowDuration, this);
             }

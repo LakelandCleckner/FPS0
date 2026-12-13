@@ -55,11 +55,17 @@ namespace Combat.Enemies
             if (effects.Count == 0) return false;
 
             // Copy: a kill here can set off another death effect mid-loop.
-            var targets = new List<HazardTargets.Target>(inside);
-            bool hit = false;
-            for (int i = 0; i < targets.Count; i++)
-                if (DeathEffectTargets.Hit(src, this, targets[i], effects, type) > 0f) hit = true;
-            return hit;
+            var scratch = DeathEffectTargets.RentScratch();
+            try
+            {
+                var targets = scratch.Targets;
+                targets.AddRange(inside);
+                bool hit = false;
+                for (int i = 0; i < targets.Count; i++)
+                    if (DeathEffectTargets.Hit(src, this, targets[i], effects, type) > 0f) hit = true;
+                return hit;
+            }
+            finally { DeathEffectTargets.Return(scratch); }
         }
     }
 }

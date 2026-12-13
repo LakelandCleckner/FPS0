@@ -19,7 +19,7 @@ namespace Combat.Hazards
 
         // Collider to its enemy hitbox, misses included; hitboxes are authored on the prefabs, so a live collider's answer never changes
         private const int HitboxCacheLimit = 8192;
-        private static readonly Dictionary<Collider, EnemyHitbox> hitboxOf = new Dictionary<Collider, EnemyHitbox>(512);
+        private static readonly Dictionary<Collider, EnemyHitbox> hitboxOf = new Dictionary<Collider, EnemyHitbox>(HitboxCacheLimit);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => hitboxOf.Clear();

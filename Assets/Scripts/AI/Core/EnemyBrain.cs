@@ -46,7 +46,6 @@ namespace Combat.AI
 
         // Any brain's decision, for listeners that don't hold a reference (overlay, barks).
         public static event Action<EnemyBrain, EnemyDecision> AnyDecided;
-        private static event Action<EnemyBrain> AnyDied;
         // Any enemy died (encounters count their waves down with it)
         public static event Action<EnemyBrain> Killed;
 
@@ -235,7 +234,6 @@ namespace Combat.AI
             PoolStats.SetEnemies(Active.Count);
             perception.Changed += HandlePerceptionChanged;
             perception.Contact += HandleContact;
-            AnyDied += HandleAllyDied;
             if (definition != null) definition.Applied += HandleDefinitionApplied;
             if (health != null) { health.OnDeath += HandleDeath; health.HealthChanged += HandleHealthChanged; }
             if (ranged != null) ranged.Flinched += HandleFlinched;
@@ -248,7 +246,6 @@ namespace Combat.AI
             PoolStats.SetEnemies(Active.Count);
             perception.Changed -= HandlePerceptionChanged;
             perception.Contact -= HandleContact;
-            AnyDied -= HandleAllyDied;
             if (definition != null) definition.Applied -= HandleDefinitionApplied;
             if (health != null) { health.OnDeath -= HandleDeath; health.HealthChanged -= HandleHealthChanged; }
             if (ranged != null) ranged.Flinched -= HandleFlinched;
@@ -806,7 +803,8 @@ namespace Combat.AI
         private void HandleDeath()
         {
             ReleaseToken();
-            AnyDied?.Invoke(this);
+            // Straight over the list: an event with every enemy subscribed copies its subscribers on each death and spawn
+            for (int i = 0; i < Active.Count; i++) Active[i].HandleAllyDied(this);
             Killed?.Invoke(this);
             if (Squad != null) Squad.MemberDied(this);
             LeaveSquad();
