@@ -663,6 +663,12 @@ namespace Combat.AI.EditorTools
             }
             if (folderWarning.Length > 0) EditorGUILayout.HelpBox(folderWarning, MessageType.Warning);
             if (StressReports.LastSaved.Length > 0) EditorGUILayout.LabelField("Last saved", System.IO.Path.GetFileName(StressReports.LastSaved), EditorStyles.miniLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                int slow = EditorGUILayout.IntSlider(new GUIContent("Slow frames per dump", "How many of the slowest frames each spike dump saves in full."), ProfilerFrameDump.SlowFrames, 1, 20);
+                if (slow != ProfilerFrameDump.SlowFrames) ProfilerFrameDump.SlowFrames = slow;
+                if (GUILayout.Button(new GUIContent("Dump spikes", "Saves the slowest frames the Profiler recorded since the last dump. F8 in the Game view does the same."), GUILayout.Width(90))) ProfilerFrameDump.DumpSpikes();
+            }
             EditorGUILayout.HelpBox("A report saves on its own once the readout window has run after each fill. Save report and Copy report also write one.", MessageType.None);
             EditorGUILayout.Space();
         }
