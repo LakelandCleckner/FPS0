@@ -61,6 +61,8 @@ namespace Combat.Enemies
         [Min(0f)] [SerializeField] private float smallBoneMass = 1.5f;
         [Tooltip("Solver iterations on corpse bones. 0 = each body's own (project default).")]
         [Range(0, 20)] [SerializeField] private int corpseSolverIterations = 0;
+        [Tooltip("How still a corpse bone must be to fall asleep; higher sleeps sooner, too high stops limbs mid-settle. 0 = project default.")]
+        [Range(0f, 0.2f)] [SerializeField] private float corpseSleepThreshold = 0.03f;
 
         [Header("Extra components to switch off on death")]
         [SerializeField] private Behaviour[] extraDisable;
@@ -129,6 +131,7 @@ namespace Combat.Enemies
         private RigidbodyInterpolation[] bodyInterp;
         private CollisionDetectionMode[] bodyDetection;
         private int[] bodySolverIterations;
+        private float[] bodySleepThreshold;
         private ColliderState[] ragdollColliders;
         private ColliderState[] hitColliders;
         private bool usingHulls;
@@ -185,6 +188,7 @@ namespace Combat.Enemies
             bodyInterp = new RigidbodyInterpolation[bodies.Length];
             bodyDetection = new CollisionDetectionMode[bodies.Length];
             bodySolverIterations = new int[bodies.Length];
+            bodySleepThreshold = new float[bodies.Length];
 
             var ragdoll = new List<ColliderState>();
             var others = new List<ColliderState>();
@@ -285,12 +289,14 @@ namespace Combat.Enemies
                 bodyInterp[i] = rb.interpolation;
                 bodyDetection[i] = rb.collisionDetectionMode;
                 bodySolverIterations[i] = rb.solverIterations;
+                bodySleepThreshold[i] = rb.sleepThreshold;
                 rb.isKinematic = false;
                 rb.interpolation = RigidbodyInterpolation.Interpolate;
                 // Stops small fast parts (the head) tunnelling into the floor
                 bool ccd = !ccdSmallBonesOnly || rb.mass <= smallBoneMass;
                 rb.collisionDetectionMode = ccd ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
                 if (corpseSolverIterations > 0) rb.solverIterations = corpseSolverIterations;
+                if (corpseSleepThreshold > 0f) rb.sleepThreshold = corpseSleepThreshold;
                 rb.linearVelocity = inherited;
                 rb.angularVelocity = Vector3.zero;
                 bodyAngularDamping[i] = rb.angularDamping;
@@ -483,6 +489,7 @@ namespace Combat.Enemies
                 rb.interpolation = bodyInterp[i];
                 rb.collisionDetectionMode = bodyDetection[i];
                 rb.solverIterations = bodySolverIterations[i];
+                rb.sleepThreshold = bodySleepThreshold[i];
                 rb.angularDamping = bodyAngularDamping[i];
             }
 
