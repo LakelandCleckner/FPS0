@@ -7,6 +7,7 @@ using CrashKonijn.Goap.Runtime;
 using Combat.AI;
 using Combat.Core;
 using Combat.Spawning;
+using Enemies.Animation;
 
 namespace Combat.Enemies
 {
@@ -159,6 +160,8 @@ namespace Combat.Enemies
             Add(GetComponent<EnemyMeleeAttack>());
             Add(GetComponent<EnemyRangedAttack>());
             Add(GetComponentInChildren<EnemyShooterAnimator>(true));
+            Add(GetComponent<AlienZombieBaseLocomotionAnimator>());
+            Add(GetComponent<EnemyHitReaction>());
             if (extraDisable != null) foreach (var b in extraDisable) Add(b);
             Add(nav);
             Add(animator);
@@ -338,7 +341,12 @@ namespace Combat.Enemies
         // Freeze the body, slide it down through the floor, then go home
         private IEnumerator Sink()
         {
-            foreach (var rb in bodies) rb.isKinematic = true;
+            foreach (var rb in bodies)
+            {
+                // Moved by script from here, so smoothing its physics motion is wasted
+                rb.interpolation = RigidbodyInterpolation.None;
+                rb.isKinematic = true;
+            }
             foreach (var s in ragdollColliders) s.col.enabled = false;
             if (usingHulls) foreach (var s in hitColliders) s.col.enabled = false;
 
