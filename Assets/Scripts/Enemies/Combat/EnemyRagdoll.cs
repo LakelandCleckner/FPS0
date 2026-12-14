@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.AI;
 using CrashKonijn.Agent.Runtime;
@@ -94,6 +95,12 @@ namespace Combat.Enemies
         private static readonly List<(Vector3 centre, float radius, float time)> blasts
             = new List<(Vector3, float, float)>();
 
+        // Parts of AI.RagdollDeath
+        private static readonly ProfilerMarker DisableMarker = new ProfilerMarker("AI.RagdollDeath.Disable");
+        private static readonly ProfilerMarker CollidersMarker = new ProfilerMarker("AI.RagdollDeath.Colliders");
+        private static readonly ProfilerMarker BodiesMarker = new ProfilerMarker("AI.RagdollDeath.Bodies");
+        private static readonly ProfilerMarker BlastsMarker = new ProfilerMarker("AI.RagdollDeath.Blasts");
+
         // Pool returns taken this frame, shared by every corpse
         private static int releaseFrame = -1;
         private static int releasesThisFrame;
@@ -130,16 +137,15 @@ namespace Combat.Enemies
         private bool[] bodyKinematic;
         private RigidbodyInterpolation[] bodyInterp;
         private CollisionDetectionMode[] bodyDetection;
-        private int[] bodySolverIterations;
-        private float[] bodySleepThreshold;
+        private CollisionDetectionMode[] corpseDetection;
         private ColliderState[] ragdollColliders;
         private ColliderState[] hitColliders;
         private bool usingHulls;
         private BoneState[] bones;
         private struct JointState { public CharacterJoint j; public SoftJointLimit low, high, s1, s2; }
         private JointState[] joints;
-        private float[] bodyAngularDamping;
         private Transform hips;
+        private int corpseLayer;
         private Coroutine lifeRoutine;
         private bool sinking;
 
@@ -169,8 +175,18 @@ namespace Combat.Enemies
             Add(nav);
             Add(animator);
 
+            corpseLayer = LayerMask.NameToLayer(PhysicsLayers.Corpse);
             CacheRig();
+            PrepareBones();
         }
+
+#if UNITY_EDITOR
+        // Limb and CCD values edited in Play mode reach the bones straight away
+        private void OnValidate()
+        {
+            if (Application.isPlaying && bodies != null && joints != null) PrepareBones();
+        }
+#endif
 
         private void Add(Behaviour b)
         {
@@ -187,8 +203,13 @@ namespace Combat.Enemies
             bodyKinematic = new bool[bodies.Length];
             bodyInterp = new RigidbodyInterpolation[bodies.Length];
             bodyDetection = new CollisionDetectionMode[bodies.Length];
-            bodySolverIterations = new int[bodies.Length];
-            bodySleepThreshold = new float[bodies.Length];
+            corpseDetection = new CollisionDetectionMode[bodies.Length];
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                bodyKinematic[i] = bodies[i].isKinematic;
+                bodyInterp[i] = bodies[i].interpolation;
+                bodyDetection[i] = bodies[i].collisionDetectionMode;
+            }
 
             var ragdoll = new List<ColliderState>();
             var others = new List<ColliderState>();
@@ -204,7 +225,6 @@ namespace Combat.Enemies
             foreach (var j in GetComponentsInChildren<CharacterJoint>(true))
                 jointList.Add(new JointState { j = j, low = j.lowTwistLimit, high = j.highTwistLimit, s1 = j.swing1Limit, s2 = j.swing2Limit });
             joints = jointList.ToArray();
-            bodyAngularDamping = new float[bodies.Length];
 
             foreach (var c in GetComponentsInChildren<Collider>(true))
             {
@@ -227,6 +247,28 @@ namespace Combat.Enemies
                     if (s.col.GetComponentInParent<Rigidbody>(true) == rb) { has = true; break; }
                 if (!has)
                     Debug.LogWarning($"[EnemyRagdoll] {name}: bone '{rb.name}' has no ragdoll collider; shots pass through it.", rb);
+            }
+        }
+
+        // Corpse values that do nothing while the bones are kinematic, so they are set once and kept through pooling
+        private void PrepareBones()
+        {
+            for (int i = 0; i < bodies.Length; i++)
+            {
+                var rb = bodies[i];
+                rb.angularDamping = limbAngularDamping;
+                // Stops small fast parts (the head) tunnelling into the floor
+                bool ccd = !ccdSmallBonesOnly || rb.mass <= smallBoneMass;
+                corpseDetection[i] = ccd ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+            }
+
+            // Looser joints so limbs swing further
+            foreach (var js in joints)
+            {
+                js.j.lowTwistLimit = Scaled(js.low);
+                js.j.highTwistLimit = Scaled(js.high);
+                js.j.swing1Limit = Scaled(js.s1);
+                js.j.swing2Limit = Scaled(js.s2);
             }
         }
 
@@ -258,61 +300,66 @@ namespace Combat.Enemies
 
             Vector3 inherited = nav != null && nav.enabled ? nav.velocity * keepVelocity : Vector3.zero;
 
+            using (DisableMarker.Auto()) SwitchOffLiving();
+            using (CollidersMarker.Auto()) SwapColliders();
+            using (BodiesMarker.Auto()) FreeBones(inherited);
+            using (BlastsMarker.Auto()) TakeRecentBlasts();
+
+            corpses.Add(this);
+            while (corpses.Count > Mathf.Max(1, maxCorpses)) corpses[0].BeginSink();
+
+            if (lifetime > 0f) lifeRoutine = StartCoroutine(Lifetime());
+        }
+
+        private void SwitchOffLiving()
+        {
             wasEnabled.Clear();
             foreach (var b in disableOnDeath)
             {
                 wasEnabled.Add(b.enabled);
                 b.enabled = false;
             }
+        }
 
+        // Hit hulls off, bone colliders on
+        private void SwapColliders()
+        {
             // Read at death so it can be flipped in Play mode
             usingHulls = hullCorpses;
-            int corpseLayer = LayerMask.NameToLayer(PhysicsLayers.Corpse);
             foreach (var s in hitColliders)
             {
                 bool keep = usingHulls && s.enabled && IsHull(s.col.transform);
                 if (keep && corpseLayer >= 0) s.col.gameObject.layer = corpseLayer;
                 s.col.enabled = keep;
             }
-            if (!usingHulls)
-                foreach (var s in ragdollColliders)
-                {
-                    if (corpseLayer >= 0) s.col.gameObject.layer = corpseLayer;
-                    s.col.isTrigger = false;
-                    s.col.enabled = true;
-                }
+            if (usingHulls) return;
+            foreach (var s in ragdollColliders)
+            {
+                if (corpseLayer >= 0) s.col.gameObject.layer = corpseLayer;
+                if (s.trigger) s.col.isTrigger = false;
+                s.col.enabled = true;
+            }
+        }
 
+        private void FreeBones(Vector3 inherited)
+        {
             for (int i = 0; i < bodies.Length; i++)
             {
                 var rb = bodies[i];
-                bodyKinematic[i] = rb.isKinematic;
-                bodyInterp[i] = rb.interpolation;
-                bodyDetection[i] = rb.collisionDetectionMode;
-                bodySolverIterations[i] = rb.solverIterations;
-                bodySleepThreshold[i] = rb.sleepThreshold;
                 rb.isKinematic = false;
                 rb.interpolation = RigidbodyInterpolation.Interpolate;
-                // Stops small fast parts (the head) tunnelling into the floor
-                bool ccd = !ccdSmallBonesOnly || rb.mass <= smallBoneMass;
-                rb.collisionDetectionMode = ccd ? CollisionDetectionMode.ContinuousSpeculative : CollisionDetectionMode.Discrete;
+                if (corpseDetection[i] != bodyDetection[i]) rb.collisionDetectionMode = corpseDetection[i];
+                // Set on every death: not saved with the body, so pooling may reset them
                 if (corpseSolverIterations > 0) rb.solverIterations = corpseSolverIterations;
                 if (corpseSleepThreshold > 0f) rb.sleepThreshold = corpseSleepThreshold;
                 rb.linearVelocity = inherited;
                 rb.angularVelocity = Vector3.zero;
-                bodyAngularDamping[i] = rb.angularDamping;
-                rb.angularDamping = limbAngularDamping;
             }
+        }
 
-            // Looser joints so limbs swing further
-            foreach (var js in joints)
-            {
-                js.j.lowTwistLimit = Scaled(js.low);
-                js.j.highTwistLimit = Scaled(js.high);
-                js.j.swing1Limit = Scaled(js.s1);
-                js.j.swing2Limit = Scaled(js.s2);
-            }
-
-            // Thrown by any on-kill blast that just went off (the blast's own kills resolve after it)
+        // Thrown by any on-kill blast that just went off (the blast's own kills resolve after it)
+        private void TakeRecentBlasts()
+        {
             ResetBlastPush();
             float now = Time.time;
             // Oldest first, so the expired ones are at the front
@@ -321,11 +368,6 @@ namespace Combat.Enemies
             if (expired > 0) blasts.RemoveRange(0, expired);
             foreach (var b in blasts)
                 if ((transform.position - b.centre).sqrMagnitude <= b.radius * b.radius) ApplyBlast(b.centre, b.radius);
-
-            corpses.Add(this);
-            while (corpses.Count > Mathf.Max(1, maxCorpses)) corpses[0].BeginSink();
-
-            if (lifetime > 0f) lifeRoutine = StartCoroutine(Lifetime());
         }
 
         private IEnumerator Lifetime()
@@ -469,7 +511,7 @@ namespace Combat.Enemies
 
         // ===== Pool =====
 
-        // Body, joints and colliders restored before the pool deactivates; AI and animation wait for OnParked
+        // Bodies and colliders restored before the pool deactivates; AI and animation wait for OnParked
         public void OnDespawn()
         {
             if (!IsDead) return;
@@ -488,17 +530,6 @@ namespace Combat.Enemies
                 rb.isKinematic = bodyKinematic[i];
                 rb.interpolation = bodyInterp[i];
                 rb.collisionDetectionMode = bodyDetection[i];
-                rb.solverIterations = bodySolverIterations[i];
-                rb.sleepThreshold = bodySleepThreshold[i];
-                rb.angularDamping = bodyAngularDamping[i];
-            }
-
-            foreach (var js in joints)
-            {
-                js.j.lowTwistLimit = js.low;
-                js.j.highTwistLimit = js.high;
-                js.j.swing1Limit = js.s1;
-                js.j.swing2Limit = js.s2;
             }
 
             foreach (var b in bones) b.t.SetLocalPositionAndRotation(b.pos, b.rot);
