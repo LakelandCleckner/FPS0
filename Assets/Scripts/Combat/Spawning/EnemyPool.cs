@@ -83,6 +83,7 @@ namespace Combat.Spawning
             var go = handle.GameObject;
             go.SetActive(false);
             go.transform.SetParent(parent, worldPositionStays: false);
+            handle.InvokeParked();
 
             free.Push(handle);
         }

@@ -426,7 +426,7 @@ MonoBehaviour:
   maxCorpses: 50
   sinkTime: 1
   sinkDepth: 1.5
-  maxReleasesPerFrame: 8
+  maxReleasesPerFrame: 2
   killPush: 6
   corpseShotPush: 2.5
   explosionPush: 9

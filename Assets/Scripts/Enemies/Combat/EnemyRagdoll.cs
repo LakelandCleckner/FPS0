@@ -13,7 +13,7 @@ namespace Combat.Enemies
     // Ragdoll death: AI and animation switch off, hit hulls swap for the bone colliders, the bones fall.
     // Corpses stay until the lifetime or the cap recycles them (sink, then back to the pool).
     [RequireComponent(typeof(CombatantHealth))]
-    public class EnemyRagdoll : MonoBehaviour, IPoolable
+    public class EnemyRagdoll : MonoBehaviour, IPoolable, IPoolParked
     {
         [Header("Corpses")]
         [Tooltip("Seconds a corpse stays before sinking (0 = until the cap recycles it).")]
@@ -25,7 +25,7 @@ namespace Combat.Enemies
         [Tooltip("How far the body sinks (m).")]
         [SerializeField] private float sinkDepth = 1.5f;
         [Tooltip("Most sunk corpses returned to the pool per frame; the rest wait out of sight. 0 = no limit.")]
-        [Min(0)] [SerializeField] private int maxReleasesPerFrame = 8;
+        [Min(0)] [SerializeField] private int maxReleasesPerFrame = 2;
 
         [Header("Pushes (velocity change, m/s)")]
         [Tooltip("Killing shot.")]
@@ -352,7 +352,7 @@ namespace Combat.Enemies
                 }
             }
 
-            // A chain's corpses sink together; spread their pool returns so the rebinds and re-enables don't land in one frame
+            // A chain's corpses sink together; spread their pool returns so the resets don't land in one frame
             while (!TakeReleaseSlot(maxReleasesPerFrame)) yield return null;
             if (adapter != null) adapter.Release();
             else Destroy(gameObject);
@@ -455,7 +455,7 @@ namespace Combat.Enemies
 
         // ===== Pool =====
 
-        // Restored before the pool deactivates, so every other reset sees a normal enemy
+        // Body, joints and colliders restored before the pool deactivates; AI and animation wait for OnParked
         public void OnDespawn()
         {
             if (!IsDead) return;
@@ -490,17 +490,16 @@ namespace Combat.Enemies
             foreach (var s in ragdollColliders) { s.col.enabled = s.enabled; s.col.isTrigger = s.trigger; s.col.gameObject.layer = s.layer; }
             foreach (var s in hitColliders) { s.col.enabled = s.enabled; s.col.gameObject.layer = s.layer; }
 
-            for (int i = 0; i < disableOnDeath.Count && i < wasEnabled.Count; i++)
-                disableOnDeath[i].enabled = wasEnabled[i];
-
-            if (animator != null && animator.enabled)
-            {
-                animator.Rebind();
-                animator.Update(0f);
-            }
-
             IsDead = false;
             sinking = false;
+        }
+
+        // Switched back on while inactive, so AI and animation start once, at the next spawn
+        public void OnParked()
+        {
+            for (int i = 0; i < wasEnabled.Count; i++)
+                disableOnDeath[i].enabled = wasEnabled[i];
+            wasEnabled.Clear();
         }
 
         public void OnSpawn()
