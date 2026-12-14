@@ -7,17 +7,17 @@ namespace Combat.Feedback
     // spawn (locked, never resizes) so bigger hits are larger, linger longer,
     // and hang near the enemy by rising slower. Font, style (bold/italic), and
     // color gradient come from the damage type's 2x2 (crit x debuff) state.
-    // Pure presentation — holds no combat state.
+    // Pure presentation, holds no combat state. Moved and faded by the pool.
     [RequireComponent(typeof(TextMeshPro))]
     public class DamageNumber : MonoBehaviour
     {
+        // Longest text a number normally shows
+        private const string WidestText = "888,888";
+
         private TextMeshPro text;
-        private DamageNumberPool pool;
         private float lifetime;
         private float age;
         private Vector3 velocity;
-        private float baseAlpha = 1f;
-        private Camera cam;
         // Vertex colors as built, per sub-mesh; the fade scales their alpha
         private Color32[][] baseColors = new Color32[0][];
         private float appliedAlpha;
@@ -27,10 +27,20 @@ namespace Combat.Feedback
             text = GetComponent<TextMeshPro>();
         }
 
+        // Called once when made: sizes the text buffers so the first showing allocates nothing for them
+        public void Prepare()
+        {
+            // Numbers never change scale, so TMP can skip its per-frame check
+            text.isTextObjectScaleStatic = true;
+            text.text = WidestText;
+            text.ForceMeshUpdate(true);
+            SaveBaseColors();
+        }
+
         // Called by the pool when handed out. Sets everything for one showing.
         public void Activate(
-            DamageNumberPool pool,
             Vector3 worldPos,
+            Quaternion facing,
             string content,
             VertexGradient gradient,
             TMP_FontAsset font,
@@ -40,11 +50,10 @@ namespace Combat.Feedback
             float horizontalDrift,
             float fontSize)
         {
-            this.pool = pool;
             this.lifetime = Mathf.Max(0.05f, lifetime);
 
             age = 0f;
-            transform.position = worldPos;
+            transform.SetPositionAndRotation(worldPos, facing);
 
             text.text = content;
             text.fontSize = fontSize;
@@ -55,13 +64,11 @@ namespace Combat.Feedback
             text.enableVertexGradient = true;
             text.colorGradient = gradient;
             text.alpha = 1f;
-            baseAlpha = 1f;
 
             // up + a random left/right drift so rapid numbers fan out
             float drift = Random.Range(-horizontalDrift, horizontalDrift);
             velocity = new Vector3(drift, riseSpeed, 0f);
 
-            cam = Camera.main;
             gameObject.SetActive(true);
 
             // Mesh built once here; the fade only rewrites vertex alpha, so TMP never re-lays the text
@@ -70,31 +77,23 @@ namespace Combat.Feedback
             appliedAlpha = 1f;
         }
 
-        private void Update()
+        // One frame of movement and fade, called by the pool. False when its time is up.
+        public bool Tick(float dt, Quaternion facing)
         {
-            age += Time.deltaTime;
-            if (age >= lifetime)
-            {
-                ReturnToPool();
-                return;
-            }
+            age += dt;
+            if (age >= lifetime) return false;
 
-            // move
-            transform.position += velocity * Time.deltaTime;
+            transform.SetPositionAndRotation(transform.position + velocity * dt, facing);
 
             // fade out over the back half of life (overall alpha; gradient kept)
             float t = age / lifetime;
             float alpha = t < 0.5f ? 1f : Mathf.InverseLerp(1f, 0.5f, t);
-            alpha *= baseAlpha;
             if (!Mathf.Approximately(alpha, appliedAlpha))
             {
                 ApplyAlpha(alpha);
                 appliedAlpha = alpha;
             }
-
-            // billboard
-            if (cam != null)
-                transform.forward = cam.transform.forward;
+            return true;
         }
 
         private void SaveBaseColors()
@@ -127,12 +126,6 @@ namespace Combat.Feedback
                 }
             }
             text.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
-        }
-
-        private void ReturnToPool()
-        {
-            gameObject.SetActive(false);
-            if (pool != null) pool.Return(this);
         }
     }
 }
