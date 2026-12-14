@@ -2,14 +2,15 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Combat.Loading;
 using Combat.Perks;
 
 namespace Combat.UI
 {
     // Row of tiles for perks that are doing something right now: buffs with stacks and timers,
     // counters building toward a trigger, conditional effects that are on. Perks on a stowed weapon are dimmed.
-    // Tiles are built in code; put this on an empty RectTransform where the row should start.
-    public class PerkTracker : MonoBehaviour
+    // Tiles are built in code and reused; put this on an empty RectTransform where the row should start.
+    public class PerkTracker : MonoBehaviour, IWarmupSource
     {
         [Header("Tiles")]
         [SerializeField] private float tileSize = 44f;
@@ -24,6 +25,9 @@ namespace Combat.UI
         [SerializeField] private Color timerColor = new Color(1f, 0.82f, 0.35f);
         [Range(0f, 1f)] [SerializeField] private float stowedAlpha = 0.4f;
 
+        // Tiles built behind the loading screen; more are built if this many perks are up at once
+        private const int WarmTiles = 8;
+
         private sealed class Tile
         {
             public GameObject Root;
@@ -36,7 +40,7 @@ namespace Combat.UI
         }
 
         private readonly Dictionary<PerkRuntime, Tile> tiles = new Dictionary<PerkRuntime, Tile>();
-        private readonly List<PerkRuntime> scratch = new List<PerkRuntime>();
+        private readonly Stack<Tile> free = new Stack<Tile>();
 
         // Before any perk attaches (perks attach in Start), so no attach is missed.
         private void Awake()
@@ -68,7 +72,8 @@ namespace Combat.UI
             {
                 if (tiles.TryGetValue(rt, out var gone))
                 {
-                    Destroy(gone.Root);
+                    gone.Root.SetActive(false);
+                    free.Push(gone);
                     tiles.Remove(rt);
                 }
                 return;
@@ -77,7 +82,7 @@ namespace Combat.UI
             rt.TryGetStatus(out status);
             if (!tiles.TryGetValue(rt, out var tile))
             {
-                tile = CreateTile(rt.Perk);
+                tile = Rent(rt.Perk);
                 tiles[rt] = tile;
             }
 
@@ -109,9 +114,48 @@ namespace Combat.UI
             t.Timer.anchorMax = max;
         }
 
-        private Tile CreateTile(PerkSO perk)
+        public void AddWarmup(WarmupPlan plan)
+            => plan.AddStep("Perk tiles", WarmTiles - tiles.Count - free.Count, 2f, i => AddFree());
+
+        private void AddFree()
         {
-            var root = new GameObject(perk != null ? perk.name : "Perk", typeof(RectTransform));
+            var tile = CreateTile();
+            tile.Root.SetActive(false);
+            free.Push(tile);
+        }
+
+        // A free tile, or a new one, set up for the perk at the end of the row
+        private Tile Rent(PerkSO perk)
+        {
+            var tile = free.Count > 0 ? free.Pop() : CreateTile();
+            bool hasIcon = perk != null && perk.icon != null;
+            if (hasIcon)
+            {
+                if (tile.Icon == null) tile.Icon = CreateIcon(tile.Root);
+                tile.Icon.sprite = perk.icon;
+            }
+            else tile.Label.text = perk != null ? perk.ShortLabel : "?";
+            if (tile.Icon != null) tile.Icon.gameObject.SetActive(hasIcon);
+            tile.Label.gameObject.SetActive(!hasIcon);
+
+            tile.Root.transform.SetAsLastSibling();
+            tile.Root.SetActive(true);
+            return tile;
+        }
+
+        private static Image CreateIcon(GameObject root)
+        {
+            var icon = Child<Image>(root, "Icon", Vector2.zero, Vector2.one, new Vector2(4f, 6f), new Vector2(-4f, -4f));
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            // Under the stack count and timer
+            icon.transform.SetAsFirstSibling();
+            return icon;
+        }
+
+        private Tile CreateTile()
+        {
+            var root = new GameObject("Perk tile", typeof(RectTransform));
             root.transform.SetParent(transform, false);
             ((RectTransform)root.transform).sizeDelta = new Vector2(tileSize, tileSize);
 
@@ -122,19 +166,7 @@ namespace Combat.UI
             var tile = new Tile { Root = root, Group = root.AddComponent<CanvasGroup>() };
             tile.Group.blocksRaycasts = false;
 
-            if (perk != null && perk.icon != null)
-            {
-                tile.Icon = Child<Image>(root, "Icon", Vector2.zero, Vector2.one, new Vector2(4f, 6f), new Vector2(-4f, -4f));
-                tile.Icon.sprite = perk.icon;
-                tile.Icon.preserveAspect = true;
-                tile.Icon.raycastTarget = false;
-            }
-            else
-            {
-                tile.Label = Text(root, "Label", Vector2.zero, Vector2.one, perk != null ? perk.ShortLabel : "?",
-                                  fontSize, TextAlignmentOptions.Center);
-            }
-
+            tile.Label = Text(root, "Label", Vector2.zero, Vector2.one, "", fontSize, TextAlignmentOptions.Center);
             tile.Corner = Text(root, "Corner", new Vector2(0.4f, 0f), new Vector2(1f, 0.45f), "",
                                fontSize * 0.7f, TextAlignmentOptions.BottomRight);
 
