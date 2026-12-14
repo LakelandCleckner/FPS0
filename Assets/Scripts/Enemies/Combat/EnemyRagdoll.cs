@@ -28,6 +28,8 @@ namespace Combat.Enemies
         [SerializeField] private float sinkDepth = 1.5f;
         [Tooltip("Most sunk corpses returned to the pool per frame; the rest wait out of sight. 0 = no limit.")]
         [Min(0)] [SerializeField] private int maxReleasesPerFrame = 2;
+        [Tooltip("Most corpses that start sinking per frame; the rest stay on the floor until their turn, so the cap can be passed for a moment. 0 = no limit.")]
+        [Min(0)] [SerializeField] private int maxSinksPerFrame = 2;
 
         [Header("Pushes (velocity change, m/s)")]
         [Tooltip("Killing shot.")]
@@ -95,32 +97,38 @@ namespace Combat.Enemies
         private static readonly List<(Vector3 centre, float radius, float time)> blasts
             = new List<(Vector3, float, float)>();
 
-        // Parts of AI.RagdollDeath
+        // Parts of AI.RagdollDeath, and the freeze when a corpse starts sinking
         private static readonly ProfilerMarker DisableMarker = new ProfilerMarker("AI.RagdollDeath.Disable");
         private static readonly ProfilerMarker CollidersMarker = new ProfilerMarker("AI.RagdollDeath.Colliders");
         private static readonly ProfilerMarker BodiesMarker = new ProfilerMarker("AI.RagdollDeath.Bodies");
         private static readonly ProfilerMarker BlastsMarker = new ProfilerMarker("AI.RagdollDeath.Blasts");
+        private static readonly ProfilerMarker SinkMarker = new ProfilerMarker("AI.RagdollSink");
 
-        // Pool returns taken this frame, shared by every corpse
-        private static int releaseFrame = -1;
-        private static int releasesThisFrame;
+        // Turns handed out per frame, shared by every corpse
+        private struct FrameSlots
+        {
+            private int frame, used;
+
+            public bool Take(int limit)
+            {
+                if (limit <= 0) return true;
+                if (Time.frameCount != frame) { frame = Time.frameCount; used = 0; }
+                if (used >= limit) return false;
+                used++;
+                return true;
+            }
+        }
+
+        private static FrameSlots releaseSlots;
+        private static FrameSlots sinkSlots;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             corpses.Clear();
             blasts.Clear();
-            releaseFrame = -1;
-            releasesThisFrame = 0;
-        }
-
-        private static bool TakeReleaseSlot(int limit)
-        {
-            if (limit <= 0) return true;
-            if (Time.frameCount != releaseFrame) { releaseFrame = Time.frameCount; releasesThisFrame = 0; }
-            if (releasesThisFrame >= limit) return false;
-            releasesThisFrame++;
-            return true;
+            releaseSlots = default;
+            sinkSlots = default;
         }
 
         private struct ColliderState { public Collider col; public bool enabled; public bool trigger; public int layer; }
@@ -147,6 +155,8 @@ namespace Combat.Enemies
         private Transform hips;
         private int corpseLayer;
         private Coroutine lifeRoutine;
+        // Waiting for a turn to sink; still an ordinary corpse until then
+        private bool sinkQueued;
         private bool sinking;
 
         // Blast push this corpse can still take (m/s), and when it was last refilled
@@ -306,7 +316,7 @@ namespace Combat.Enemies
             using (BlastsMarker.Auto()) TakeRecentBlasts();
 
             corpses.Add(this);
-            while (corpses.Count > Mathf.Max(1, maxCorpses)) corpses[0].BeginSink();
+            SinkPastCap(Mathf.Max(1, maxCorpses));
 
             if (lifetime > 0f) lifeRoutine = StartCoroutine(Lifetime());
         }
@@ -370,6 +380,18 @@ namespace Combat.Enemies
                 if ((transform.position - b.centre).sqrMagnitude <= b.radius * b.radius) ApplyBlast(b.centre, b.radius);
         }
 
+        // Queues the oldest corpses past the cap; one that gets its turn at once leaves the list here
+        private static void SinkPastCap(int cap)
+        {
+            int i = 0;
+            for (int over = corpses.Count - cap; over > 0; over--)
+            {
+                var c = corpses[i];
+                c.BeginSink();
+                if (i < corpses.Count && corpses[i] == c) i++;
+            }
+        }
+
         private IEnumerator Lifetime()
         {
             yield return new WaitForSeconds(lifetime);
@@ -379,24 +401,21 @@ namespace Combat.Enemies
 
         private void BeginSink()
         {
-            corpses.Remove(this);
-            if (sinking || !isActiveAndEnabled) return;
-            sinking = true;
+            if (sinkQueued || sinking) return;
+            if (!isActiveAndEnabled) { corpses.Remove(this); return; }
+            sinkQueued = true;
             if (lifeRoutine != null) { StopCoroutine(lifeRoutine); lifeRoutine = null; }
             StartCoroutine(Sink());
         }
 
-        // Freeze the body, slide it down through the floor, then go home
+        // Wait for a turn, freeze the body, slide it down through the floor, then go home
         private IEnumerator Sink()
         {
-            foreach (var rb in bodies)
-            {
-                // Moved by script from here, so smoothing its physics motion is wasted
-                rb.interpolation = RigidbodyInterpolation.None;
-                rb.isKinematic = true;
-            }
-            foreach (var s in ragdollColliders) s.col.enabled = false;
-            if (usingHulls) foreach (var s in hitColliders) s.col.enabled = false;
+            // Many deaths at once push as many old corpses out; freezing them all would land in the same frame
+            while (!sinkSlots.Take(maxSinksPerFrame)) yield return null;
+            sinking = true;
+            corpses.Remove(this);
+            using (SinkMarker.Auto()) Freeze();
 
             if (hips != null && sinkTime > 0f)
             {
@@ -409,9 +428,21 @@ namespace Combat.Enemies
             }
 
             // A chain's corpses sink together; spread their pool returns so the resets don't land in one frame
-            while (!TakeReleaseSlot(maxReleasesPerFrame)) yield return null;
+            while (!releaseSlots.Take(maxReleasesPerFrame)) yield return null;
             if (adapter != null) adapter.Release();
             else Destroy(gameObject);
+        }
+
+        private void Freeze()
+        {
+            foreach (var rb in bodies)
+            {
+                // Moved by script from here, so smoothing its physics motion is wasted
+                rb.interpolation = RigidbodyInterpolation.None;
+                rb.isKinematic = true;
+            }
+            foreach (var s in ragdollColliders) s.col.enabled = false;
+            if (usingHulls) foreach (var s in hitColliders) s.col.enabled = false;
         }
 
         // ===== Pushes =====
@@ -537,6 +568,7 @@ namespace Combat.Enemies
             foreach (var s in hitColliders) { s.col.enabled = s.enabled; s.col.gameObject.layer = s.layer; }
 
             IsDead = false;
+            sinkQueued = false;
             sinking = false;
         }
 
@@ -551,6 +583,7 @@ namespace Combat.Enemies
         public void OnSpawn()
         {
             IsDead = false;
+            sinkQueued = false;
             sinking = false;
             ResetBlastPush();
         }
