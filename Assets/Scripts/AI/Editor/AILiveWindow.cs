@@ -592,6 +592,9 @@ namespace Combat.AI.EditorTools
             bool compile = CodeWarmup.Enabled;
             bool picked = EditorGUILayout.ToggleLeft(new GUIContent("Compile code during the warm-up", "Editor only. Compiles the game's methods on the first warm-up of a play session, so the first fight doesn't stall on it. Set it before play."), compile);
             if (picked != compile) CodeWarmup.Enabled = picked;
+            bool rehearse = WarmupRehearsal.Enabled;
+            picked = EditorGUILayout.ToggleLeft(new GUIContent("Rehearse effects during the warm-up", "Plays each effect once and drops a few ragdolls behind the loading screen. Nothing is killed. Builds always do it. Set it before play."), rehearse);
+            if (picked != rehearse) WarmupRehearsal.Enabled = picked;
 
             if (!Application.isPlaying) { EditorGUILayout.HelpBox("Shows in play mode, in any scene. Dungeon runs also save a pool report to the reports folder when they end.", MessageType.None); return; }
             if (SceneWarmup.Pending) { EditorGUILayout.HelpBox("Warming up...", MessageType.None); return; }

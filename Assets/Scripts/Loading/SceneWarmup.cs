@@ -110,6 +110,12 @@ namespace Combat.Loading
                 made += stepMade;
                 done += share;
             }
+            screen.Show("Rehearsing effects", 1f);
+            double rehearsal = Time.realtimeSinceStartupAsDouble;
+            yield return WarmupRehearsal.Play(plan);
+            if (WarmupRehearsal.LastCount > 0)
+                lastSteps.Add(new StepTime { Label = "Rehearsal (frames drawn included)", Made = WarmupRehearsal.LastCount, Ms = (Time.realtimeSinceStartupAsDouble - rehearsal) * 1000.0 });
+
             screen.Show("Ready", 1f);
             LastSeconds = Time.realtimeSinceStartupAsDouble - start;
             Debug.Log($"[Warmup] {SceneManager.GetActiveScene().name}: {made} items for {MaxEnemies} enemies in {LastSeconds:0.00} s.");

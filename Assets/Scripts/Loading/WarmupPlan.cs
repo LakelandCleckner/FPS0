@@ -174,6 +174,17 @@ namespace Combat.Loading
             for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
         }
 
+        // What the rehearsal plays once
+        public void EachVfx(Action<GameObject, Color, bool> play)
+        {
+            foreach (var v in vfx) play(v.Prefab, v.Tint, v.Colorize);
+        }
+
+        public void EachBody(Action<EnemySpawnDef> play)
+        {
+            foreach (var b in bodies) play(b.Def);
+        }
+
         // ---- steps ----
 
         // Only what the pools are missing, so a second visit is quick. Call after SceneWarmup has taken this plan's MaxEnemies.

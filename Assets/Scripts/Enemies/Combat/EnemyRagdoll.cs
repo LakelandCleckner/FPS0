@@ -302,6 +302,9 @@ namespace Combat.Enemies
 
         // ===== Death =====
 
+        // Warm-up only: the ragdoll swap without a death, so nothing is awarded. Releasing it to the pool undoes it.
+        public void Rehearse() => HandleDeath();
+
         private void HandleDeath()
         {
             if (IsDead) return;
