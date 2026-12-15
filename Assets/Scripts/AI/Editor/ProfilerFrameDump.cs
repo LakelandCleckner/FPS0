@@ -2,12 +2,19 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEditor;
 using UnityEditor.Profiling;
+using UnityEditor.ShortcutManagement;
+using UnityEditor.UIElements;
 using UnityEditorInternal;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.UIElements;
 using Combat.Testing;
 
 namespace Combat.AI.EditorTools
 {
-    // Writes the frame selected in the Profiler window (live or a loaded capture) to a text file in the stress reports folder.
+    // Writes Profiler frames to text files in the stress reports folder.
+    // F8 in the Game view saves the slowest recent frames; F8 in the Profiler saves the selected one.
+    [InitializeOnLoad]
     public static class ProfilerFrameDump
     {
         private const int TopFlat = 40;
@@ -16,6 +23,19 @@ namespace Combat.AI.EditorTools
         private const int MaxChildren = 10;
         private const double MinTreeMs = 0.3;
         private const int MaxThreads = 128;
+        // Frames this close to a slow one already picked count as the same spike
+        private const int SpikeGap = 3;
+        // Frames after a dump that can still carry its freeze
+        private const int FreezeFrames = 3;
+        private const double ButtonCheckSeconds = 1.0;
+        private const string ButtonName = "fps0-dump-frame";
+        private const string SlowFramesKey = "FPS0.DumpSlowFrames";
+
+        private struct FrameInfo
+        {
+            public int Frame, PhysicsSteps;
+            public double GameMs, TotalMs, PhysicsMs, CollectMs, GcKb;
+        }
 
         private class Stat
         {
@@ -26,29 +46,204 @@ namespace Combat.AI.EditorTools
         private static readonly List<int> children = new List<int>();
         private static readonly Stack<int> stack = new Stack<int>();
 
-        [MenuItem("FPS0/Profiler/Dump selected frame", priority = 40)]
-        private static void Dump()
+        // Last frame covered by the previous spike dump, with its freeze
+        private static int dumpedThrough = -1;
+        private static bool keyPressed;
+        private static double nextButtonCheck;
+
+        // Slow frames saved per spike dump
+        public static int SlowFrames
+        {
+            get => UnityEngine.Mathf.Clamp(EditorPrefs.GetInt(SlowFramesKey, 5), 1, 20);
+            set => EditorPrefs.SetInt(SlowFramesKey, UnityEngine.Mathf.Clamp(value, 1, 20));
+        }
+
+        static ProfilerFrameDump()
+        {
+            Hook();
+            EditorApplication.update += Tick;
+            EditorApplication.playModeStateChanged += change => { if (change == PlayModeStateChange.EnteredPlayMode) Hook(); };
+        }
+
+        private static void Hook()
+        {
+            InputSystem.onAfterUpdate -= ReadKey;
+            InputSystem.onAfterUpdate += ReadKey;
+        }
+
+        // Game view key, read in the game's own input updates
+        private static void ReadKey()
+        {
+            if (!UnityEngine.Application.isPlaying || InputState.currentUpdateType == InputUpdateType.Editor) return;
+            var kb = Keyboard.current;
+            if (kb != null && kb.f8Key.wasPressedThisFrame && !kb.shiftKey.isPressed) keyPressed = true;
+        }
+
+        private static void Tick()
+        {
+            if (keyPressed)
+            {
+                keyPressed = false;
+                if (ProfilerDriver.enabled) DumpSpikes();
+                else
+                {
+                    ProfilerDriver.enabled = true;
+                    Notify("Profiler was off and is recording now. Press F8 again after the next hitch.");
+                }
+            }
+
+            if (EditorApplication.timeSinceStartup < nextButtonCheck) return;
+            nextButtonCheck = EditorApplication.timeSinceStartup + ButtonCheckSeconds;
+            if (EditorWindow.HasOpenInstances<ProfilerWindow>()) AddButtons();
+        }
+
+        // A Dump frame button in the Profiler toolbar's empty space
+        private static void AddButtons()
+        {
+            foreach (var w in UnityEngine.Resources.FindObjectsOfTypeAll<ProfilerWindow>())
+            {
+                var root = w.rootVisualElement;
+                if (root == null || root.Q(ButtonName) != null) continue;
+                var button = new ToolbarButton(DumpSelected) { name = ButtonName, text = "Dump frame", tooltip = "Saves the selected frame to the stress reports folder (F8)." };
+                button.style.position = Position.Absolute;
+                button.style.top = 0;
+                button.style.right = 160;
+                button.style.height = 20;
+                root.Add(button);
+            }
+        }
+
+        [Shortcut("FPS0/Dump selected Profiler frame", typeof(ProfilerWindow), UnityEngine.KeyCode.F8)]
+        private static void DumpFromProfiler() => DumpSelected();
+
+        [MenuItem("FPS0/Profiler/Dump selected frame #F8", priority = 40)]
+        private static void DumpSelected()
         {
             var windows = UnityEngine.Resources.FindObjectsOfTypeAll<ProfilerWindow>();
             int frame = windows.Length > 0 ? (int)windows[0].selectedFrameIndex : -1;
             if (frame < 0 || frame < ProfilerDriver.firstFrameIndex || frame > ProfilerDriver.lastFrameIndex)
             {
-                EditorUtility.DisplayDialog("Dump selected frame", "Open the Profiler window and select a frame first.", "OK");
+                Notify("Open the Profiler window and select a frame first.");
                 return;
             }
 
             var sb = new StringBuilder();
             sb.AppendLine("FPS0 profiler frame dump");
+            Header(sb);
+            if (!WriteFrame(sb, frame, "")) { Notify($"Frame {frame} has no main thread data."); return; }
+            Save($"frame_{frame}_{System.DateTime.Now:yyyy-MM-dd_HHmmss}.txt", sb, $"Saved frame {frame}");
+        }
+
+        // The slowest frames since the last dump, the one with the most garbage, a typical one, and a line for every frame
+        [MenuItem("FPS0/Profiler/Dump spikes", priority = 41)]
+        public static void DumpSpikes()
+        {
+            int first = ProfilerDriver.firstFrameIndex, last = ProfilerDriver.lastFrameIndex;
+            if (dumpedThrough > last + FreezeFrames) dumpedThrough = -1;
+            var frames = new List<FrameInfo>();
+            if (first >= 0)
+                for (int f = System.Math.Max(first, dumpedThrough + 1); f <= last; f++)
+                    if (Scan(f, out var info)) frames.Add(info);
+            if (frames.Count == 0)
+            {
+                Notify(dumpedThrough >= 0 ? "No new game frames since the last dump." : "No game frames in the Profiler. Record some in play mode first.");
+                return;
+            }
+
+            var bySpeed = new List<FrameInfo>(frames);
+            bySpeed.Sort((a, b) => b.GameMs.CompareTo(a.GameMs));
+            var picked = new SortedDictionary<int, string>();
+            int slow = SlowFrames;
+            foreach (var f in bySpeed)
+            {
+                if (picked.Count >= slow) break;
+                bool near = false;
+                foreach (int p in picked.Keys) near |= System.Math.Abs(p - f.Frame) < SpikeGap;
+                if (!near) picked[f.Frame] = $"slow #{picked.Count + 1}";
+            }
+            var most = frames[0];
+            foreach (var f in frames) if (f.GcKb > most.GcKb) most = f;
+            picked[most.Frame] = picked.TryGetValue(most.Frame, out string had) ? had + ", most garbage" : "most garbage";
+            var typical = bySpeed[bySpeed.Count / 2];
+            if (!picked.ContainsKey(typical.Frame)) picked[typical.Frame] = "typical";
+
+            var sb = new StringBuilder();
+            sb.AppendLine("FPS0 profiler spike dump");
+            Header(sb);
+            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it.");
+            sb.AppendLine();
+            sb.AppendLine("Every frame");
+            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8}");
+            foreach (var f in frames)
+            {
+                string note = picked.TryGetValue(f.Frame, out string label) ? "  " + label : "";
+                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00}{note}");
+            }
+            sb.AppendLine();
+            foreach (var kv in picked)
+            {
+                sb.AppendLine("==================================================");
+                WriteFrame(sb, kv.Key, $" [{kv.Value}]");
+            }
+
+            dumpedThrough = last + FreezeFrames;
+            Save($"spikes_{System.DateTime.Now:yyyy-MM-dd_HHmmss}.txt", sb, $"Saved {picked.Count} of {frames.Count} frames, worst {bySpeed[0].GameMs:0.0} ms");
+        }
+
+        // One frame's game time, physics, garbage and collection time; false without game data
+        private static bool Scan(int frame, out FrameInfo info)
+        {
+            info = new FrameInfo { Frame = frame };
+            using (var view = ProfilerDriver.GetRawFrameDataView(frame, 0))
+            {
+                if (view == null || !view.valid) return false;
+                info.TotalMs = view.frameTimeMs;
+                int player = view.GetMarkerId("PlayerLoop");
+                int physics = view.GetMarkerId("FixedUpdate.PhysicsFixedUpdate");
+                int alloc = view.GetMarkerId("GC.Alloc");
+                int incremental = view.GetMarkerId("GarbageCollector.CollectIncremental");
+                int collect = view.GetMarkerId("GC.Collect");
+                // Last sample inside the current PlayerLoop and collection, so nested ones aren't counted twice
+                int playerEnd = -1, collectEnd = -1;
+                for (int i = 0; i < view.sampleCount; i++)
+                {
+                    int id = view.GetSampleMarkerId(i);
+                    if (id == FrameDataView.invalidMarkerId) continue;
+                    if (id == player && i > playerEnd)
+                    {
+                        info.GameMs += view.GetSampleTimeMs(i);
+                        playerEnd = i + view.GetSampleChildrenCountRecursive(i);
+                    }
+                    else if (id == physics)
+                    {
+                        info.PhysicsMs += view.GetSampleTimeMs(i);
+                        info.PhysicsSteps++;
+                    }
+                    else if ((id == incremental || id == collect) && i > collectEnd)
+                    {
+                        info.CollectMs += view.GetSampleTimeMs(i);
+                        collectEnd = i + view.GetSampleChildrenCountRecursive(i);
+                    }
+                    else if (id == alloc && i <= playerEnd && view.GetSampleMetadataCount(i) > 0)
+                        info.GcKb += view.GetSampleMetadataAsLong(i, 0) / 1024.0;
+                }
+            }
+            return info.GameMs > 0;
+        }
+
+        private static void Header(StringBuilder sb)
+        {
             sb.AppendLine($"Saved: {System.DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine("Self = time in the marker itself; Total = including its children. Flat tables merge markers by name across the tree.");
+        }
+
+        // Marker tables and the call tree of one frame; false without main thread data
+        private static bool WriteFrame(StringBuilder sb, int frame, string label)
+        {
             using (var view = ProfilerDriver.GetHierarchyFrameDataView(frame, 0, HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, HierarchyFrameDataView.columnDontSort, false))
             {
-                if (view == null || !view.valid)
-                {
-                    EditorUtility.DisplayDialog("Dump selected frame", $"Frame {frame} has no main thread data.", "OK");
-                    return;
-                }
-                sb.AppendLine($"Frame {frame}: {view.frameTimeMs:0.00} ms (Profiler frames {ProfilerDriver.firstFrameIndex}-{ProfilerDriver.lastFrameIndex} loaded)");
-                sb.AppendLine("Self = time in the marker itself; Total = including its children. Flat tables merge markers by name across the tree.");
+                if (view == null || !view.valid) return false;
+                sb.AppendLine($"Frame {frame}: {view.frameTimeMs:0.00} ms{label} (Profiler frames {ProfilerDriver.firstFrameIndex}-{ProfilerDriver.lastFrameIndex} loaded)");
                 sb.AppendLine();
                 var flat = Flatten(view);
                 Table(sb, "Main thread, top by self time", flat, TopFlat, true);
@@ -69,10 +264,22 @@ namespace Combat.AI.EditorTools
                     sb.AppendLine();
                 }
             }
+            return true;
+        }
 
-            string path = StressReports.WriteText(StressReports.Folder, $"frame_{frame}_{System.DateTime.Now:yyyy-MM-dd_HHmmss}.txt", sb.ToString());
-            if (path != null) EditorUtility.RevealInFinder(path);
-            UnityEngine.Debug.Log(path != null ? "[Profiler dump] Saved " + path : "[Profiler dump] Write failed; see the console.");
+        private static void Save(string file, StringBuilder sb, string message)
+        {
+            string path = StressReports.WriteText(StressReports.Folder, file, sb.ToString());
+            Notify(path != null ? message : "Write failed; see the console.");
+            if (path != null) UnityEngine.Debug.Log("[Profiler dump] Saved " + path);
+        }
+
+        // Over the window in use, else in the console
+        private static void Notify(string message)
+        {
+            var w = EditorWindow.focusedWindow;
+            if (w != null) w.ShowNotification(new UnityEngine.GUIContent(message), 2.0);
+            else UnityEngine.Debug.Log("[Profiler dump] " + message);
         }
 
         // Every marker in the frame, merged by name

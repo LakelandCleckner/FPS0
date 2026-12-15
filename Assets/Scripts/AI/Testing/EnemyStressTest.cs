@@ -25,6 +25,8 @@ namespace Combat.Testing
         public bool topUp = true;
         [Tooltip("Most spawns per frame, so a fill is spread over a few frames.")]
         [Min(1)] public int spawnsPerFrame = 10;
+        [Tooltip("Most dead enemies replaced per frame by top-up. Low, since doors bring them in one at a time.")]
+        [Min(1)] public int topUpPerFrame = 2;
         [Tooltip("A fill prewarms the pool to target + the body's Max Corpses + this, for bodies sinking or waiting to go back.")]
         [Min(0)] public int prewarmHeadroom = 50;
         [Tooltip("Enemies warmed behind the loading screen when the scene starts, with the archetype and layer set then. 0 = none.")]
@@ -237,7 +239,8 @@ namespace Combat.Testing
             {
                 Vector3 feet = AITargets.FeetOf(player);
                 if (topUp && !filling) pending = Mathf.Max(0, target - alive.Count);
-                for (int i = 0; i < spawnsPerFrame && pending > 0; i++)
+                int limit = filling ? spawnsPerFrame : topUpPerFrame;
+                for (int i = 0; i < limit && pending > 0; i++)
                 {
                     if (!SpawnOne(feet)) { pending = 0; break; }
                     pending--;
@@ -514,7 +517,7 @@ namespace Combat.Testing
             }
             else if (layer != null) what += " + " + layer.name;
             sb.AppendLine($"Enemy stress test: {what}");
-            sb.AppendLine($"Alive {alive.Count} / target {target}, top-up {(topUp ? "on" : "off")}, alert {(alertOnSpawn ? "on" : "off")}, ring {minRadius:0}-{maxRadius:0} m");
+            sb.AppendLine($"Alive {alive.Count} / target {target}, top-up {(topUp ? $"on ({topUpPerFrame} per frame)" : "off")}, alert {(alertOnSpawn ? "on" : "off")}, ring {minRadius:0}-{maxRadius:0} m");
             sb.AppendLine($"Spawned {Spawned}, killed {Killed}, corpses {EnemyRagdoll.CorpseCount}, brains {EnemyBrain.Active.Count}");
             if (PoolCounts(out int poolFree, out int poolTotal)) sb.AppendLine($"Pool: {poolFree} free of {poolTotal} (prewarm headroom {prewarmHeadroom})");
             sb.AppendLine($"Pickups: {Combat.Loot.ItemDrop.LiveCount} gear and {Combat.Economy.CoinDrop.Live.Count} coins on the floor, {Combat.Loot.PickupPool.FreeCount} free");
@@ -524,6 +527,11 @@ namespace Combat.Testing
             for (int r = 0; r < RowDefs.Length; r++)
                 sb.AppendLine($"  {RowDefs[r].label} ({RowDefs[r].marker}): {rowAvg[r]:0.00} ms");
             sb.AppendLine("Built-in rows read 0 when the marker name is not found.");
+            var planner = GoapControllerMono.Active;
+            if (planner != null)
+                sb.AppendLine(planner.planEveryFrame
+                    ? $"Planning: every enemy every frame, {planner.PlansPerSecond:0} plans/s"
+                    : $"Planning: {planner.nearRate:0.#}/s to {planner.nearDistance:0} m, {planner.midRate:0.#}/s to {planner.farDistance:0} m, {planner.farRate:0.#}/s beyond; {planner.PlansPerSecond:0} plans/s, {planner.PlansPerFrame:0.0} per frame");
             sb.AppendLine();
             sb.Append(PoolStats.Report());
             return sb.ToString();

@@ -42,9 +42,25 @@ namespace Combat.UI
             public long Amount;
             public float LastAdd;
             public TMP_Text Title, Sub;
+            public Image Border, Bar;
+            // Item rows only
+            public GameObject VaultTag;
         }
 
         private readonly List<Row> rows = new List<Row>();   // newest first
+        // Hidden rows waiting to be shown again; item rows wrap their name and carry the Vault tag
+        private readonly Stack<Row> freeMessages = new Stack<Row>();
+        private readonly Stack<Row> freeItems = new Stack<Row>();
+
+        private void Awake()
+        {
+            if (style == null) return;
+            for (int i = 0; i < maxRows; i++)
+            {
+                Park(NewRow(false));
+                Park(NewRow(true));
+            }
+        }
 
         private void OnEnable()
         {
@@ -160,8 +176,18 @@ namespace Combat.UI
 
         private Row BuildMessage(string title, string sub, Color color)
         {
+            var r = Rent(false, color);
+            r.Title.color = color;
+            r.Title.text = title;
+            r.Sub.text = sub ?? "";
+            return r;
+        }
+
+        // An empty row; texts and colours are set each time it is shown
+        private Row NewRow(bool item)
+        {
             var s = style;
-            var rt = UIKit.Node(transform, "Message");
+            var rt = UIKit.Node(transform, item ? "Pickup" : "Message");
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
@@ -171,15 +197,33 @@ namespace Combat.UI
             group.blocksRaycasts = false;
             group.interactable = false;
 
-            UIKit.Stretch(UIKit.Box(rt, "Back", s, s.panel, true, new Color(color.r, color.g, color.b, s.rarityBorderAlpha)).rectTransform);
-            var bar = UIKit.Solid(rt, "Bar", color);
+            var back = UIKit.Stretch(UIKit.Box(rt, "Back", s, s.panel).rectTransform);
+            var border = UIKit.Outline(back, s, s.tileBorder);
+            var bar = UIKit.Solid(rt, "Bar", s.text);
             UIKit.Anchor(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 6f), new Vector2(4f, -6f));
 
-            var name = UIKit.Text(rt, "Title", s, title, s.bodySize, color);
-            UIKit.Anchor(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(18f, 0f), new Vector2(-16f, -4f));
-            var line = UIKit.Text(rt, "Sub", s, sub ?? "", s.smallSize - 1f, s.textMuted);
-            UIKit.Anchor(line.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(18f, 4f), new Vector2(-16f, 0f));
-            return new Row { Rect = rt, Group = group, Title = name, Sub = line };
+            var row = new Row { Rect = rt, Group = group, Border = border, Bar = bar };
+            row.Title = UIKit.Text(rt, "Title", s, "", s.bodySize, s.text, lines: item ? 2 : 1);
+            row.Sub = UIKit.Text(rt, "Sub", s, "", s.smallSize - 1f, s.textMuted);
+            PlaceTexts(row, 16f);
+
+            if (item)
+            {
+                var tag = UIKit.Box(rt, "Vault", s, new Color(s.accent.r, s.accent.g, s.accent.b, 0.16f), true, s.accent);
+                UIKit.Anchor(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-80f, -12f), new Vector2(-12f, 12f));
+                var t = UIKit.Text(tag.transform, "Text", s, "Vault", s.labelSize, s.accent, TextAlignmentOptions.Center, heading: true);
+                t.characterSpacing = 2f;
+                UIKit.Stretch(t.rectTransform);
+                row.VaultTag = tag.gameObject;
+            }
+            return row;
+        }
+
+        // Title over the muted line, stopping this far short of the right edge
+        private static void PlaceTexts(Row r, float right)
+        {
+            UIKit.Anchor(r.Title.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(18f, 0f), new Vector2(-right, -4f));
+            UIKit.Anchor(r.Sub.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(18f, 4f), new Vector2(-right, 0f));
         }
 
         // Bottom-right anchored, stacking upward; slide is 1 at spawn and 0 once in place.
@@ -194,7 +238,30 @@ namespace Combat.UI
         {
             var r = rows[index];
             rows.RemoveAt(index);
-            if (r.Rect != null) Destroy(r.Rect.gameObject);
+            if (r.Rect != null) Park(r);
+        }
+
+        private void Park(Row r)
+        {
+            r.Rect.gameObject.SetActive(false);
+            (r.VaultTag != null ? freeItems : freeMessages).Push(r);
+        }
+
+        // A clean row, drawn over the others, its bar and border in the given colour
+        private Row Rent(bool item, Color color)
+        {
+            var free = item ? freeItems : freeMessages;
+            var r = free.Count > 0 ? free.Pop() : NewRow(item);
+            r.Age = 0f;
+            r.Currency = null;
+            r.Amount = 0;
+            r.LastAdd = 0f;
+            r.Group.alpha = 0f;
+            r.Bar.color = color;
+            r.Border.color = new Color(color.r, color.g, color.b, style.rarityBorderAlpha);
+            r.Rect.SetAsLastSibling();
+            r.Rect.gameObject.SetActive(true);
+            return r;
         }
 
         private Row Build(object item, bool toVault)
@@ -203,41 +270,15 @@ namespace Combat.UI
             var rarity = ItemText.RarityOf(item);
             Color rc = rarity.HasValue ? s.RarityColor(rarity.Value) : s.text;
 
-            var rt = UIKit.Node(transform, "Pickup");
-            rt.anchorMin = new Vector2(0f, 0f);
-            rt.anchorMax = new Vector2(1f, 0f);
-            rt.pivot = new Vector2(1f, 0f);
-            rt.sizeDelta = new Vector2(0f, rowHeight);
-            var group = rt.gameObject.AddComponent<CanvasGroup>();
-            group.alpha = 0f;
-            group.blocksRaycasts = false;
-            group.interactable = false;
+            var r = Rent(true, rc);
+            PlaceTexts(r, toVault ? 92f : 16f);
+            r.VaultTag.SetActive(toVault);
 
-            var bg = UIKit.Box(rt, "Back", s, s.panel, true, new Color(rc.r, rc.g, rc.b, s.rarityBorderAlpha));
-            UIKit.Stretch(bg.rectTransform);
-
-            var bar = UIKit.Solid(rt, "Rarity", rc);
-            UIKit.Anchor(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 6f), new Vector2(4f, -6f));
-
-            float right = toVault ? 92f : 16f;
-            var name = UIKit.Text(rt, "Name", s, ItemText.Name(item), s.bodySize, rarity.HasValue && rarity.Value != Rarity.Common ? rc : s.text, lines: 2);
-            UIKit.Anchor(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(18f, 0f), new Vector2(-right, -4f));
-
+            r.Title.color = rarity.HasValue && rarity.Value != Rarity.Common ? rc : s.text;
+            r.Title.text = ItemText.Name(item) ?? "";
             string kind = ItemText.Kind(item);
-            string sub = rarity.HasValue ? rarity.Value + (string.IsNullOrEmpty(kind) ? "" : "  /  " + kind) : kind;
-            var line = UIKit.Text(rt, "Kind", s, sub, s.smallSize - 1f, s.textMuted);
-            UIKit.Anchor(line.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(18f, 4f), new Vector2(-right, 0f));
-
-            if (toVault)
-            {
-                var tag = UIKit.Box(rt, "Vault", s, new Color(s.accent.r, s.accent.g, s.accent.b, 0.16f), true, s.accent);
-                UIKit.Anchor(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-80f, -12f), new Vector2(-12f, 12f));
-                var t = UIKit.Text(tag.transform, "Text", s, "Vault", s.labelSize, s.accent, TextAlignmentOptions.Center, heading: true);
-                t.characterSpacing = 2f;
-                UIKit.Stretch(t.rectTransform);
-            }
-
-            return new Row { Rect = rt, Group = group };
+            r.Sub.text = (rarity.HasValue ? rarity.Value + (string.IsNullOrEmpty(kind) ? "" : "  /  " + kind) : kind) ?? "";
+            return r;
         }
     }
 }

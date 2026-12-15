@@ -34,6 +34,9 @@ namespace Combat.Saving
         // Items that didn't load (missing assets), kept as saved so they come back once the assets do.
         public List<WeaponData> orphanWeapons = new List<WeaponData>();
         public List<ArmorData> orphanArmor = new List<ArmorData>();
+
+        // A new save sharing this one's sections; replace a section to change it, never edit it in place.
+        public SaveData ShallowCopy() => (SaveData)MemberwiseClone();
     }
 
     [Serializable]

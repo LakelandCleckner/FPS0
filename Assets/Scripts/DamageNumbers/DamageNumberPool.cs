@@ -42,6 +42,7 @@ namespace Combat.Feedback
         [SerializeField] private TMP_FontAsset fallbackFont;
 
         private readonly Queue<DamageNumber> available = new Queue<DamageNumber>();
+        private readonly List<DamageNumber> live = new List<DamageNumber>();
         private PoolStat stat;
 
         // Hits queued this frame by target and type; each shows as one number in LateUpdate
@@ -49,6 +50,7 @@ namespace Combat.Feedback
         private readonly List<Pending> pending = new List<Pending>();
         private static readonly ProfilerMarker MergedMarker = new ProfilerMarker("Combat.DamageNumber.Merged");
         private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.DamageNumber.Create");
+        private static readonly ProfilerMarker MoveMarker = new ProfilerMarker("Combat.DamageNumber.Move");
         private readonly Dictionary<(object, DamageTypeSO), int> pendingIndex = new Dictionary<(object, DamageTypeSO), int>();
 
         private void Awake()
@@ -64,15 +66,37 @@ namespace Combat.Feedback
         {
             using var _ = CreateMarker.Auto();
             var n = Instantiate(numberPrefab, transform);
+            n.Prepare();
             n.gameObject.SetActive(false);
             stat.Made();
             return n;
         }
 
-        public void Return(DamageNumber n)
+        // One loop for every number out; the last one fills the gap a finished one leaves
+        private void Update()
         {
-            available.Enqueue(n);
-            stat.In();
+            if (live.Count == 0) return;
+            using var _ = MoveMarker.Auto();
+            float dt = Time.deltaTime;
+            var facing = Facing();
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                var n = live[i];
+                if (n.Tick(dt, facing)) continue;
+                int last = live.Count - 1;
+                live[i] = live[last];
+                live.RemoveAt(last);
+                n.gameObject.SetActive(false);
+                available.Enqueue(n);
+                stat.In();
+            }
+        }
+
+        // Numbers face the way the camera looks
+        private static Quaternion Facing()
+        {
+            var cam = Camera.main;
+            return cam != null ? Quaternion.LookRotation(cam.transform.forward) : Quaternion.identity;
         }
 
         // For the loading screen's warm-up
@@ -150,9 +174,10 @@ namespace Combat.Feedback
                 style = FontStyles.Normal;
             }
 
+            live.Add(n);
             n.Activate(
-                pool: this,
                 worldPos: worldPos,
+                facing: Facing(),
                 content: DamageNumberFormatter.Format(amount),
                 gradient: gradient,
                 font: font,

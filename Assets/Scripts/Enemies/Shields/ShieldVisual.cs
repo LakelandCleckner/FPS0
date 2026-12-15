@@ -46,6 +46,8 @@ namespace Combat.Enemies
 
         public void Bind(EnemyShield s, CombatantHealth h)
         {
+            // Off since the last death
+            enabled = true;
             if (shield != s)
             {
                 if (shield != null) { shield.Raised -= OnRaised; shield.Broken -= OnBroken; }
@@ -100,7 +102,11 @@ namespace Combat.Enemies
 
         private void OnRaised() { if (isActiveAndEnabled) Sync(); }
         // Corpses show no shell, so it goes back to the pool for the next spawn
-        private void OnDeath() => Release();
+        private void OnDeath()
+        {
+            Release();
+            enabled = false;
+        }
 
         // ------------------------------------------------------------------ states
 

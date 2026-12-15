@@ -142,7 +142,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
   <AgentTypeBehaviour>k__BackingField: {fileID: 0}
   <DistanceMultiplier>k__BackingField: 1
@@ -162,7 +162,7 @@ MonoBehaviour:
   <RunInUnityUpdate>k__BackingField: 1
   isPaused: 0
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
 --- !u!114 &1443469234851173068
 MonoBehaviour:
@@ -426,7 +426,7 @@ MonoBehaviour:
   maxCorpses: 50
   sinkTime: 1
   sinkDepth: 1.5
-  maxReleasesPerFrame: 8
+  maxReleasesPerFrame: 2
   killPush: 6
   corpseShotPush: 2.5
   explosionPush: 9

@@ -32,6 +32,7 @@ namespace Combat.Enemies
         private MaterialPropertyBlock block;
         private Vector3 authoredScale;
         private bool started;
+        private bool appliedThisSpawn;
         private bool overridden;
 
         private readonly List<EnemyModifierSO> layers = new List<EnemyModifierSO>();
@@ -132,28 +133,48 @@ namespace Combat.Enemies
         private void OnEnable()
         {
             Active.Add(this);
-            if (stats != null) stats.ModifiersCleared += Apply;
+            appliedThisSpawn = false;
+            if (stats != null) stats.ModifiersCleared += HandleModifiersCleared;
             if (health != null) { health.HealthChanged += HandleHealthChanged; health.OnDeath += HandleDeath; }
-            Tier.Changed += HandleTierChanged;
         }
 
         private void OnDisable()
         {
             int i = Active.IndexOf(this);
             if (i >= 0) { Active[i] = Active[Active.Count - 1]; Active.RemoveAt(Active.Count - 1); }
-            if (stats != null) stats.ModifiersCleared -= Apply;
+            if (stats != null) stats.ModifiersCleared -= HandleModifiersCleared;
             if (health != null) { health.HealthChanged -= HandleHealthChanged; health.OnDeath -= HandleDeath; }
+        }
+
+        // One subscription for every enemy; runs after Tier clears its subscribers for the session
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ListenForTier()
+        {
             Tier.Changed -= HandleTierChanged;
+            Tier.Changed += HandleTierChanged;
+        }
+
+        private static void HandleTierChanged(int tier)
+        {
+            for (int i = Active.Count - 1; i >= 0; i--) Active[i].ReapplyForTier();
         }
 
         // Living enemies rescale; corpses are left alone so a re-apply can't restore their shields.
-        private void HandleTierChanged(int tier)
+        private void ReapplyForTier()
         {
             if (started && (health == null || health.CurrentHealth > 0f)) Apply();
         }
 
+        private void HandleModifiersCleared()
+        {
+            Apply();
+            appliedThisSpawn = true;
+        }
+
         private void Start()
         {
+            // A pooled enemy's first spawn already applied
+            if (started) return;
             started = true;
             Apply();
         }
@@ -173,10 +194,11 @@ namespace Combat.Enemies
 
         // ---- IPoolable ----
 
-        // Applies this life's definition, then refills health to its max, whatever order the pool resets components in.
+        // Applies this life's definition (unless the stat reset just did), then refills health to its max.
         public void OnSpawn()
         {
-            Apply();
+            started = true;
+            if (!appliedThisSpawn) Apply();
             if (health != null) health.OnSpawn();
         }
 
@@ -246,8 +268,8 @@ namespace Combat.Enemies
                 if (melee != null) melee.Configure(null, null);
                 if (loot != null) loot.Configure(null, false, 0);
                 deathEffects.Clear();
-                ApplyShield(null);
                 ApplyLook(EnemyLook.Plain);
+                ApplyShield(null);
                 RebuildAffixes(null);
                 Applied?.Invoke();
                 return;
@@ -283,8 +305,9 @@ namespace Combat.Enemies
             ApplyMelee(arch);
             ApplyLoot(arch);
             CollectDeathEffects(arch);
-            ApplyShield(arch);
+            // Size first: the shield shell is fitted to the body
             ApplyPresentation(arch);
+            ApplyShield(arch);
             RebuildAffixes(arch);
 
             for (int i = 0; i < affixes.Count; i++) affixes[i].OnSpawn(this);
@@ -376,6 +399,14 @@ namespace Combat.Enemies
         }
 
         // ---- shield ----
+
+        // Adds the shield components ahead of time, so a warmed enemy's first shielded spawn doesn't.
+        public void ReadyShield()
+        {
+            if (shield == null) { shield = gameObject.AddComponent<EnemyShield>(); shield.enabled = false; }
+            if (shieldVisual == null) shieldVisual = GetComponent<ShieldVisual>();
+            if (shieldVisual == null) shieldVisual = gameObject.AddComponent<ShieldVisual>();
+        }
 
         // Adds the shield component the first time a layer needs one; keeps it (off) afterwards.
         private void ApplyShield(EnemyArchetypeSO arch)
