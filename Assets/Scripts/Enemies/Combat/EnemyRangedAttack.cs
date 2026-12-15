@@ -102,6 +102,9 @@ namespace Combat.Enemies
         private float ReloadTime => Mathf.Max(0.05f, Stat(statKeys != null ? statKeys.reloadTime : null, baseReloadTime));
         private float Windup => Mathf.Max(0f, Stat(statKeys != null ? statKeys.windup : null, baseWindup));
 
+        // Hitscan or projectile, for the loading screen's warm-up
+        public DeliverySO Delivery => delivery;
+
         private EnemyPerception perception;
         private EnemyBrain brain;
         private EnemyDefinitionApplier definition;

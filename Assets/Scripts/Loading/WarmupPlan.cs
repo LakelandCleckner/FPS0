@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Delivery;
 using Combat.Effects;
 using Combat.Enemies;
 using Combat.Feedback;
@@ -29,6 +30,10 @@ namespace Combat.Loading
         private const int ReferenceTotals = 300;
         // Longer clips are music and ambience, left to load when played
         private const float MaxClipSeconds = 10f;
+        // Bolts in the air at once per enemy shooter, and caps on projectiles made ahead
+        private const int BoltsPerShooter = 2;
+        private const int MaxEnemyProjectiles = 400;
+        private const int MaxPlayerProjectiles = 64;
 
         // One kind of thing to make; Make builds item i of Total
         public sealed class Step
@@ -64,6 +69,9 @@ namespace Combat.Loading
         private readonly HashSet<AudioClip> clips = new HashSet<AudioClip>();
         private readonly HashSet<StatusSO> statuses = new HashSet<StatusSO>();
         private readonly HashSet<DamageTypeSO> types = new HashSet<DamageTypeSO>();
+        // Projectiles in flight at once: enemy shooters add up, player weapons take the most of any one
+        private readonly Dictionary<Projectile, int> enemyShots = new Dictionary<Projectile, int>();
+        private readonly Dictionary<Projectile, int> playerShots = new Dictionary<Projectile, int>();
         private readonly List<Step> extras = new List<Step>();
         private int fuses;
         private int expected;
@@ -107,6 +115,13 @@ namespace Combat.Loading
 
             var loot = prefab.GetComponentInChildren<EnemyLootDropper>(true);
             if (loot != null) loot.AddWarmup(this, table);
+
+            var ranged = prefab.GetComponentInChildren<EnemyRangedAttack>(true);
+            if (ranged != null && ranged.Delivery is ProjectileDeliverySO bolt && bolt.projectile != null && bolt.projectile.prefab != null)
+            {
+                enemyShots.TryGetValue(bolt.projectile.prefab, out int n);
+                enemyShots[bolt.projectile.prefab] = Mathf.Min(MaxEnemyProjectiles, n + alive * BoltsPerShooter);
+            }
         }
 
         // Reference = count at ReferenceEnemies. Carriers = enemies holding one each, never scaled down.
@@ -169,9 +184,41 @@ namespace Combat.Loading
                     AddClip(w.emptyClip);
                     AddClip(w.reloadClip);
                     AddDamageType(w.baseDamageType);
+                    AddWeaponShots(w);
                 }
             // By index: reaching a type can load another, which adds to the list
             for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
+        }
+
+        // Projectile deliveries on the weapon's fire mode, burst overrides included
+        private void AddWeaponShots(WeaponSO w)
+        {
+            var arch = w.archetype;
+            if (arch == null || arch.primaryFire == null) return;
+            float rpm = arch.roundsPerMinute + w.roundsPerMinuteDelta;
+            AddDeliveryShots(arch.primaryFire.delivery, rpm);
+            foreach (var o in arch.primaryFire.deliveryOverrides)
+                if (o != null) AddDeliveryShots(o.delivery, rpm);
+        }
+
+        // Shots in flight at the fire rate over one flight, pellets counted
+        private void AddDeliveryShots(DeliverySO delivery, float rpm)
+        {
+            int pellets = 1;
+            if (delivery is PelletDeliverySO pellet)
+            {
+                pellets = Mathf.Max(1, pellet.pattern.Count);
+                delivery = pellet.pelletDelivery;
+            }
+            if (!(delivery is ProjectileDeliverySO pd) || pd.projectile == null || pd.projectile.prefab == null) return;
+
+            var c = pd.projectile.config;
+            float flight = Mathf.Min(c.maxLifetime, c.maxDistance / Mathf.Max(0.1f, c.speed));
+            int shots = Mathf.CeilToInt(Mathf.Max(0f, rpm) / 60f * flight) + 1;
+            int count = Mathf.Clamp(shots * pellets, pellets, MaxPlayerProjectiles);
+            var prefab = pd.projectile.prefab;
+            playerShots.TryGetValue(prefab, out int n);
+            playerShots[prefab] = Mathf.Max(n, count);
         }
 
         // What the rehearsal plays once
@@ -229,6 +276,22 @@ namespace Combat.Loading
                 VfxPool.SetGroup(e.Prefab, e.Tint, e.Colorize, e.Group);
                 int free = VfxPool.FreeCount(e.Prefab, e.Tint, e.Colorize);
                 Add(steps, e.Group + ": " + e.Prefab.name, count - free, 2f, i => VfxPool.Prewarm(e.Prefab, e.Tint, free + i + 1, e.Colorize));
+            }
+
+            var shots = new Dictionary<Projectile, int>(enemyShots);
+            foreach (var kv in playerShots)
+            {
+                shots.TryGetValue(kv.Key, out int n);
+                shots[kv.Key] = n + kv.Value;
+            }
+            if (shots.Count > 0)
+            {
+                var projectiles = ProjectilePool.Instance;
+                foreach (var kv in shots)
+                {
+                    var prefab = kv.Key;
+                    Add(steps, "Projectiles: " + prefab.name, kv.Value - projectiles.FreeCount(prefab), 1f, i => projectiles.AddFree(prefab));
+                }
             }
 
             int fusesMade = DeathBlastFuse.Warmed;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Loading;
 
 namespace Combat.Delivery
 {
@@ -35,6 +36,7 @@ namespace Combat.Delivery
         // and hashes fine.
         private readonly Dictionary<Projectile, Queue<Projectile>> pools
             = new Dictionary<Projectile, Queue<Projectile>>();
+        private readonly Dictionary<Projectile, PoolStat> stats = new Dictionary<Projectile, PoolStat>();
 
         private void Awake()
         {
@@ -63,15 +65,18 @@ namespace Combat.Delivery
             while (queue.Count > 0 && p == null)
                 p = queue.Dequeue();
 
-            if (p == null)
+            bool created = p == null;
+            if (created)
             {
                 p = Instantiate(prefab, position, rotation, transform);
                 p.SetPoolOrigin(prefab);
+                StatFor(prefab).Made();
             }
             else
             {
                 p.transform.SetPositionAndRotation(position, rotation);
             }
+            StatFor(prefab).Out(created);
 
             p.gameObject.SetActive(true);
             return p;
@@ -92,6 +97,20 @@ namespace Combat.Delivery
                 pools[prefab] = queue;
             }
             queue.Enqueue(projectile);
+            StatFor(prefab).In();
+        }
+
+        // Free instances of one prefab, and one more of them, for the loading screen's warm-up
+        public int FreeCount(Projectile prefab)
+            => prefab != null && pools.TryGetValue(prefab, out var queue) ? queue.Count : 0;
+
+        public void AddFree(Projectile prefab) => Prewarm(prefab, 1);
+
+        // Lives as long as this scene's pool
+        private PoolStat StatFor(Projectile prefab)
+        {
+            if (!stats.TryGetValue(prefab, out var s)) stats[prefab] = s = PoolStats.Add("Projectiles", prefab.name, this);
+            return s;
         }
 
         // Optional warm-up so the first burst of fire doesn't instantiate mid-combat.
@@ -111,6 +130,7 @@ namespace Combat.Delivery
                 p.SetPoolOrigin(prefab);
                 p.gameObject.SetActive(false);
                 queue.Enqueue(p);
+                StatFor(prefab).Made();
             }
         }
     }
