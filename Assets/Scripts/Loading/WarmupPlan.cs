@@ -185,6 +185,11 @@ namespace Combat.Loading
             foreach (var b in bodies) play(b.Def);
         }
 
+        public void EachStatus(Action<StatusSO> play)
+        {
+            foreach (var s in statuses) play(s);
+        }
+
         // ---- steps ----
 
         // Only what the pools are missing, so a second visit is quick. Call after SceneWarmup has taken this plan's MaxEnemies.

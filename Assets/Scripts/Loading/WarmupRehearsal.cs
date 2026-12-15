@@ -24,10 +24,13 @@ namespace Combat.Loading
         private const float EffectSpread = 3f;
         private const float BlastRadius = 3f;
         private const float NavReach = 4f;
+        // Overlay layers a body shows at once
+        private const int OverlaysPerBody = 3;
 
         // Already played this session
         private static readonly HashSet<(GameObject, Color, bool)> playedEffects = new HashSet<(GameObject, Color, bool)>();
         private static readonly HashSet<GameObject> playedBodies = new HashSet<GameObject>();
+        private static readonly HashSet<StatusSO> playedOverlays = new HashSet<StatusSO>();
 
         // Effects and bodies played by the last rehearsal
         public static int LastCount { get; private set; }
@@ -49,6 +52,7 @@ namespace Combat.Loading
         {
             playedEffects.Clear();
             playedBodies.Clear();
+            playedOverlays.Clear();
             LastCount = 0;
         }
 
@@ -60,7 +64,13 @@ namespace Combat.Loading
 
             var effects = new List<GameObject>();
             var bodies = new List<EnemyPoolAdapter>();
+            var overlays = new List<StatusSO>();
             Vector3 ahead = cam.transform.position + cam.transform.forward * Distance;
+
+            plan.EachStatus(s =>
+            {
+                if (s.overlayMaterial != null && !playedOverlays.Contains(s)) overlays.Add(s);
+            });
 
             plan.EachVfx((prefab, tint, colorize) =>
             {
@@ -70,7 +80,7 @@ namespace Combat.Loading
             if (spawner != null)
                 plan.EachBody(def =>
                 {
-                    if (playedBodies.Add(def.Prefab)) Try(() => DropBodies(spawner, def, ahead, bodies));
+                    if (playedBodies.Add(def.Prefab)) Try(() => DropBodies(spawner, def, ahead, bodies, overlays));
                 });
             if (LastCount == 0) yield break;
 
@@ -92,7 +102,7 @@ namespace Combat.Loading
         }
 
         // Ragdolled in the frame they spawn, so their AI never runs
-        private static void DropBodies(EnemySpawner spawner, EnemySpawnDef def, Vector3 ahead, List<EnemyPoolAdapter> bodies)
+        private static void DropBodies(EnemySpawner spawner, EnemySpawnDef def, Vector3 ahead, List<EnemyPoolAdapter> bodies, List<StatusSO> overlays)
         {
             // Run rooms aren't built yet behind the loading screen, so there may be no NavMesh
             Vector3 at = NavMesh.SamplePosition(ahead, out var hit, NavReach, NavMesh.AllAreas) ? hit.position : ahead;
@@ -107,9 +117,26 @@ namespace Combat.Loading
                 if (ragdoll == null) continue;
                 ragdoll.Rehearse();
                 dropped++;
+                ShowOverlays(handle.GameObject, overlays);
             }
             if (dropped > 0) EnemyRagdoll.Blast(at, BlastRadius);
             LastCount++;
+        }
+
+        // Up to 3 status overlays on one body, so each overlay material is drawn once
+        private static void ShowOverlays(GameObject body, List<StatusSO> overlays)
+        {
+            if (overlays.Count == 0) return;
+            var overlay = body.GetComponent<StatusOverlay>();
+            if (overlay == null) return;
+            for (int i = 0; i < OverlaysPerBody && overlays.Count > 0; i++)
+            {
+                var s = overlays[overlays.Count - 1];
+                overlays.RemoveAt(overlays.Count - 1);
+                overlay.Add(s);
+                playedOverlays.Add(s);
+                LastCount++;
+            }
         }
 
         private static void Try(Action a)
