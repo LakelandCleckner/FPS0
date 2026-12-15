@@ -61,7 +61,7 @@ namespace Combat.Loading
         }
     }
 
-    // Every pool's counts in one place, for AI Live and the reports. Counts only; never changes a pool.
+    // Every pool's counts in one place, for Performance Live and the reports. Counts only; never changes a pool.
     public static class PoolStats
     {
         private static readonly List<PoolStat> rows = new List<PoolStat>();
