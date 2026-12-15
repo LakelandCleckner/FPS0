@@ -1,3 +1,5 @@
+using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using Combat.AI.EditorTools;
@@ -44,6 +46,7 @@ namespace Combat.Loading.EditorTools
             bool rehearse = WarmupRehearsal.Enabled;
             picked = EditorGUILayout.ToggleLeft(new GUIContent("Rehearse effects during the warm-up", "Plays each effect once and drops a few ragdolls behind the loading screen. Nothing is killed. Builds always do it. Set it before play."), rehearse);
             if (picked != rehearse) WarmupRehearsal.Enabled = picked;
+            ShaderVariantsRow();
 
             if (!Application.isPlaying || SceneWarmup.Pending) return;
             var steps = SceneWarmup.LastSteps;
@@ -53,6 +56,47 @@ namespace Combat.Loading.EditorTools
                 if (stepsOpen)
                     foreach (var t in steps) EditorGUILayout.LabelField("  " + t.Label, $"{t.Made} in {t.Ms:0.0} milliseconds");
             }
+        }
+
+        // Unity tracks every shader variant drawn this editor session; saved, the loading screen warms them
+        private void ShaderVariantsRow()
+        {
+            EditorGUILayout.Space(4f);
+            var saved = AssetDatabase.LoadAssetAtPath<ShaderVariantCollection>(ShaderWarmup.AssetPath);
+            EditorGUILayout.LabelField("Shader variants", $"{TrackedCount("GetCurrentShaderVariantCollectionVariantCount")} tracked in {TrackedCount("GetCurrentShaderVariantCollectionShaderCount")} shaders, {(saved != null ? saved.variantCount : 0)} saved");
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button(new GUIContent("Clear tracked shader variants", "Starts tracking again from now. Clear, then play through the content to record."))) CallShaderUtil("ClearCurrentShaderVariantCollection");
+                if (GUILayout.Button(new GUIContent("Save tracked shader variants", "Writes the tracked variants to " + ShaderWarmup.AssetPath + ", which the loading screen warms."))) SaveShaderVariants();
+            }
+        }
+
+        private void SaveShaderVariants()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ShaderWarmup.AssetPath));
+            if (!CallShaderUtil("SaveCurrentShaderVariantCollection", ShaderWarmup.AssetPath)) return;
+            AssetDatabase.ImportAsset(ShaderWarmup.AssetPath);
+            ShowNotification(new GUIContent("Saved"));
+        }
+
+        // ShaderUtil keeps these internal; Graphics settings uses the same calls
+        private static object ShaderUtilCall(string method, params object[] args)
+        {
+            var m = typeof(ShaderUtil).GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (m == null) { Debug.LogWarning("ShaderUtil." + method + " not found in this Unity version."); return null; }
+            return m.Invoke(null, args);
+        }
+
+        private static bool CallShaderUtil(string method, params object[] args)
+        {
+            try { ShaderUtilCall(method, args); return true; }
+            catch (System.Exception e) { Debug.LogException(e); return false; }
+        }
+
+        private static string TrackedCount(string method)
+        {
+            try { return ShaderUtilCall(method)?.ToString() ?? "?"; }
+            catch (System.Exception) { return "?"; }
         }
 
         // ------------------------------------------------------------------ pools

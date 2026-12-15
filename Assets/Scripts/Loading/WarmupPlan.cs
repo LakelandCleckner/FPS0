@@ -335,6 +335,8 @@ namespace Combat.Loading
 #if UNITY_EDITOR
             if (CodeWarmup.Wanted) steps.Add(CodeWarmup.Step());
 #endif
+            var shaders = ShaderWarmup.Step();
+            if (shaders != null) steps.Add(shaders);
 
             if (tables.Count > 0)
                 Add(steps, "Loot tables", tables.Count, 10f, i => tables[i].WarmPools());
