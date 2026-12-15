@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using Combat.Core;
 using Combat.Effects;
 using Combat.Enemies;
 using Combat.Spawning;
@@ -26,11 +27,18 @@ namespace Combat.Loading
         private const float NavReach = 4f;
         // Overlay layers a body shows at once
         private const int OverlaysPerBody = 3;
+        // Tracers start beside the camera and fly through the hold
+        private const float TracerStart = 3f;
+        private const float TracerSide = 1.5f;
+        private const float ArcLength = 3f;
 
         // Already played this session
         private static readonly HashSet<(GameObject, Color, bool)> playedEffects = new HashSet<(GameObject, Color, bool)>();
         private static readonly HashSet<GameObject> playedBodies = new HashSet<GameObject>();
         private static readonly HashSet<StatusSO> playedOverlays = new HashSet<StatusSO>();
+        private static readonly HashSet<(DamageTypeSO, RoundSO)> playedTracers = new HashSet<(DamageTypeSO, RoundSO)>();
+        private static readonly HashSet<Material> playedArcs = new HashSet<Material>();
+        private static bool playedDefaultArc;
 
         // Effects and bodies played by the last rehearsal
         public static int LastCount { get; private set; }
@@ -53,6 +61,9 @@ namespace Combat.Loading
             playedEffects.Clear();
             playedBodies.Clear();
             playedOverlays.Clear();
+            playedTracers.Clear();
+            playedArcs.Clear();
+            playedDefaultArc = false;
             LastCount = 0;
         }
 
@@ -76,6 +87,18 @@ namespace Combat.Loading
             {
                 if (playedEffects.Add((prefab, tint, colorize))) Try(() => PlayEffect(prefab, tint, colorize, ahead, effects));
             });
+            var view = cam.transform;
+            plan.EachTracer((type, round) =>
+            {
+                if (playedTracers.Add((type, round))) Try(() => FireTracer(view, type, round));
+            });
+            plan.EachArc((material, color) =>
+            {
+                bool fresh = material != null ? playedArcs.Add(material) : !playedDefaultArc;
+                if (material == null) playedDefaultArc = true;
+                if (fresh) Try(() => DrawArc(ahead, view, material, color));
+            });
+
             var spawner = UnityEngine.Object.FindFirstObjectByType<EnemySpawner>();
             if (spawner != null)
                 plan.EachBody(def =>
@@ -98,6 +121,22 @@ namespace Combat.Loading
             effects.Add(fx);
             // No enemy to follow; a real use switches it back on
             foreach (var aura in fx.GetComponentsInChildren<StatusAura>(true)) aura.enabled = false;
+            LastCount++;
+        }
+
+        // Down the view, long enough to fly through the hold so its body, round and trail are drawn
+        private static void FireTracer(Transform view, DamageTypeSO type, RoundSO round)
+        {
+            Vector3 from = view.position + view.forward * TracerStart + view.right * TracerSide;
+            float length = Mathf.Max(Distance, type.tracerSpeed * HoldSeconds);
+            TracerVfx.Fire(from, from + view.forward * length, type, false, round);
+            LastCount++;
+        }
+
+        private static void DrawArc(Vector3 ahead, Transform view, Material material, Color color)
+        {
+            Vector3 half = view.right * (ArcLength * 0.5f);
+            ArcVfx.Draw(ahead - half, ahead + half, color, material);
             LastCount++;
         }
 

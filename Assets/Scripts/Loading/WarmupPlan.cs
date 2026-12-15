@@ -34,6 +34,12 @@ namespace Combat.Loading
         private const int BoltsPerShooter = 2;
         private const int MaxEnemyProjectiles = 400;
         private const int MaxPlayerProjectiles = 64;
+        // Caps on tracers, trails per style and tracer bodies per type made ahead; chain arcs at the reference
+        private const int MaxTracers = 256;
+        private const int MaxPlayerTracers = 64;
+        private const int MaxTrailsPerStyle = 128;
+        private const int MaxTracerBodiesPerType = 64;
+        private const int ReferenceArcs = 64;
 
         // One kind of thing to make; Make builds item i of Total
         public sealed class Step
@@ -72,6 +78,12 @@ namespace Combat.Loading
         // Projectiles in flight at once: enemy shooters add up, player weapons take the most of any one
         private readonly Dictionary<Projectile, int> enemyShots = new Dictionary<Projectile, int>();
         private readonly Dictionary<Projectile, int> playerShots = new Dictionary<Projectile, int>();
+        // Shots per second and how long each flies (hitscan range for tracers, or projectile flight seconds)
+        private readonly List<(float rate, float range, float seconds)> playerTracerShots = new List<(float, float, float)>();
+        private readonly List<DamageTypeSO> tracerTypes = new List<DamageTypeSO>();
+        private readonly List<RoundSO> rounds = new List<RoundSO>();
+        private int enemyTracers;
+        private int tracers;
         private readonly List<Step> extras = new List<Step>();
         private int fuses;
         private int expected;
@@ -121,7 +133,9 @@ namespace Combat.Loading
             {
                 enemyShots.TryGetValue(bolt.projectile.prefab, out int n);
                 enemyShots[bolt.projectile.prefab] = Mathf.Min(MaxEnemyProjectiles, n + alive * BoltsPerShooter);
+                enemyTracers += alive * BoltsPerShooter;
             }
+            else if (ranged != null) enemyTracers += alive;
         }
 
         // Reference = count at ReferenceEnemies. Carriers = enemies holding one each, never scaled down.
@@ -185,6 +199,8 @@ namespace Combat.Loading
                     AddClip(w.reloadClip);
                     AddDamageType(w.baseDamageType);
                     AddWeaponShots(w);
+                    var round = w.roundOverride != null ? w.roundOverride : w.archetype != null ? w.archetype.round : null;
+                    if (round != null && !rounds.Contains(round)) rounds.Add(round);
                 }
             // By index: reaching a type can load another, which adds to the list
             for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
@@ -210,15 +226,62 @@ namespace Combat.Loading
                 pellets = Mathf.Max(1, pellet.pattern.Count);
                 delivery = pellet.pelletDelivery;
             }
+            float rate = Mathf.Max(0f, rpm) / 60f * pellets;
+            if (delivery is HitscanDeliverySO hitscan) playerTracerShots.Add((rate, hitscan.range, 0f));
             if (!(delivery is ProjectileDeliverySO pd) || pd.projectile == null || pd.projectile.prefab == null) return;
 
             var c = pd.projectile.config;
             float flight = Mathf.Min(c.maxLifetime, c.maxDistance / Mathf.Max(0.1f, c.speed));
+            playerTracerShots.Add((rate, 0f, flight));
             int shots = Mathf.CeilToInt(Mathf.Max(0f, rpm) / 60f * flight) + 1;
             int count = Mathf.Clamp(shots * pellets, pellets, MaxPlayerProjectiles);
             var prefab = pd.projectile.prefab;
             playerShots.TryGetValue(prefab, out int n);
             playerShots[prefab] = Mathf.Max(n, count);
+        }
+
+        // Tracers in flight at once: enemy shooters plus the busiest player weapon, at the slowest tracer
+        private void AddTracers()
+        {
+            float speed = float.MaxValue, linger = 0f;
+            foreach (var t in types)
+                if (TracerVfx.Uses(t))
+                {
+                    tracerTypes.Add(t);
+                    speed = Mathf.Min(speed, t.tracerSpeed);
+                    linger = Mathf.Max(linger, t.tracerLinger);
+                }
+            if (tracerTypes.Count == 0) return;
+
+            int player = 0;
+            foreach (var (rate, range, seconds) in playerTracerShots)
+            {
+                float life = (range > 0f ? range / speed : seconds) + linger;
+                player = Mathf.Max(player, Mathf.CeilToInt(rate * life) + 1);
+            }
+            tracers = Mathf.Min(MaxTracers, Mathf.Min(player, MaxPlayerTracers) + enemyTracers);
+
+            int bodies = Mathf.Min(tracers, MaxTracerBodiesPerType);
+            foreach (var t in tracerTypes)
+                if (t.tracerVfx != null) AddVfx("Tracers", t.tracerVfx, t.color, bodies, t.colorizeVfx, bodies);
+        }
+
+        // Each tracer type with a round, then each other round, for the rehearsal
+        public void EachTracer(Action<DamageTypeSO, RoundSO> play)
+        {
+            if (tracerTypes.Count == 0) return;
+            var first = rounds.Count > 0 ? rounds[0] : null;
+            foreach (var t in tracerTypes) play(t, first);
+            for (int i = 1; i < rounds.Count; i++) play(tracerTypes[0], rounds[i]);
+        }
+
+        // Each arc material in use (null = the default line), for the rehearsal
+        public void EachArc(Action<Material, Color> play)
+        {
+            var seen = new HashSet<Material>();
+            foreach (var t in types)
+                if (t.arcMaterial != null && seen.Add(t.arcMaterial)) play(t.arcMaterial, t.color);
+            play(null, Color.white);
         }
 
         // What the rehearsal plays once
@@ -244,6 +307,7 @@ namespace Combat.Loading
         {
             var steps = new List<Step>();
             AddWeapons();
+            AddTracers();
 
 #if UNITY_EDITOR
             if (CodeWarmup.Wanted) steps.Add(CodeWarmup.Step());
@@ -293,6 +357,21 @@ namespace Combat.Loading
                     Add(steps, "Projectiles: " + prefab.name, kv.Value - projectiles.FreeCount(prefab), 1f, i => projectiles.AddFree(prefab));
                 }
             }
+
+            if (tracers > 0)
+            {
+                bool withRound = rounds.Count > 0;
+                Add(steps, "Tracers", tracers - TracerVfx.FreeCount, 1f, i => TracerVfx.AddFree(withRound));
+                var styles = new HashSet<TrailStyle>();
+                foreach (var t in tracerTypes) if (t.trailStyle != TrailStyle.None) styles.Add(t.trailStyle);
+                int trails = Mathf.Min(tracers, MaxTrailsPerStyle);
+                foreach (var s in styles)
+                {
+                    var style = s;
+                    Add(steps, "Element trails: " + style, trails - ElementTrail.FreeCount(style), 2f, i => ElementTrail.AddFree(style));
+                }
+            }
+            Add(steps, "Chain arcs", SceneWarmup.Scaled(ReferenceArcs) - ArcVfx.FreeCount, 0.5f, i => ArcVfx.AddFree());
 
             int fusesMade = DeathBlastFuse.Warmed;
             Add(steps, "Blast fuses", SceneWarmup.Scaled(fuses) - fusesMade, 0.2f, i => DeathBlastFuse.Prewarm(fusesMade + i + 1));

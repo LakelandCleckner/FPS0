@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Loading;
 
 namespace Combat.Effects
 {
@@ -16,11 +17,13 @@ namespace Combat.Effects
         private static Material material;
         private static Texture2D dot;
         private static Transform root;
+        private static readonly Dictionary<TrailStyle, PoolStat> stats = new Dictionary<TrailStyle, PoolStat>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             free.Clear();
+            stats.Clear();
             draining.Clear();
             material = null;
             dot = null;
@@ -36,7 +39,9 @@ namespace Combat.Effects
             ParticleSystem ps = null;
             if (free.TryGetValue(style, out var stack))
                 while (stack.Count > 0 && ps == null) ps = stack.Pop();
-            if (ps == null) ps = Create(style);
+            bool created = ps == null;
+            if (created) ps = Create(style);
+            StatFor(style).Out(created);
 
             ps.transform.position = at;
             var main = ps.main;
@@ -75,7 +80,27 @@ namespace Combat.Effects
                 d.ps.gameObject.SetActive(false);
                 if (!free.TryGetValue(d.style, out var stack)) free[d.style] = stack = new Stack<ParticleSystem>();
                 stack.Push(d.ps);
+                StatFor(d.style).In();
             }
+        }
+
+        // Free emitters of the style, for the loading screen's warm-up
+        public static int FreeCount(TrailStyle style) => free.TryGetValue(style, out var stack) ? stack.Count : 0;
+
+        // One more free emitter of the style, under the tracers' root so it is kept across scenes
+        public static void AddFree(TrailStyle style)
+        {
+            if (style == TrailStyle.None || VfxPool.Quitting) return;
+            if (root == null) root = TracerVfx.Root;
+            var ps = Create(style);
+            if (!free.TryGetValue(style, out var stack)) free[style] = stack = new Stack<ParticleSystem>();
+            stack.Push(ps);
+        }
+
+        private static PoolStat StatFor(TrailStyle style)
+        {
+            if (!stats.TryGetValue(style, out var s)) stats[style] = s = PoolStats.Add("Element trails", style.ToString());
+            return s;
         }
 
         private static float BaseRate(TrailStyle s) => s switch
@@ -99,6 +124,7 @@ namespace Combat.Effects
 
         private static ParticleSystem Create(TrailStyle style)
         {
+            StatFor(style).Made();
             var go = new GameObject("Trail_" + style);
             go.SetActive(false);   // keep it from auto-playing before it is set up
             go.transform.SetParent(root, false);
