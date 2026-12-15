@@ -60,13 +60,15 @@ public static class GraphicsApiSetting
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
     private static void CheckAtStartup()
     {
-        if (!CanRestart || HasForceFlag()) return;
+        if (!CanRestart) return;
+        // Checked first: our own relaunch also carries a force flag
         if (HasArg(RelaunchFlag))
         {
             // Relaunched but the API still differs: the machine can't run it, so keep what works
             if (NeedsRestart) Saved = Running;
             return;
         }
+        if (HasForceFlag()) return;
         if (NeedsRestart) Relaunch(Saved);
     }
 
