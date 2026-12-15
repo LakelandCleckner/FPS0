@@ -6,6 +6,7 @@ using UnityEngine.AI;
 using Combat.Core;
 using Combat.Effects;
 using Combat.Enemies;
+using Combat.Hazards;
 using Combat.Spawning;
 using Combat.Status;
 
@@ -38,6 +39,7 @@ namespace Combat.Loading
         private static readonly HashSet<StatusSO> playedOverlays = new HashSet<StatusSO>();
         private static readonly HashSet<(DamageTypeSO, RoundSO)> playedTracers = new HashSet<(DamageTypeSO, RoundSO)>();
         private static readonly HashSet<Material> playedArcs = new HashSet<Material>();
+        private static readonly HashSet<HazardPoolSpec> playedHazards = new HashSet<HazardPoolSpec>();
         private static bool playedDefaultArc;
 
         // Effects and bodies played by the last rehearsal
@@ -63,6 +65,7 @@ namespace Combat.Loading
             playedOverlays.Clear();
             playedTracers.Clear();
             playedArcs.Clear();
+            playedHazards.Clear();
             playedDefaultArc = false;
             LastCount = 0;
         }
@@ -75,6 +78,7 @@ namespace Combat.Loading
 
             var effects = new List<GameObject>();
             var bodies = new List<EnemyPoolAdapter>();
+            var hazards = new List<HazardHandle>();
             var overlays = new List<StatusSO>();
             Vector3 ahead = cam.transform.position + cam.transform.forward * Distance;
 
@@ -99,6 +103,11 @@ namespace Combat.Loading
                 if (fresh) Try(() => DrawArc(ahead, view, material, color));
             });
 
+            plan.EachHazard((spec, color) =>
+            {
+                if (playedHazards.Add(spec)) Try(() => ShowHazard(spec, color, ahead, hazards));
+            });
+
             var spawner = UnityEngine.Object.FindFirstObjectByType<EnemySpawner>();
             if (spawner != null)
                 plan.EachBody(def =>
@@ -112,6 +121,8 @@ namespace Combat.Loading
 
             foreach (var fx in effects) Try(() => VfxPool.Release(fx));
             foreach (var b in bodies) if (b != null) Try(b.Release);
+            // Fades out and goes back to its pool on its own
+            foreach (var h in hazards) Try(h.Expire);
         }
 
         private static void PlayEffect(GameObject prefab, Color tint, bool colorize, Vector3 ahead, List<GameObject> effects)
@@ -137,6 +148,15 @@ namespace Combat.Loading
         {
             Vector3 half = view.right * (ArcLength * 0.5f);
             ArcVfx.Draw(ahead - half, ahead + half, color, material);
+            LastCount++;
+        }
+
+        // Hits nobody: no masks and no tick
+        private static void ShowHazard(HazardPoolSpec spec, Color color, Vector3 ahead, List<HazardHandle> hazards)
+        {
+            var h = HazardPool.Spawn(spec, ahead + UnityEngine.Random.insideUnitSphere * EffectSpread, color, 0, 0, null, null);
+            if (!h.Ticking) return;
+            hazards.Add(h);
             LastCount++;
         }
 

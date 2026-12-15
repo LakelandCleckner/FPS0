@@ -90,7 +90,7 @@ namespace Combat.Enemies
         {
             if (vfxPrewarm <= 0) return;
             int count = SceneWarmup.Scaled(vfxPrewarm);
-            DeathBlastFuse.Prewarm(count);
+            DeathBlastFuse.Prewarm(count, showWarning);
             if (blastVfx == null) return;
             Color tint = VfxTintFor(ElementFor(ctx, damage.type));
             if (!warmed.Add((this, tint))) return;
@@ -100,7 +100,7 @@ namespace Combat.Enemies
         public override void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement)
         {
             if (vfxPrewarm <= 0) return;
-            plan.AddFuses(vfxPrewarm);
+            plan.AddFuses(vfxPrewarm, showWarning);
             var type = useEnemyElement && enemyElement != null ? enemyElement : damage.type;
             plan.AddVfx("Blasts", blastVfx, VfxTintFor(type), vfxPrewarm);
         }

@@ -40,7 +40,7 @@ namespace Combat.Enemies
             if (created) f = Create();
             Stat.Out(created);
             // Warning sphere only made for blasts that show one
-            if (so.showWarning && f.shape == null) f.shape = HazardTargets.MakeShape(PrimitiveType.Sphere, "Warning", f.transform);
+            if (so.showWarning) f.AddShape();
             f.blast = so;
             f.ctx = at;
             f.damage = damage;
@@ -52,15 +52,39 @@ namespace Combat.Enemies
             f.Pulse();
         }
 
-        // Makes free fuses ahead of time, up to the largest count asked for this session
-        public static void Prewarm(int count)
+        // Makes free fuses ahead of time, up to the largest count asked for this session; warning = with the sphere
+        public static void Prewarm(int count, bool warning = false)
         {
             for (; warmedTo < count; warmedTo++)
             {
                 var f = Create();
+                if (warning) f.AddShape();
                 f.gameObject.SetActive(false);
                 pool.Push(f);
             }
+        }
+
+        // Free fuses still without a warning sphere
+        public static int MissingWarnings
+        {
+            get
+            {
+                int n = 0;
+                foreach (var f in pool) if (f != null && f.shape == null) n++;
+                return n;
+            }
+        }
+
+        // Gives one free fuse its warning sphere
+        public static void AddWarning()
+        {
+            foreach (var f in pool)
+                if (f != null && f.shape == null) { f.AddShape(); return; }
+        }
+
+        private void AddShape()
+        {
+            if (shape == null) shape = HazardTargets.MakeShape(PrimitiveType.Sphere, "Warning", transform);
         }
 
         // Kept across scene loads so a warmed pool survives into the next scene

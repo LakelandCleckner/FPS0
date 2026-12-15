@@ -6,6 +6,7 @@ using Combat.Delivery;
 using Combat.Effects;
 using Combat.Enemies;
 using Combat.Feedback;
+using Combat.Hazards;
 using Combat.Loot;
 using Combat.Saving;
 using Combat.Spawning;
@@ -86,6 +87,10 @@ namespace Combat.Loading
         private int tracers;
         private readonly List<Step> extras = new List<Step>();
         private int fuses;
+        private bool fuseWarnings;
+        private int groundPools;
+        // One look per hazard, for the rehearsal
+        private readonly List<(HazardPoolSpec spec, Color color)> hazards = new List<(HazardPoolSpec, Color)>();
         private int expected;
 
         public bool Empty => bodies.Count == 0;
@@ -148,7 +153,20 @@ namespace Combat.Loading
             e.Carriers += carriers;
         }
 
-        public void AddFuses(int reference) => fuses = Mathf.Max(fuses, reference);
+        // Warning = a blast that shows the warning sphere, so the fuses get one too
+        public void AddFuses(int reference, bool warning = false)
+        {
+            fuses = Mathf.Max(fuses, reference);
+            fuseWarnings |= warning;
+        }
+
+        // Ground pools are shared by all death hazards, so the largest count wins
+        public void AddGroundPools(HazardPoolSpec spec, Color color, int reference)
+        {
+            if (spec == null || reference <= 0) return;
+            groundPools = Mathf.Max(groundPools, reference);
+            if (!hazards.Exists(h => h.spec == spec)) hazards.Add((spec, color));
+        }
 
         // For a source that makes its own items; total is what it still needs
         public void AddStep(string label, int total, float cost, Action<int> make) => Add(extras, label, total, cost, make);
@@ -290,6 +308,11 @@ namespace Combat.Loading
             foreach (var v in vfx) play(v.Prefab, v.Tint, v.Colorize);
         }
 
+        public void EachHazard(Action<HazardPoolSpec, Color> play)
+        {
+            foreach (var (spec, color) in hazards) play(spec, color);
+        }
+
         public void EachBody(Action<EnemySpawnDef> play)
         {
             foreach (var b in bodies) play(b.Def);
@@ -374,7 +397,10 @@ namespace Combat.Loading
             Add(steps, "Chain arcs", SceneWarmup.Scaled(ReferenceArcs) - ArcVfx.FreeCount, 0.5f, i => ArcVfx.AddFree());
 
             int fusesMade = DeathBlastFuse.Warmed;
-            Add(steps, "Blast fuses", SceneWarmup.Scaled(fuses) - fusesMade, 0.2f, i => DeathBlastFuse.Prewarm(fusesMade + i + 1));
+            bool warning = fuseWarnings;
+            if (warning) Add(steps, "Blast warning spheres", DeathBlastFuse.MissingWarnings, 0.5f, i => DeathBlastFuse.AddWarning());
+            Add(steps, "Blast fuses", SceneWarmup.Scaled(fuses) - fusesMade, 0.2f, i => DeathBlastFuse.Prewarm(fusesMade + i + 1, warning));
+            if (groundPools > 0) Add(steps, "Ground pools", SceneWarmup.Scaled(groundPools) - HazardPool.FreeCount, 0.5f, i => HazardPool.AddFree());
 
             var floating = DamageNumberPool.Instance;
             if (floating != null) Add(steps, "Damage numbers", SceneWarmup.Scaled(ReferenceNumbers) - floating.FreeCount, 1f, i => floating.AddFree());
