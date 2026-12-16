@@ -32,6 +32,9 @@ namespace Combat.Loading
         private const float TracerStart = 3f;
         private const float TracerSide = 1.5f;
         private const float ArcLength = 3f;
+        // Shader variant recording: gun models shown beside the view
+        private const float ModelDistance = 2f;
+        private const float ModelSpread = 0.8f;
 
         // Already played this session
         private static readonly HashSet<(GameObject, Color, bool)> playedEffects = new HashSet<(GameObject, Color, bool)>();
@@ -50,7 +53,8 @@ namespace Combat.Loading
 
         public static bool Enabled
         {
-            get => UnityEditor.EditorPrefs.GetBool(PrefKey, true);
+            // Always on while recording shader variants, since the rehearsal is what draws them
+            get => ShaderVariantRecording.Active || UnityEditor.EditorPrefs.GetBool(PrefKey, true);
             set => UnityEditor.EditorPrefs.SetBool(PrefKey, value);
         }
 #else
@@ -79,6 +83,7 @@ namespace Combat.Loading
             var effects = new List<GameObject>();
             var bodies = new List<EnemyPoolAdapter>();
             var hazards = new List<HazardHandle>();
+            var models = new List<GameObject>();
             var overlays = new List<StatusSO>();
             Vector3 ahead = cam.transform.position + cam.transform.forward * Distance;
 
@@ -112,8 +117,12 @@ namespace Combat.Loading
             if (spawner != null)
                 plan.EachBody(def =>
                 {
-                    if (playedBodies.Add(def.Prefab)) Try(() => DropBodies(spawner, def, ahead, bodies, overlays));
+                    if (playedBodies.Add(def.Prefab)) Try(() => DropBodies(spawner, def, ahead, bodies, overlays, RagdollsPerBody));
                 });
+            // Shader variant recording: one body per look too, spread out so each is drawn
+            if (spawner != null)
+                plan.EachLook(def => Try(() => DropBodies(spawner, def, ahead + Spread(), bodies, overlays, 1)));
+            plan.EachWeaponModel(prefab => Try(() => ShowModel(prefab, view, models)));
             if (LastCount == 0) yield break;
 
             float until = Time.realtimeSinceStartup + HoldSeconds;
@@ -123,6 +132,18 @@ namespace Combat.Loading
             foreach (var b in bodies) if (b != null) Try(b.Release);
             // Fades out and goes back to its pool on its own
             foreach (var h in hazards) Try(h.Expire);
+            foreach (var m in models) if (m != null) UnityEngine.Object.Destroy(m);
+        }
+
+        private static Vector3 Spread()
+            => new Vector3(UnityEngine.Random.Range(-EffectSpread, EffectSpread), 0f, UnityEngine.Random.Range(-EffectSpread, EffectSpread));
+
+        // A gun model in front of the view, so its materials are drawn once
+        private static void ShowModel(GameObject prefab, Transform view, List<GameObject> models)
+        {
+            Vector3 at = view.position + view.forward * ModelDistance + UnityEngine.Random.insideUnitSphere * ModelSpread;
+            models.Add(UnityEngine.Object.Instantiate(prefab, at, view.rotation));
+            LastCount++;
         }
 
         private static void PlayEffect(GameObject prefab, Color tint, bool colorize, Vector3 ahead, List<GameObject> effects)
@@ -161,12 +182,12 @@ namespace Combat.Loading
         }
 
         // Ragdolled in the frame they spawn, so their AI never runs
-        private static void DropBodies(EnemySpawner spawner, EnemySpawnDef def, Vector3 ahead, List<EnemyPoolAdapter> bodies, List<StatusSO> overlays)
+        private static void DropBodies(EnemySpawner spawner, EnemySpawnDef def, Vector3 ahead, List<EnemyPoolAdapter> bodies, List<StatusSO> overlays, int count)
         {
             // Run rooms aren't built yet behind the loading screen, so there may be no NavMesh
             Vector3 at = NavMesh.SamplePosition(ahead, out var hit, NavReach, NavMesh.AllAreas) ? hit.position : ahead;
             int dropped = 0;
-            for (int i = 0; i < RagdollsPerBody; i++)
+            for (int i = 0; i < count; i++)
             {
                 var handle = spawner.Spawn(def, at + Vector3.right * (BodySpacing * i));
                 if (handle == null) break;

@@ -86,6 +86,10 @@ namespace Combat.Loading
         private int enemyTracers;
         private int tracers;
         private readonly List<Step> extras = new List<Step>();
+        private readonly HashSet<WeaponSO> weapons = new HashSet<WeaponSO>();
+        // Recording runs only: every enemy look, and each weapon's first-person model
+        private readonly List<EnemySpawnDef> looks = new List<EnemySpawnDef>();
+        private readonly List<GameObject> weaponModels = new List<GameObject>();
         private int fuses;
         private bool fuseWarnings;
         private int groundPools;
@@ -209,19 +213,62 @@ namespace Combat.Loading
         {
             var registry = SaveRegistry.Active;
             if (registry != null)
-                foreach (var w in registry.weapons)
-                {
-                    if (w == null) continue;
-                    AddClip(w.fireClip);
-                    AddClip(w.emptyClip);
-                    AddClip(w.reloadClip);
-                    AddDamageType(w.baseDamageType);
-                    AddWeaponShots(w);
-                    var round = w.roundOverride != null ? w.roundOverride : w.archetype != null ? w.archetype.round : null;
-                    if (round != null && !rounds.Contains(round)) rounds.Add(round);
-                }
+                foreach (var w in registry.weapons) AddWeapon(w);
             // By index: reaching a type can load another, which adds to the list
             for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
+        }
+
+        private void AddWeapon(WeaponSO w)
+        {
+            if (w == null || !weapons.Add(w)) return;
+            AddClip(w.fireClip);
+            AddClip(w.emptyClip);
+            AddClip(w.reloadClip);
+            AddDamageType(w.baseDamageType);
+            AddWeaponShots(w);
+            var round = w.roundOverride != null ? w.roundOverride : w.archetype != null ? w.archetype.round : null;
+            if (round != null && !rounds.Contains(round)) rounds.Add(round);
+        }
+
+        // Recording runs (shader variants in the editor, pipeline states in a recording build): one of every enemy, preset,
+        // modifier look, status, damage type and weapon in the catalog, so the rehearsal draws all of them
+        public void AddEverything(RecordingCatalog catalog)
+        {
+            if (catalog == null) { Debug.LogError("[Warmup] Recording without a catalog, so only the scene's own content is shown."); return; }
+            foreach (var a in catalog.archetypes) if (a != null) AddLook(new EnemySpawnDef(null, a));
+            foreach (var v in catalog.variants) if (v != null) AddLook(new EnemySpawnDef(v));
+            // Each modifier once on the first archetype with a body: its look, glow, element and shield
+            var host = catalog.archetypes.Find(a => a != null && a.bodyPrefab != null);
+            if (host != null)
+                foreach (var m in catalog.modifiers) if (m != null) AddLook(new EnemySpawnDef(null, host, new List<EnemyModifierSO> { m }));
+
+            foreach (var s in catalog.statuses) if (s != null) Guard(s, () => AddStatus(s));
+            foreach (var t in catalog.damageTypes) if (t != null) Guard(t, () => AddDamageType(t));
+            foreach (var w in catalog.weapons)
+                if (w != null)
+                    Guard(w, () =>
+                    {
+                        AddWeapon(w);
+                        var model = w.viewmodel != null ? w.viewmodel.gunPrefab : null;
+                        if (model != null && !weaponModels.Contains(model)) weaponModels.Add(model);
+                    });
+        }
+
+        private void AddLook(EnemySpawnDef def)
+        {
+            if (!def.IsSet || def.Prefab == null) return;
+            Guard(def.Archetype, () =>
+            {
+                AddEnemy(def, 1, 0, false);
+                looks.Add(def);
+            });
+        }
+
+        // One broken asset is logged and skipped, so the rest still record
+        private static void Guard(UnityEngine.Object asset, Action add)
+        {
+            try { add(); }
+            catch (Exception e) { Debug.LogException(e, asset); }
         }
 
         // Projectile deliveries on the weapon's fire mode, burst overrides included
@@ -323,6 +370,18 @@ namespace Combat.Loading
             foreach (var s in statuses) play(s);
         }
 
+        // Recording runs only (empty otherwise): every enemy look, one body each
+        public void EachLook(Action<EnemySpawnDef> play)
+        {
+            foreach (var d in looks) play(d);
+        }
+
+        // Recording runs only (empty otherwise): each weapon's first-person gun model
+        public void EachWeaponModel(Action<GameObject> play)
+        {
+            foreach (var m in weaponModels) play(m);
+        }
+
         // ---- steps ----
 
         // Only what the pools are missing, so a second visit is quick. Call after SceneWarmup has taken this plan's MaxEnemies.
@@ -335,6 +394,18 @@ namespace Combat.Loading
 #if UNITY_EDITOR
             if (CodeWarmup.Wanted) steps.Add(CodeWarmup.Step());
 #endif
+            // Recording runs draw everything cold, so nothing is warmed ahead. Pipeline states cover the shaders too,
+            // so the variant list only runs without a matching pipeline state file (DirectX 11, or none recorded yet).
+            if (!ShaderVariantRecording.Active)
+            {
+                var states = PipelineStateWarmup.Step();
+                if (states != null) steps.Add(states);
+                else
+                {
+                    var shaders = ShaderWarmup.Step();
+                    if (shaders != null) steps.Add(shaders);
+                }
+            }
 
             if (tables.Count > 0)
                 Add(steps, "Loot tables", tables.Count, 10f, i => tables[i].WarmPools());
