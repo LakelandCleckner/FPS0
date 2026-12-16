@@ -9,3 +9,9 @@ Assets/Animations/Player/ThirdPerson[[:space:]]Weapon[[:space:]]Packs/**/Ch15_no
 *.controller merge=unityyamlmerge
 *.overrideController merge=unityyamlmerge
 *.mask merge=unityyamlmerge
+Assets/Imports/Kits/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+Assets/Imports/Kits/**/*.FBX filter=lfs diff=lfs merge=lfs -text
+Assets/Imports/Kits/**/*.png filter=lfs diff=lfs merge=lfs -text
+Assets/Imports/Kits/**/*.tga filter=lfs diff=lfs merge=lfs -text
+Assets/Imports/Kits/**/*.psd filter=lfs diff=lfs merge=lfs -text
+Assets/Imports/Kits/**/*.jpg filter=lfs diff=lfs merge=lfs -text
