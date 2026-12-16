@@ -86,6 +86,10 @@ namespace Combat.Loading
         private int enemyTracers;
         private int tracers;
         private readonly List<Step> extras = new List<Step>();
+        private readonly HashSet<WeaponSO> weapons = new HashSet<WeaponSO>();
+        // Shader variant recording only: every enemy look, and each weapon's first-person model
+        private readonly List<EnemySpawnDef> looks = new List<EnemySpawnDef>();
+        private readonly List<GameObject> weaponModels = new List<GameObject>();
         private int fuses;
         private bool fuseWarnings;
         private int groundPools;
@@ -209,20 +213,75 @@ namespace Combat.Loading
         {
             var registry = SaveRegistry.Active;
             if (registry != null)
-                foreach (var w in registry.weapons)
-                {
-                    if (w == null) continue;
-                    AddClip(w.fireClip);
-                    AddClip(w.emptyClip);
-                    AddClip(w.reloadClip);
-                    AddDamageType(w.baseDamageType);
-                    AddWeaponShots(w);
-                    var round = w.roundOverride != null ? w.roundOverride : w.archetype != null ? w.archetype.round : null;
-                    if (round != null && !rounds.Contains(round)) rounds.Add(round);
-                }
+                foreach (var w in registry.weapons) AddWeapon(w);
             // By index: reaching a type can load another, which adds to the list
             for (int i = 0; i < DamageTypeSO.Loaded.Count; i++) AddDamageType(DamageTypeSO.Loaded[i]);
         }
+
+        private void AddWeapon(WeaponSO w)
+        {
+            if (w == null || !weapons.Add(w)) return;
+            AddClip(w.fireClip);
+            AddClip(w.emptyClip);
+            AddClip(w.reloadClip);
+            AddDamageType(w.baseDamageType);
+            AddWeaponShots(w);
+            var round = w.roundOverride != null ? w.roundOverride : w.archetype != null ? w.archetype.round : null;
+            if (round != null && !rounds.Contains(round)) rounds.Add(round);
+        }
+
+#if UNITY_EDITOR
+        // Shader variant recording: one of every enemy, preset, modifier look, status, damage type and weapon in the project,
+        // so the rehearsal draws all of them. Editor only, because it searches the project's assets.
+        public void AddEverything()
+        {
+            var archetypes = LoadAll<EnemyArchetypeSO>();
+            foreach (var a in archetypes) AddLook(new EnemySpawnDef(null, a));
+            foreach (var v in LoadAll<EnemyVariantSO>()) AddLook(new EnemySpawnDef(v));
+            // Each modifier once on the first archetype with a body: its look, glow, element and shield
+            var host = archetypes.Find(a => a.bodyPrefab != null);
+            if (host != null)
+                foreach (var m in LoadAll<EnemyModifierSO>()) AddLook(new EnemySpawnDef(null, host, new List<EnemyModifierSO> { m }));
+
+            foreach (var s in LoadAll<StatusSO>()) Guard(s, () => AddStatus(s));
+            foreach (var t in LoadAll<DamageTypeSO>()) Guard(t, () => AddDamageType(t));
+            foreach (var w in LoadAll<WeaponSO>())
+                Guard(w, () =>
+                {
+                    AddWeapon(w);
+                    var model = w.viewmodel != null ? w.viewmodel.gunPrefab : null;
+                    if (model != null && !weaponModels.Contains(model)) weaponModels.Add(model);
+                });
+        }
+
+        private void AddLook(EnemySpawnDef def)
+        {
+            if (!def.IsSet || def.Prefab == null) return;
+            Guard(def.Archetype, () =>
+            {
+                AddEnemy(def, 1, 0, false);
+                looks.Add(def);
+            });
+        }
+
+        // One broken asset is logged and skipped, so the rest still record
+        private static void Guard(UnityEngine.Object asset, Action add)
+        {
+            try { add(); }
+            catch (Exception e) { Debug.LogException(e, asset); }
+        }
+
+        private static List<T> LoadAll<T>() where T : UnityEngine.Object
+        {
+            var list = new List<T>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:" + typeof(T).Name))
+            {
+                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (asset != null && !list.Contains(asset)) list.Add(asset);
+            }
+            return list;
+        }
+#endif
 
         // Projectile deliveries on the weapon's fire mode, burst overrides included
         private void AddWeaponShots(WeaponSO w)
@@ -321,6 +380,18 @@ namespace Combat.Loading
         public void EachStatus(Action<StatusSO> play)
         {
             foreach (var s in statuses) play(s);
+        }
+
+        // Shader variant recording only (empty otherwise): every enemy look, one body each
+        public void EachLook(Action<EnemySpawnDef> play)
+        {
+            foreach (var d in looks) play(d);
+        }
+
+        // Shader variant recording only (empty otherwise): each weapon's first-person gun model
+        public void EachWeaponModel(Action<GameObject> play)
+        {
+            foreach (var m in weaponModels) play(m);
         }
 
         // ---- steps ----

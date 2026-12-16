@@ -1,5 +1,3 @@
-using System.IO;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using Combat.AI.EditorTools;
@@ -58,45 +56,17 @@ namespace Combat.Loading.EditorTools
             }
         }
 
-        // Unity tracks every shader variant drawn this editor session; saved, the loading screen warms them
+        // One button records every shader variant the game draws; saved, the loading screen warms them
         private void ShaderVariantsRow()
         {
             EditorGUILayout.Space(4f);
             var saved = AssetDatabase.LoadAssetAtPath<ShaderVariantCollection>(ShaderWarmup.AssetPath);
-            EditorGUILayout.LabelField("Shader variants", $"{TrackedCount("GetCurrentShaderVariantCollectionVariantCount")} tracked in {TrackedCount("GetCurrentShaderVariantCollectionShaderCount")} shaders, {(saved != null ? saved.variantCount : 0)} saved");
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button(new GUIContent("Clear tracked shader variants", "Starts tracking again from now. Clear, then play through the content to record."))) CallShaderUtil("ClearCurrentShaderVariantCollection");
-                if (GUILayout.Button(new GUIContent("Save tracked shader variants", "Writes the tracked variants to " + ShaderWarmup.AssetPath + ", which the loading screen warms."))) SaveShaderVariants();
-            }
-        }
-
-        private void SaveShaderVariants()
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(ShaderWarmup.AssetPath));
-            if (!CallShaderUtil("SaveCurrentShaderVariantCollection", ShaderWarmup.AssetPath)) return;
-            AssetDatabase.ImportAsset(ShaderWarmup.AssetPath);
-            ShowNotification(new GUIContent("Saved"));
-        }
-
-        // ShaderUtil keeps these internal; Graphics settings uses the same calls
-        private static object ShaderUtilCall(string method, params object[] args)
-        {
-            var m = typeof(ShaderUtil).GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-            if (m == null) { Debug.LogWarning("ShaderUtil." + method + " not found in this Unity version."); return null; }
-            return m.Invoke(null, args);
-        }
-
-        private static bool CallShaderUtil(string method, params object[] args)
-        {
-            try { ShaderUtilCall(method, args); return true; }
-            catch (System.Exception e) { Debug.LogException(e); return false; }
-        }
-
-        private static string TrackedCount(string method)
-        {
-            try { return ShaderUtilCall(method)?.ToString() ?? "?"; }
-            catch (System.Exception) { return "?"; }
+            EditorGUILayout.LabelField("Shader variants", $"{ShaderVariantRecorder.TrackedVariants} tracked in {ShaderVariantRecorder.TrackedShaders} shaders, {(saved != null ? saved.variantCount : 0)} saved");
+            string status = ShaderVariantRecorder.Status;
+            if (status != null) { EditorGUILayout.HelpBox(status, MessageType.Info); return; }
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                if (GUILayout.Button(new GUIContent("Record shader variants", "Plays StressTest with every enemy, effect, status and weapon in the project in its warm-up, saves every shader variant drawn to " + ShaderWarmup.AssetPath + ", then leaves play mode. Press it again after content changes, then commit that file.")))
+                    EditorApplication.delayCall += ShaderVariantRecorder.Record;
         }
 
         // ------------------------------------------------------------------ pools
