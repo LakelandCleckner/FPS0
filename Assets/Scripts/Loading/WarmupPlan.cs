@@ -87,7 +87,7 @@ namespace Combat.Loading
         private int tracers;
         private readonly List<Step> extras = new List<Step>();
         private readonly HashSet<WeaponSO> weapons = new HashSet<WeaponSO>();
-        // Shader variant recording only: every enemy look, and each weapon's first-person model
+        // Recording runs only: every enemy look, and each weapon's first-person model
         private readonly List<EnemySpawnDef> looks = new List<EnemySpawnDef>();
         private readonly List<GameObject> weaponModels = new List<GameObject>();
         private int fuses;
@@ -230,28 +230,28 @@ namespace Combat.Loading
             if (round != null && !rounds.Contains(round)) rounds.Add(round);
         }
 
-#if UNITY_EDITOR
-        // Shader variant recording: one of every enemy, preset, modifier look, status, damage type and weapon in the project,
-        // so the rehearsal draws all of them. Editor only, because it searches the project's assets.
-        public void AddEverything()
+        // Recording runs (shader variants in the editor, pipeline states in a recording build): one of every enemy, preset,
+        // modifier look, status, damage type and weapon in the catalog, so the rehearsal draws all of them
+        public void AddEverything(RecordingCatalog catalog)
         {
-            var archetypes = LoadAll<EnemyArchetypeSO>();
-            foreach (var a in archetypes) AddLook(new EnemySpawnDef(null, a));
-            foreach (var v in LoadAll<EnemyVariantSO>()) AddLook(new EnemySpawnDef(v));
+            if (catalog == null) { Debug.LogError("[Warmup] Recording without a catalog, so only the scene's own content is shown."); return; }
+            foreach (var a in catalog.archetypes) if (a != null) AddLook(new EnemySpawnDef(null, a));
+            foreach (var v in catalog.variants) if (v != null) AddLook(new EnemySpawnDef(v));
             // Each modifier once on the first archetype with a body: its look, glow, element and shield
-            var host = archetypes.Find(a => a.bodyPrefab != null);
+            var host = catalog.archetypes.Find(a => a != null && a.bodyPrefab != null);
             if (host != null)
-                foreach (var m in LoadAll<EnemyModifierSO>()) AddLook(new EnemySpawnDef(null, host, new List<EnemyModifierSO> { m }));
+                foreach (var m in catalog.modifiers) if (m != null) AddLook(new EnemySpawnDef(null, host, new List<EnemyModifierSO> { m }));
 
-            foreach (var s in LoadAll<StatusSO>()) Guard(s, () => AddStatus(s));
-            foreach (var t in LoadAll<DamageTypeSO>()) Guard(t, () => AddDamageType(t));
-            foreach (var w in LoadAll<WeaponSO>())
-                Guard(w, () =>
-                {
-                    AddWeapon(w);
-                    var model = w.viewmodel != null ? w.viewmodel.gunPrefab : null;
-                    if (model != null && !weaponModels.Contains(model)) weaponModels.Add(model);
-                });
+            foreach (var s in catalog.statuses) if (s != null) Guard(s, () => AddStatus(s));
+            foreach (var t in catalog.damageTypes) if (t != null) Guard(t, () => AddDamageType(t));
+            foreach (var w in catalog.weapons)
+                if (w != null)
+                    Guard(w, () =>
+                    {
+                        AddWeapon(w);
+                        var model = w.viewmodel != null ? w.viewmodel.gunPrefab : null;
+                        if (model != null && !weaponModels.Contains(model)) weaponModels.Add(model);
+                    });
         }
 
         private void AddLook(EnemySpawnDef def)
@@ -270,18 +270,6 @@ namespace Combat.Loading
             try { add(); }
             catch (Exception e) { Debug.LogException(e, asset); }
         }
-
-        private static List<T> LoadAll<T>() where T : UnityEngine.Object
-        {
-            var list = new List<T>();
-            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:" + typeof(T).Name))
-            {
-                var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
-                if (asset != null && !list.Contains(asset)) list.Add(asset);
-            }
-            return list;
-        }
-#endif
 
         // Projectile deliveries on the weapon's fire mode, burst overrides included
         private void AddWeaponShots(WeaponSO w)
@@ -382,13 +370,13 @@ namespace Combat.Loading
             foreach (var s in statuses) play(s);
         }
 
-        // Shader variant recording only (empty otherwise): every enemy look, one body each
+        // Recording runs only (empty otherwise): every enemy look, one body each
         public void EachLook(Action<EnemySpawnDef> play)
         {
             foreach (var d in looks) play(d);
         }
 
-        // Shader variant recording only (empty otherwise): each weapon's first-person gun model
+        // Recording runs only (empty otherwise): each weapon's first-person gun model
         public void EachWeaponModel(Action<GameObject> play)
         {
             foreach (var m in weaponModels) play(m);
@@ -406,8 +394,18 @@ namespace Combat.Loading
 #if UNITY_EDITOR
             if (CodeWarmup.Wanted) steps.Add(CodeWarmup.Step());
 #endif
-            var shaders = ShaderWarmup.Step();
-            if (shaders != null) steps.Add(shaders);
+            // Recording runs draw everything cold, so nothing is warmed ahead. Pipeline states cover the shaders too,
+            // so the variant list only runs without a matching pipeline state file (DirectX 11, or none recorded yet).
+            if (!ShaderVariantRecording.Active)
+            {
+                var states = PipelineStateWarmup.Step();
+                if (states != null) steps.Add(states);
+                else
+                {
+                    var shaders = ShaderWarmup.Step();
+                    if (shaders != null) steps.Add(shaders);
+                }
+            }
 
             if (tables.Count > 0)
                 Add(steps, "Loot tables", tables.Count, 10f, i => tables[i].WarmPools());

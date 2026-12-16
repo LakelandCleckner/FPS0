@@ -62,9 +62,7 @@ namespace Combat.Loading
                 try { source.AddWarmup(plan); }
                 catch (Exception e) { Debug.LogException(e, b); }
             }
-#if UNITY_EDITOR
-            if (ShaderVariantRecording.Active) plan.AddEverything();
-#endif
+            if (ShaderVariantRecording.Active) plan.AddEverything(RecordingCatalog.Get());
             return plan;
         }
 

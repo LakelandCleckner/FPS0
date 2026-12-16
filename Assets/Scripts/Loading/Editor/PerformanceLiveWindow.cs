@@ -45,6 +45,7 @@ namespace Combat.Loading.EditorTools
             picked = EditorGUILayout.ToggleLeft(new GUIContent("Rehearse effects during the warm-up", "Plays each effect once and drops a few ragdolls behind the loading screen. Nothing is killed. Builds always do it. Set it before play."), rehearse);
             if (picked != rehearse) WarmupRehearsal.Enabled = picked;
             ShaderVariantsRow();
+            PipelineStatesRow();
 
             if (!Application.isPlaying || SceneWarmup.Pending) return;
             var steps = SceneWarmup.LastSteps;
@@ -67,6 +68,19 @@ namespace Combat.Loading.EditorTools
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
                 if (GUILayout.Button(new GUIContent("Record shader variants", "Plays StressTest with every enemy, effect, status and weapon in the project in its warm-up, saves every shader variant drawn to " + ShaderWarmup.AssetPath + ", then leaves play mode. Press it again after content changes, then commit that file.")))
                     EditorApplication.delayCall += ShaderVariantRecorder.Record;
+        }
+
+        // Builds on DirectX 12 and Vulkan warm these instead of the variant list; recording needs a build
+        private void PipelineStatesRow()
+        {
+            EditorGUILayout.Space(4f);
+            var have = new System.Collections.Generic.List<string>();
+            foreach (var api in PipelineStateRecorder.RecordedApis)
+                have.Add(PipelineStateRecorder.Label(api) + (PipelineStateRecorder.HasRecording(api) ? " recorded" : " not recorded"));
+            EditorGUILayout.LabelField("Pipeline states", string.Join(", ", have));
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                if (GUILayout.Button(new GUIContent("Record pipeline states", "Makes a development build of StressTest, runs it on DirectX 12 then Vulkan showing every enemy, effect, status and weapon, and saves what each recorded to " + PipelineStateRecorder.TargetFolder + ". Takes a few minutes. Press it again after content changes, then commit those files.")))
+                    EditorApplication.delayCall += PipelineStateRecorder.Record;
         }
 
         // ------------------------------------------------------------------ pools

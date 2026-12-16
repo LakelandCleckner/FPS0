@@ -1,7 +1,8 @@
 namespace Combat.Loading
 {
-    // True while Performance Live's Record shader variants button runs: the warm-up then makes and shows
-    // every enemy, effect, status and weapon in the project, not just the scene's own. Always false in builds.
+    // True during a recording run: Performance Live's Record shader variants in the editor, or a pipeline state
+    // recording build. The warm-up then makes and shows every enemy, effect, status and weapon in the project,
+    // not just the scene's own, and warms nothing ahead.
     public static class ShaderVariantRecording
     {
 #if UNITY_EDITOR
@@ -14,7 +15,7 @@ namespace Combat.Loading
             set => UnityEditor.SessionState.SetBool(Key, value);
         }
 #else
-        public static bool Active => false;
+        public static bool Active => PipelineStateWarmup.Recording;
 #endif
     }
 }
