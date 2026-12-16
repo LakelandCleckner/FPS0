@@ -40,9 +40,17 @@ public static class PackImportMover
 
     private static void OnCompleted(string packageName)
     {
-        var before = new HashSet<string>(SessionState.GetString(BeforeKey, "").Split('|'));
+        string snapshot = SessionState.GetString(BeforeKey, "");
         SessionState.EraseString(BeforeKey);
 
+        // Without a snapshot every top folder would look new
+        if (string.IsNullOrEmpty(snapshot))
+        {
+            Debug.LogWarning($"[PackImportMover] {packageName}: nothing was moved because the import start was never seen. Move its folder by hand.");
+            return;
+        }
+
+        var before = new HashSet<string>(snapshot.Split('|'));
         var added = TopFolders().Where(f => !before.Contains(f)).ToList();
         foreach (var name in added.Where(SpecialFolders.Contains))
             Debug.LogWarning($"[PackImportMover] {packageName}: left Assets/{name} in place (Unity special folder).");
