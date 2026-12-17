@@ -8,12 +8,22 @@ using Combat.AI;
 namespace Combat.Runs
 {
     // Map runs: loads a map from the run settings' pool into this scene when a run starts, puts the player at its start,
-    // and unloads it when the run ends. A death respawns at the nearest respawn point.
+    // and unloads it when the run ends. A death respawns at the nearest safe respawn point.
     [RequireComponent(typeof(RunManager))]
     public class RunMaps : MonoBehaviour, IRunSpace
     {
         [Tooltip("Dungeon objects hidden while a map is loaded, such as the test arena.")]
         [SerializeField] private GameObject[] hideDuringMaps = new GameObject[0];
+
+        [Header("Safe respawn")]
+        [Tooltip("No living enemy may be this close to a respawn point (m).")]
+        [Min(0f)] [SerializeField] private float safeRadius = 20f;
+        [Tooltip("Enemies this close to a respawn point are checked for line of sight to it (m).")]
+        [Min(0f)] [SerializeField] private float sightRange = 80f;
+        [Tooltip("What blocks sight between enemies and respawn points.")]
+        [SerializeField] private LayerMask sightBlockers = ~0;
+
+        private const float EyeHeight = 1.6f;
 
         private struct SavedLook
         {
@@ -149,7 +159,7 @@ namespace Combat.Runs
             DynamicGI.UpdateEnvironment();
         }
 
-        // Nearest respawn point to where the player died; the player start when there is none.
+        // Nearest safe respawn point to where the player died; the player start when none is safe.
         public bool TryGetRespawn(Vector3 from, out Vector3 feet, out Quaternion facing)
         {
             feet = Vector3.zero;
@@ -162,7 +172,7 @@ namespace Combat.Runs
             {
                 if (p == null || !p.isActiveAndEnabled) continue;
                 float d = (p.transform.position - from).sqrMagnitude;
-                if (d >= bestDistance) continue;
+                if (d >= bestDistance || !IsSafe(p.transform.position)) continue;
                 best = p;
                 bestDistance = d;
             }
@@ -171,6 +181,30 @@ namespace Combat.Runs
             feet = best.transform.position;
             facing = best.Facing;
             return true;
+        }
+
+        // No living enemy within the safe radius, and none in sight range with a clear line to the point.
+        public bool IsSafe(Vector3 point)
+        {
+            Vector3 eye = point + Vector3.up * EyeHeight;
+            float near = safeRadius * safeRadius;
+            float far = sightRange * sightRange;
+            foreach (var b in EnemyBrain.Active)
+            {
+                if (b == null || !b.isActiveAndEnabled) continue;
+                Vector3 e = b.transform.position;
+                float d = (e - point).sqrMagnitude;
+                if (d < near) return false;
+                if (d <= far && Sees(e + Vector3.up * EyeHeight, eye)) return false;
+            }
+            return true;
+        }
+
+        // A hit on an enemy or the player doesn't block sight.
+        private bool Sees(Vector3 from, Vector3 to)
+        {
+            if (!Physics.Linecast(from, to, out var hit, sightBlockers, QueryTriggerInteraction.Ignore)) return true;
+            return hit.collider.GetComponentInParent<EnemyBrain>() != null || hit.collider.GetComponentInParent<PlayerMovement>() != null;
         }
 
         // Until boss points exist: the chest and exit go on the ground in front of the player, inside the map scene.
