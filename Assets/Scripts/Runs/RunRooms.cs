@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.AI;
@@ -39,6 +40,11 @@ namespace Combat.Runs
         public int RoomsEntered { get; private set; }
         public EnemyBrain Boss => boss;
         public EncounterRoom BossRoom => bossRoom != null ? bossRoom.Data : null;
+        public bool Ready => true;
+
+        // Rooms build when the run starts; nothing to load first.
+        public IEnumerator Prepare(RunManager r) => null;
+
         // Only the space picked for the run reacts to it.
         private bool Mine => ReferenceEquals(run.Space, this);
 

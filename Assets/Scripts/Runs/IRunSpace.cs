@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using Combat.AI;
 
@@ -6,6 +7,10 @@ namespace Combat.Runs
     // Where a run takes place: generated rooms or a loaded map. The RunManager picks one per run.
     public interface IRunSpace
     {
+        // Work before the run starts (a map load); null when there is none.
+        IEnumerator Prepare(RunManager run);
+        // False when Prepare failed; the run then doesn't start.
+        bool Ready { get; }
         // The run's boss once it has spawned.
         EnemyBrain Boss { get; }
         // Where a player who died at 'from' comes back.

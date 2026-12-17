@@ -9,10 +9,11 @@ using Combat.Sources;
 namespace Combat.Runs
 {
     // One run at a time: picks the tier, counts down the timer, fills progress from kills, and ends cleared or failed.
-    // The run space, the boss, deaths and rewards hook into its events.
+    // The run space (rooms or a map), the boss, deaths and rewards hook into its events.
     public class RunManager : MonoBehaviour, IWarmupSource
     {
-        public enum State { Idle, Running, Boss, Cleared, Failed }
+        // Loading: the run space gets ready (a map loads) before the timer starts.
+        public enum State { Idle, Running, Boss, Cleared, Failed, Loading }
 
         [SerializeField] private RunSettingsSO settings;
         [Tooltip("Found in the scene if empty.")]
@@ -32,12 +33,14 @@ namespace Combat.Runs
         // Started from a hub launch; its end returns to the hub.
         public bool Launched { get; private set; }
         // Scenes without a run space (the hub) never start runs.
-        public bool HasSpace => rooms != null;
+        public bool HasSpace => rooms != null || maps != null;
 
         private RunRooms rooms;
+        private RunMaps maps;
+        private IRunSpace chosen;
 
-        // Where runs take place.
-        public IRunSpace Space => rooms;
+        // The space of the current or last run; before any run, the one the settings pick.
+        public IRunSpace Space => chosen ?? PickSpace();
 
         public bool InRun => Current == State.Running || Current == State.Boss;
         // Cleared, with the player still in the boss room until they take the exit.
@@ -61,7 +64,9 @@ namespace Combat.Runs
             Active = this;
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
             rooms = GetComponent<RunRooms>();
+            maps = GetComponent<RunMaps>();
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
+            else if (settings.UsesMaps && maps == null) Debug.LogWarning("[RunManager] Run settings are on Maps but there is no RunMaps here; runs use rooms.");
 #if UNITY_EDITOR
             RunPoolReport.Attach(this);
 #endif
@@ -90,7 +95,15 @@ namespace Combat.Runs
 
         public bool IsUnlocked(int tier) => tier >= 1 && tier <= HighestCleared + 1;
 
-        public bool CanStart(int tier) => HasSpace && !InRun && !AwaitingExit && IsUnlocked(tier);
+        public bool CanStart(int tier) => HasSpace && !InRun && Current != State.Loading && !AwaitingExit && IsUnlocked(tier);
+
+        // Maps when the settings ask for them or a tool asked for a map; rooms otherwise.
+        private IRunSpace PickSpace()
+        {
+            bool wantMaps = (settings != null && settings.UsesMaps) || RunLaunch.HasMap;
+            if (wantMaps && maps != null) return maps;
+            return rooms != null ? rooms : (IRunSpace)maps;
+        }
 
         public bool StartRun(int tier)
         {
@@ -101,10 +114,36 @@ namespace Combat.Runs
             TimeLeft = settings.timeLimit;
             Progress = 0f;
             Deaths = 0;
-            Current = State.Running;
-            Debug.Log($"[RunManager] Tier {tier} run started.");
-            Started?.Invoke(this);
+            chosen = PickSpace();
+            var prepare = chosen.Prepare(this);
+            if (prepare == null) Begin();
+            else
+            {
+                Current = State.Loading;
+                StartCoroutine(PrepareThenBegin(prepare));
+            }
             return true;
+        }
+
+        private IEnumerator PrepareThenBegin(IEnumerator prepare)
+        {
+            yield return prepare;
+            // Sent back to idle while loading
+            if (Current != State.Loading) yield break;
+            if (!chosen.Ready)
+            {
+                Current = State.Idle;
+                Debug.LogWarning($"[RunManager] The run space wasn't ready; tier {RunTier} run not started.");
+                yield break;
+            }
+            Begin();
+        }
+
+        private void Begin()
+        {
+            Current = State.Running;
+            Debug.Log($"[RunManager] Tier {RunTier} run started.");
+            Started?.Invoke(this);
         }
 
         private void Update()

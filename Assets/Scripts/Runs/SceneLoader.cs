@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -7,7 +8,7 @@ using Combat.Saving;
 namespace Combat.Runs
 {
     // Scene changes behind the loading screen: saves, loads, then warms the new scene's pools. A failed save cancels the load.
-    // Made on first use and kept across loads.
+    // Also loads map scenes next to the Dungeon for map runs. Made on first use and kept across loads.
     public class SceneLoader : MonoBehaviour
     {
         private const float FadeOut = 0.35f;
@@ -22,6 +23,12 @@ namespace Combat.Runs
 
         public static bool Busy { get; private set; }
 
+        // A single scene load is under way; it takes any map scene along.
+        private static bool traveling;
+        private static int mapLoads;
+        // A map scene is loading next to the current one.
+        public static bool LoadingMap => mapLoads > 0;
+
         // False when a change is already going or the scene isn't in Build Settings.
         // cut = black at once instead of fading out.
         public static bool Travel(string scene, bool cut = false)
@@ -34,6 +41,7 @@ namespace Combat.Runs
             }
             var loader = Instance();
             Busy = true;
+            traveling = true;
             if (cut) loader.screen.SetCover(1f);
             loader.StartCoroutine(loader.Load(scene, cut));
             return true;
@@ -67,6 +75,7 @@ namespace Combat.Runs
                 screen.Hide();
                 yield return screen.Fade(0f, FadeIn);
                 Busy = false;
+                traveling = false;
                 yield break;
             }
 
@@ -79,6 +88,7 @@ namespace Combat.Runs
                 screen.Show(p < 1f ? $"Loading {scene} {p * 100f:0}%" : $"Starting {scene}", p * LoadShare);
                 yield return null;
             }
+            traveling = false;
             yield return Warm(LoadShare);
         }
 
@@ -106,10 +116,64 @@ namespace Combat.Runs
             yield return SceneWarmup.Run(SceneWarmup.Collect(), screen, from);
             SceneWarmup.End();
 
-            // A launched run starts once the warm-up ends; stay black through it.
+            // A launched run starts once the warm-up ends; stay black through it, and through its map load.
             yield return null;
             yield return null;
+            while (mapLoads > 0) yield return null;
 
+            if (input != null) input.PopLock(lockOwner);
+            Busy = false;
+            screen.Hide();
+            yield return screen.Fade(0f, FadeIn);
+        }
+
+        // Loads a map scene next to the current one behind the loading screen. 'arrived' gets the scene (invalid on a failure)
+        // while the screen is still black. Inside a scene change the change's own screen covers it.
+        public static IEnumerator LoadMap(string scenePath, Action<Scene> arrived)
+        {
+            if (SceneUtility.GetBuildIndexByScenePath(scenePath) < 0)
+            {
+                Debug.LogWarning($"[SceneLoader] Map scene '{scenePath}' isn't in Build Settings; add it from the map asset.");
+                arrived?.Invoke(default);
+                yield break;
+            }
+            var loader = Instance();
+            string name = System.IO.Path.GetFileNameWithoutExtension(scenePath);
+            bool own = !Busy;
+            var input = PlayerInputRouter.Local;
+            mapLoads++;
+            if (own)
+            {
+                Busy = true;
+                if (input != null) input.PushLock(loader.lockOwner);
+                yield return loader.screen.Fade(1f, FadeOut);
+            }
+
+            var op = SceneManager.LoadSceneAsync(scenePath, LoadSceneMode.Additive);
+            while (op != null && !op.isDone)
+            {
+                float p = Mathf.Clamp01(op.progress / 0.9f);
+                if (own) loader.screen.Show($"Loading {name} {p * 100f:0}%", p);
+                yield return null;
+            }
+
+            try { arrived?.Invoke(SceneManager.GetSceneByPath(scenePath)); }
+            catch (Exception e) { Debug.LogException(e); }
+            mapLoads--;
+            if (own) loader.StartCoroutine(loader.Reveal(input));
+        }
+
+        // Unloads a map scene; a scene change already under way takes it along instead.
+        public static void UnloadMap(Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded || traveling) return;
+            SceneManager.UnloadSceneAsync(scene);
+        }
+
+        private IEnumerator Reveal(PlayerInputRouter input)
+        {
+            // One frame for the map's Start calls
+            yield return null;
             if (input != null) input.PopLock(lockOwner);
             Busy = false;
             screen.Hide();
@@ -121,6 +185,8 @@ namespace Combat.Runs
         {
             instance = null;
             Busy = false;
+            traveling = false;
+            mapLoads = 0;
         }
     }
 }
