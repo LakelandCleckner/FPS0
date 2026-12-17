@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.AI;
 using Combat.Enemies;
 using Combat.Loading;
 
@@ -109,22 +110,25 @@ namespace Combat.Runs
             return new EnemySpawnDef(null, arch, bossTier != null ? new List<EnemyModifierSO> { bossTier } : null);
         }
 
-        // Max Enemies split over the squad pool by how often each member turns up, plus one of every boss.
+        // Max Enemies split over the squad pool (and map squads in Maps mode) by how often each member turns up, plus one of every boss.
         public void AddWarmup(WarmupPlan plan)
         {
             plan.Expect(maxEnemies);
             plan.AddLootTable(chestLoot);
 
-            if (roomSettings != null)
+            // Same filter the room generator picks waves from
+            var pool = roomSettings != null ? roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0) : new List<EnemySquadSO>();
+            // Map squads join the split in Maps mode
+            if (UsesMaps)
+                foreach (var map in maps)
+                    if (map != null)
+                        foreach (var q in map.squads)
+                            if (q != null && q.Cost > 0 && !pool.Contains(q)) pool.Add(q);
+            foreach (var squad in pool)
             {
-                // Same filter the room generator picks waves from
-                var pool = roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0);
-                foreach (var squad in pool)
-                {
-                    float perEnemy = (float)maxEnemies / (pool.Count * squad.TotalCount);
-                    foreach (var m in squad.members)
-                        if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
-                }
+                float perEnemy = (float)maxEnemies / (pool.Count * squad.TotalCount);
+                foreach (var m in squad.members)
+                    if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
             }
 
             var layers = bossTier != null ? new List<EnemyModifierSO> { bossTier } : null;

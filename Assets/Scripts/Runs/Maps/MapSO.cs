@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Combat.AI;
 
 namespace Combat.Runs
 {
@@ -23,6 +25,10 @@ namespace Combat.Runs
         [Header("Variant")]
         [Tooltip("Corrupted version of this map for the high tier activity. Empty for now.")]
         public MapSO variant;
+
+        [Header("Enemies")]
+        [Tooltip("Squads only this map adds to the mix. Made behind the loading screen.")]
+        public List<EnemySquadSO> squads = new List<EnemySquadSO>();
 
         public string Label => string.IsNullOrEmpty(displayName) ? name : displayName;
         public bool HasScene => !string.IsNullOrEmpty(scenePath);

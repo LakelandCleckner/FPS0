@@ -12,7 +12,7 @@ namespace Combat.Runs.EditorTools
         {
             serializedObject.Update();
             var path = serializedObject.FindProperty("scenePath");
-            DrawPropertiesExcluding(serializedObject, "m_Script", "scenePath", "look", "variant");
+            DrawPropertiesExcluding(serializedObject, "m_Script", "scenePath", "look", "variant", "squads");
 
             var current = AssetDatabase.LoadAssetAtPath<SceneAsset>(path.stringValue);
             var picked = (SceneAsset)EditorGUILayout.ObjectField("Scene", current, typeof(SceneAsset), false);
@@ -21,6 +21,7 @@ namespace Combat.Runs.EditorTools
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("look"), true);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("variant"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("squads"), true);
             serializedObject.ApplyModifiedProperties();
         }
 
