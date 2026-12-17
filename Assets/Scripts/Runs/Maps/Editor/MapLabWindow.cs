@@ -5,11 +5,12 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Combat.Encounters;
 using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers.
+    // Run maps in one place: the map list, the selected map's markers, and marker placing.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
@@ -22,7 +23,7 @@ namespace Combat.Runs.EditorTools
         private Editor mapEditor;
         private Vector2 listScroll, scroll;
         private string newName = "";
-        private bool detailsOpen = true, markersOpen = true;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
         private static void Open() => GetWindow<MapLabWindow>("Map Lab");
@@ -75,6 +76,7 @@ namespace Combat.Runs.EditorTools
             scroll = EditorGUILayout.BeginScrollView(scroll);
             if (Section(ref detailsOpen, "Map: " + selected.Label)) DetailsSection(settings, scene);
             if (Section(ref markersOpen, "Markers")) MarkersSection(scene);
+            if (Section(ref placeOpen, "Place markers")) PlaceSection(scene);
             EditorGUILayout.EndScrollView();
         }
 
@@ -247,6 +249,92 @@ namespace Combat.Runs.EditorTools
             Selection.activeGameObject = go;
             EditorGUIUtility.PingObject(go);
             if (SceneView.lastActiveSceneView != null) SceneView.lastActiveSceneView.FrameSelected();
+        }
+
+        // ------------------------------------------------------------------ place
+
+        private void PlaceSection(Scene scene)
+        {
+            if (!scene.IsValid()) { EditorGUILayout.HelpBox("Open the map's scene to place markers.", MessageType.None); return; }
+            if (Application.isPlaying) { EditorGUILayout.HelpBox("Leave play mode to place markers.", MessageType.None); return; }
+            EditorGUILayout.HelpBox("Markers go on the ground at the centre of the Scene view.", MessageType.None);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Player start")) Place<PlayerStartMarker>(scene, "Player Start");
+                if (GUILayout.Button("Spawn point")) Place<SpawnPointMarker>(scene, "Spawn Point");
+                if (GUILayout.Button("Respawn point")) Place<RespawnPointMarker>(scene, "Respawn Point");
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Climb entry")) SetKind(Place<EntryMarker>(scene, "Climb Entry"), EntryKind.Climb);
+                if (GUILayout.Button("Drop-in entry")) SetKind(Place<EntryMarker>(scene, "Drop-in Entry"), EntryKind.DropIn);
+                if (GUILayout.Button("Boss point")) Place<BossPointMarker>(scene, "Boss Point");
+                if (GUILayout.Button("Spawn door")) PlaceDoor(scene);
+            }
+        }
+
+        private static T Place<T>(Scene scene, string name) where T : Component
+        {
+            var go = new GameObject(name);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            go.transform.SetParent(Root(scene), true);
+            go.transform.SetPositionAndRotation(Ground(), ViewFacing());
+            var c = go.AddComponent<T>();
+            Undo.RegisterCreatedObjectUndo(go, "Place " + name);
+            EditorSceneManager.MarkSceneDirty(scene);
+            Selection.activeGameObject = go;
+            return c;
+        }
+
+        private static void SetKind(EntryMarker entry, EntryKind kind)
+        {
+            var so = new SerializedObject(entry);
+            so.FindProperty("kind").enumValueIndex = (int)kind;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // A door with its spawn point 3 m behind and its entry point 3 m in front; the door leaf is optional.
+        private static void PlaceDoor(Scene scene)
+        {
+            var door = Place<SpawnDoor>(scene, "Spawn Door");
+            var spawn = new GameObject("Spawn Point").transform;
+            spawn.SetParent(door.transform, false);
+            spawn.localPosition = new Vector3(0f, 0f, -3f);
+            var entry = new GameObject("Entry Point").transform;
+            entry.SetParent(door.transform, false);
+            entry.localPosition = new Vector3(0f, 0f, 3f);
+            var so = new SerializedObject(door);
+            so.FindProperty("spawnPoint").objectReferenceValue = spawn;
+            so.FindProperty("entryPoint").objectReferenceValue = entry;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Transform Root(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.name == MarkersRoot) return root.transform;
+            var go = new GameObject(MarkersRoot);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            Undo.RegisterCreatedObjectUndo(go, "Markers");
+            return go.transform;
+        }
+
+        // Scene view centre dropped onto the ground below it.
+        private static Vector3 Ground()
+        {
+            var view = SceneView.lastActiveSceneView;
+            Vector3 p = view != null ? view.pivot : Vector3.zero;
+            if (Physics.Raycast(p + Vector3.up * 100f, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) return hit.point;
+            return p;
+        }
+
+        private static Quaternion ViewFacing()
+        {
+            var view = SceneView.lastActiveSceneView;
+            if (view == null) return Quaternion.identity;
+            Vector3 f = view.rotation * Vector3.forward;
+            f.y = 0f;
+            return f.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(f) : Quaternion.identity;
         }
 
         // The map's scene if it is open in the editor (or loaded in play).
