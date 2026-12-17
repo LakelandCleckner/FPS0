@@ -1303,6 +1303,10 @@ MonoBehaviour:
   vaultCarriedPanel: {fileID: 165061848}
   vaultPanel: {fileID: 1972259972}
   vaultDetailPanel: {fileID: 944547416}
+  benchTab: {fileID: 0}
+  benchFilterBar: {fileID: 0}
+  benchGrid: {fileID: 0}
+  upgradePanel: {fileID: 0}
   messageTime: 2.5
   deleteHoldTime: 1
   longDeleteHoldTime: 2
@@ -2138,6 +2142,7 @@ MonoBehaviour:
   style: {fileID: 11400000, guid: 11f8fb84ae28be04cb6d108f753d4a35, type: 2}
   inventory: {fileID: 0}
   lifetime: 3
+  coinMergeWindow: 1.5
   fadeOut: 0.4
   slideIn: 0.15
   maxRows: 5
@@ -4714,6 +4719,7 @@ GameObject:
   - component: {fileID: 977325482}
   - component: {fileID: 977325483}
   - component: {fileID: 977325484}
+  - component: {fileID: 977325485}
   m_Layer: 0
   m_Name: RunManager
   m_TagString: Untagged
@@ -4818,6 +4824,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   failDelay: 3
+--- !u!114 &977325485
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 977325477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fdcedf6f5b9d92243858bea8666ebf77, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hideDuringMaps: []
+  safeRadius: 20
+  sightRange: 80
+  sightBlockers:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &1011692389
 GameObject:
   m_ObjectHideFlags: 0
@@ -4849,7 +4873,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   numberPrefab: {fileID: 2466264021000554336, guid: 6438e50567a28854ab76315135ce477a, type: 3}
-  initialSize: 40
+  poolSize: 150
   minLogDistance: -2
   maxLogDistance: 2
   minSize: 2.5
@@ -6458,6 +6482,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   searchWidth: 340
+  bulkScrapMax: 3
 --- !u!1 &1501253218
 GameObject:
   m_ObjectHideFlags: 0
@@ -6508,7 +6533,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   style: {fileID: 11400000, guid: 11f8fb84ae28be04cb6d108f753d4a35, type: 2}
   viewCamera: {fileID: 0}
-  aimRange: 150
   aimMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -8573,6 +8597,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d0578d0b0085984b9e5a4eda3bd03a9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  nearRate: 10
+  midRate: 5
+  farRate: 2
+  nearDistance: 30
+  farDistance: 80
+  planEveryFrame: 0
 --- !u!1 &1972259970
 GameObject:
   m_ObjectHideFlags: 0
