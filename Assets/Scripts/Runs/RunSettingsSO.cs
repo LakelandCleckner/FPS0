@@ -5,7 +5,9 @@ using Combat.Loading;
 
 namespace Combat.Runs
 {
-    // Timer, progress, death penalties and clear rewards for a run.
+    public enum RunSpaceMode { Rooms, Maps }
+
+    // Timer, progress, run space (rooms or maps), death penalties and clear rewards for a run.
     [CreateAssetMenu(fileName = "RunSettings", menuName = "Combat/Runs/Run Settings")]
     public class RunSettingsSO : ScriptableObject
     {
@@ -18,6 +20,12 @@ namespace Combat.Runs
         [Min(1f)] public float progressTarget = 150f;
         [Tooltip("Progress per kill by rank: Minor, Major, Elite, Miniboss, Boss.")]
         public float[] progressByRank = { 1f, 3f, 5f, 15f, 0f };
+
+        [Header("Run space")]
+        [Tooltip("Rooms: endless generated rooms. Maps: a map from the pool loads into the Dungeon.")]
+        public RunSpaceMode mode = RunSpaceMode.Rooms;
+        [Tooltip("Maps a run picks from in Maps mode.")]
+        public List<MapSO> maps = new List<MapSO>();
 
         [Header("Rooms")]
         [Tooltip("Generator settings for run rooms.")]
@@ -72,6 +80,15 @@ namespace Combat.Runs
             float share = xp.player != null ? xp.player.killShare : 1f;
             float amount = xp.KillXp(EnemyRank.Minor, tier) * share * clearXpKills;
             return deaths == 0 ? amount * (1f + deathlessXpBonus) : amount;
+        }
+
+        public bool UsesMaps => mode == RunSpaceMode.Maps;
+
+        // A random pool map with a scene, or null.
+        public MapSO PickMap()
+        {
+            var pool = maps.FindAll(m => m != null && m.HasScene);
+            return pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : null;
         }
 
         public int ChestDrops(int deaths) => rewardDrops + (deaths == 0 ? deathlessExtraDrops : 0);
