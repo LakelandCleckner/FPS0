@@ -11,10 +11,11 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers, marker placing and validation.
+    // Run maps in one place: the map list, the selected map's markers, marker placing, validation and starting a run on a map.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
+        private const string DungeonPath = "Assets/Scenes/Dungeon.unity";
         private const string MapAssetFolder = "Assets/GameData/Runs/Maps";
         private const string MapSceneFolder = "Assets/Scenes/Maps";
         private const string MarkersRoot = "Markers";
@@ -33,7 +34,8 @@ namespace Combat.Runs.EditorTools
         private Editor mapEditor;
         private Vector2 listScroll, scroll;
         private string newName = "";
-        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true;
+        private int runTier = 1;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true;
         private bool validated;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
@@ -56,6 +58,7 @@ namespace Combat.Runs.EditorTools
         private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; Repaint(); }
         private void HandleSceneClosed(Scene s) { validated = false; Repaint(); }
         private void OnFocus() => Refresh();
+        private void OnInspectorUpdate() { if (Application.isPlaying) Repaint(); }
 
         private void Refresh()
         {
@@ -91,6 +94,7 @@ namespace Combat.Runs.EditorTools
             if (Section(ref markersOpen, "Markers")) MarkersSection(scene);
             if (Section(ref placeOpen, "Place markers")) PlaceSection(scene);
             if (Section(ref validateOpen, "Validate")) ValidateSection(settings, scene);
+            if (Section(ref runOpen, "Start a run")) RunSection();
             EditorGUILayout.EndScrollView();
         }
 
@@ -415,6 +419,48 @@ namespace Combat.Runs.EditorTools
         }
 
         private void Add(MessageType type, string text, Object target) => issues.Add(new Issue { Type = type, Text = text, Target = target });
+
+        // ------------------------------------------------------------------ run
+
+        private void RunSection()
+        {
+            runTier = Mathf.Max(1, EditorGUILayout.IntField("Tier", runTier));
+            if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("Opens the Dungeon, plays, and starts a run on this map. You stay in the Dungeon when it ends.", MessageType.None);
+                using (new EditorGUI.DisabledScope(!selected.HasScene))
+                    if (GUILayout.Button("Play a run on this map")) Later(PlayRun);
+                return;
+            }
+            var run = RunManager.Active;
+            if (run == null) { EditorGUILayout.HelpBox("No RunManager in play. Play the Dungeon.", MessageType.Warning); return; }
+            if (run.GetComponent<RunMaps>() == null) EditorGUILayout.HelpBox("The RunManager has no RunMaps. Run FPS0/Runs/Setup Runs.", MessageType.Warning);
+            bool can = run.CanStart(runTier);
+            using (new EditorGUI.DisabledScope(!can))
+                if (GUILayout.Button("Start a run on this map"))
+                {
+                    RunLaunch.RequestMap(selected);
+                    run.ReturnToIdle();
+                    run.StartRun(runTier);
+                }
+            if (!can) GUILayout.Label(run.InRun || run.Current == RunManager.State.Loading ? "A run is going." : $"Up to tier {run.HighestCleared + 1}, once the last run is over.", EditorStyles.miniLabel);
+            else if (run.Space is RunMaps maps && maps.Current != null) GUILayout.Label("Last map: " + maps.Current.Map.Label, EditorStyles.miniLabel);
+        }
+
+        private void PlayRun()
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DungeonPath) == null) { Debug.LogWarning("[Map Lab] No Dungeon scene. Run FPS0/Runs/Setup Runs."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var dungeon = EditorSceneManager.OpenScene(DungeonPath, OpenSceneMode.Single);
+            var manager = BootstrapScenes.InScene<RunManager>(dungeon);
+            if (manager.Count == 0 || manager[0].GetComponent<RunMaps>() == null)
+            {
+                EditorUtility.DisplayDialog("Play a run on this map", "The Dungeon's RunManager has no RunMaps, so runs there can't load maps. Run FPS0/Runs/Setup Runs first.", "OK");
+                return;
+            }
+            MapLabLaunch.Set(selected, runTier);
+            EditorApplication.EnterPlaymode();
+        }
 
         // The map's scene if it is open in the editor (or loaded in play).
         private static Scene MapScene(MapSO map)

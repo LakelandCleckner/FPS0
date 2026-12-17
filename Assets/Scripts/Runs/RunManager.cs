@@ -84,8 +84,8 @@ namespace Combat.Runs
         {
             yield return null;
             while (SceneWarmup.Pending) yield return null;
-            if (!HasSpace || !RunLaunch.TryTake(out int tier)) yield break;
-            if (StartRun(tier)) Launched = true;
+            if (!HasSpace || !RunLaunch.TryTake(out int tier, out bool stay)) yield break;
+            if (StartRun(tier)) Launched = !stay;
             else Debug.LogWarning($"[RunManager] Couldn't start launched tier {tier}; highest cleared is {HighestCleared}.");
         }
 

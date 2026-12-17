@@ -10,6 +10,7 @@ namespace Combat.Runs
 
         private static int pending;
         private static MapSO pendingMap;
+        private static bool stayAfter;
 
         public static bool HasPending => pending > 0;
         public static bool HasMap => pendingMap != null;
@@ -24,18 +25,28 @@ namespace Combat.Runs
             return map;
         }
 
-        public static void Request(int tier) => pending = Mathf.Max(0, tier);
+        // stay: the run ends in the Dungeon instead of going back to the hub (tool launches).
+        public static void Request(int tier, bool stay = false)
+        {
+            pending = Mathf.Max(0, tier);
+            stayAfter = stay;
+        }
 
         public static void Clear()
         {
             pending = 0;
             pendingMap = null;
+            stayAfter = false;
         }
 
-        public static bool TryTake(out int tier)
+        public static bool TryTake(out int tier) => TryTake(out tier, out _);
+
+        public static bool TryTake(out int tier, out bool stay)
         {
             tier = pending;
+            stay = stayAfter;
             pending = 0;
+            stayAfter = false;
             return tier > 0;
         }
 
