@@ -7,9 +7,9 @@ using Combat.Progression;
 
 namespace Combat.Runs
 {
-    // Clear rewards: clear XP on the boss kill, then a reward chest and an exit in the boss room.
+    // Clear rewards: clear XP on the boss kill, then a reward chest and an exit where the run space puts them (the boss room).
     // Taking the exit opens the chest if needed, collects drops left behind and ends the run.
-    [RequireComponent(typeof(RunManager), typeof(RunRooms))]
+    [RequireComponent(typeof(RunManager))]
     public class RunRewards : MonoBehaviour
     {
         [Tooltip("Found in the scene if empty.")]
@@ -22,7 +22,6 @@ namespace Combat.Runs
         [Min(1f)] [SerializeField] private float chestGap = 3.5f;
 
         private RunManager run;
-        private RunRooms rooms;
         private RunChest chest;
         private readonly List<ItemDrop> left = new List<ItemDrop>();
 
@@ -42,7 +41,6 @@ namespace Combat.Runs
         private void Awake()
         {
             run = GetComponent<RunManager>();
-            rooms = GetComponent<RunRooms>();
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
         }
 
@@ -69,13 +67,15 @@ namespace Combat.Runs
             if (amount > 0f) xp.AddXp(amount);
             Debug.Log($"[RunRewards] Clear XP {amount:0} (before bonus stats), {ChestDrops(r.Deaths)} chest drops.");
 
-            var room = rooms.BossRoom;
-            if (room == null) { Debug.LogWarning("[RunRewards] No boss room; no chest or exit."); return; }
-            float back = room.depth * 0.5f - exitInset;
-            float chestZ = Mathf.Max(0f, back - chestGap);
-            chest = RunChest.Create(room.transform, new Vector3(0f, 0.05f, chestZ), r.Settings.chestLoot, ChestDrops(r.Deaths), chestColor,
+            var space = r.Space;
+            if (space == null || !space.TryGetRewardSpot(exitInset, chestGap, out var parent, out var chestAt, out var exitAt))
+            {
+                Debug.LogWarning("[RunRewards] No reward spot; no chest or exit.");
+                return;
+            }
+            chest = RunChest.Create(parent, chestAt, r.Settings.chestLoot, ChestDrops(r.Deaths), chestColor,
                                     r.Settings.economy, r.RunTier, r.Deaths);
-            RunExit.Create(room.transform, new Vector3(0f, 0.05f, back), exitColor, _ => r.ExitRun());
+            RunExit.Create(parent, exitAt, exitColor, _ => r.ExitRun());
         }
 
         // Chest drops still on the floor go to the player before the room is removed; taking the exit also collects every coin pickup.

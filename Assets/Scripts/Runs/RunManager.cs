@@ -9,7 +9,7 @@ using Combat.Sources;
 namespace Combat.Runs
 {
     // One run at a time: picks the tier, counts down the timer, fills progress from kills, and ends cleared or failed.
-    // Rooms, the boss, deaths and rewards hook into its events.
+    // The run space, the boss, deaths and rewards hook into its events.
     public class RunManager : MonoBehaviour, IWarmupSource
     {
         public enum State { Idle, Running, Boss, Cleared, Failed }
@@ -31,8 +31,13 @@ namespace Combat.Runs
 
         // Started from a hub launch; its end returns to the hub.
         public bool Launched { get; private set; }
-        // Scenes without run rooms (the hub) never start runs.
-        public bool HasRooms { get; private set; }
+        // Scenes without a run space (the hub) never start runs.
+        public bool HasSpace => rooms != null;
+
+        private RunRooms rooms;
+
+        // Where runs take place.
+        public IRunSpace Space => rooms;
 
         public bool InRun => Current == State.Running || Current == State.Boss;
         // Cleared, with the player still in the boss room until they take the exit.
@@ -55,7 +60,7 @@ namespace Combat.Runs
         {
             Active = this;
             if (xp == null) xp = FindFirstObjectByType<PlayerXp>();
-            HasRooms = GetComponent<RunRooms>() != null;
+            rooms = GetComponent<RunRooms>();
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
 #if UNITY_EDITOR
             RunPoolReport.Attach(this);
@@ -65,7 +70,7 @@ namespace Combat.Runs
         // Bodies and effects for this run's rooms and bosses.
         public void AddWarmup(WarmupPlan plan)
         {
-            if (HasRooms && settings != null) settings.AddWarmup(plan);
+            if (HasSpace && settings != null) settings.AddWarmup(plan);
         }
 
         // A frame after Start, so the save, HUD and respawn point are ready before a launched run begins.
@@ -74,7 +79,7 @@ namespace Combat.Runs
         {
             yield return null;
             while (SceneWarmup.Pending) yield return null;
-            if (!HasRooms || !RunLaunch.TryTake(out int tier)) yield break;
+            if (!HasSpace || !RunLaunch.TryTake(out int tier)) yield break;
             if (StartRun(tier)) Launched = true;
             else Debug.LogWarning($"[RunManager] Couldn't start launched tier {tier}; highest cleared is {HighestCleared}.");
         }
@@ -85,7 +90,7 @@ namespace Combat.Runs
 
         public bool IsUnlocked(int tier) => tier >= 1 && tier <= HighestCleared + 1;
 
-        public bool CanStart(int tier) => HasRooms && !InRun && !AwaitingExit && IsUnlocked(tier);
+        public bool CanStart(int tier) => HasSpace && !InRun && !AwaitingExit && IsUnlocked(tier);
 
         public bool StartRun(int tier)
         {
