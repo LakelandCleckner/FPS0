@@ -4,26 +4,37 @@ using Unity.AI.Navigation.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using Combat.Encounters;
 using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers, and marker placing.
+    // Run maps in one place: the map list, the selected map's markers, marker placing and validation.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
         private const string MapAssetFolder = "Assets/GameData/Runs/Maps";
         private const string MapSceneFolder = "Assets/Scenes/Maps";
         private const string MarkersRoot = "Markers";
+        private const float NavMeshReach = 1.5f;
+
+        private struct Issue
+        {
+            public MessageType Type;
+            public string Text;
+            public Object Target;
+        }
 
         private readonly List<MapSO> maps = new List<MapSO>();
+        private readonly List<Issue> issues = new List<Issue>();
         private MapSO selected;
         private Editor mapEditor;
         private Vector2 listScroll, scroll;
         private string newName = "";
-        private bool detailsOpen = true, markersOpen = true, placeOpen = true;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true;
+        private bool validated;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
         private static void Open() => GetWindow<MapLabWindow>("Map Lab");
@@ -42,8 +53,8 @@ namespace Combat.Runs.EditorTools
             if (mapEditor != null) DestroyImmediate(mapEditor);
         }
 
-        private void HandleSceneChange(Scene s, OpenSceneMode m) => Repaint();
-        private void HandleSceneClosed(Scene s) => Repaint();
+        private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; Repaint(); }
+        private void HandleSceneClosed(Scene s) { validated = false; Repaint(); }
         private void OnFocus() => Refresh();
 
         private void Refresh()
@@ -62,6 +73,8 @@ namespace Combat.Runs.EditorTools
         {
             if (selected == map) return;
             selected = map;
+            validated = false;
+            issues.Clear();
             if (mapEditor != null) DestroyImmediate(mapEditor);
             mapEditor = map != null ? Editor.CreateEditor(map) : null;
         }
@@ -77,6 +90,7 @@ namespace Combat.Runs.EditorTools
             if (Section(ref detailsOpen, "Map: " + selected.Label)) DetailsSection(settings, scene);
             if (Section(ref markersOpen, "Markers")) MarkersSection(scene);
             if (Section(ref placeOpen, "Place markers")) PlaceSection(scene);
+            if (Section(ref validateOpen, "Validate")) ValidateSection(settings, scene);
             EditorGUILayout.EndScrollView();
         }
 
@@ -336,6 +350,71 @@ namespace Combat.Runs.EditorTools
             f.y = 0f;
             return f.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(f) : Quaternion.identity;
         }
+
+        // ------------------------------------------------------------------ validate
+
+        private void ValidateSection(RunSettingsSO settings, Scene scene)
+        {
+            if (GUILayout.Button("Validate")) Validate(settings, scene);
+            if (!validated) return;
+            if (issues.Count == 0) { EditorGUILayout.HelpBox("No problems found.", MessageType.Info); return; }
+            foreach (var i in issues)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.HelpBox(i.Text, i.Type);
+                    if (i.Target != null && GUILayout.Button("Show", GUILayout.Width(50), GUILayout.Height(38)))
+                    {
+                        if (i.Target is GameObject go) Focus(go);
+                        else { Selection.activeObject = i.Target; EditorGUIUtility.PingObject(i.Target); }
+                    }
+                }
+            }
+        }
+
+        private void Validate(RunSettingsSO settings, Scene scene)
+        {
+            issues.Clear();
+            validated = true;
+            if (string.IsNullOrEmpty(selected.id)) Add(MessageType.Error, "The map has no id.", selected);
+            foreach (var other in maps)
+                if (other != selected && other.id == selected.id && !string.IsNullOrEmpty(other.id))
+                    Add(MessageType.Error, $"Id '{selected.id}' is also used by {other.name}.", other);
+            if (!selected.HasScene || AssetDatabase.LoadAssetAtPath<SceneAsset>(selected.scenePath) == null)
+                Add(MessageType.Error, "The map has no scene.", selected);
+            else if (!MapSOEditor.InBuild(selected.scenePath)) Add(MessageType.Error, "The scene is not in Build Settings.", selected);
+            if (settings != null && !settings.maps.Contains(selected)) Add(MessageType.Warning, "Not in the run settings pool; only the Map Lab can start runs on it.", settings);
+            if (settings != null && !settings.UsesMaps) Add(MessageType.Warning, "Run settings are on Rooms; pool runs use generated rooms.", settings);
+
+            if (!scene.IsValid()) { Add(MessageType.Warning, "Open the map's scene to check its markers and NavMesh.", null); return; }
+            var m = RunMap.Read(selected, scene, includeInactive: true);
+            if (m.Starts.Count == 0) Add(MessageType.Error, "No player start.", null);
+            else if (m.Starts.Count > 1) Add(MessageType.Warning, $"{m.Starts.Count} player starts; only the first is used.", m.Starts[1].gameObject);
+            if (m.Respawns.Count == 0) Add(MessageType.Error, "No respawn point; deaths go back to the player start.", null);
+            if (m.BossPoints.Count == 0) Add(MessageType.Error, "No boss point.", null);
+            if (m.SpawnSpotCount + m.Doors.Count == 0) Add(MessageType.Warning, "No spawn points, entries or spawn doors.", null);
+
+            if (NavMesh.CalculateTriangulation().vertices.Length == 0) { Add(MessageType.Error, "No NavMesh. Bake it first.", null); return; }
+            foreach (var c in m.Starts) OnNavMesh(c.transform.position, c.gameObject, "Player start");
+            foreach (var c in m.SpawnPoints) OnNavMesh(c.transform.position, c.gameObject, "Spawn point");
+            foreach (var c in m.Entries) OnNavMesh(c.transform.position, c.gameObject, "Entry");
+            foreach (var c in m.BossPoints) OnNavMesh(c.transform.position, c.gameObject, "Boss point");
+            foreach (var c in m.Respawns) OnNavMesh(c.transform.position, c.gameObject, "Respawn point");
+            foreach (var d in m.Doors)
+            {
+                if (d.SpawnPoint == null || d.EntryPoint == null) { Add(MessageType.Error, $"Spawn door {d.name} needs a spawn point and an entry point.", d.gameObject); continue; }
+                OnNavMesh(d.SpawnPoint.position, d.gameObject, "Spawn door's spawn point");
+                OnNavMesh(d.EntryPoint.position, d.gameObject, "Spawn door's entry point");
+            }
+        }
+
+        private void OnNavMesh(Vector3 p, GameObject go, string what)
+        {
+            if (!NavMesh.SamplePosition(p, out _, NavMeshReach, NavMesh.AllAreas))
+                Add(MessageType.Error, $"{what} {go.name} is not on the NavMesh (nothing within {NavMeshReach} m).", go);
+        }
+
+        private void Add(MessageType type, string text, Object target) => issues.Add(new Issue { Type = type, Text = text, Target = target });
 
         // The map's scene if it is open in the editor (or loaded in play).
         private static Scene MapScene(MapSO map)
