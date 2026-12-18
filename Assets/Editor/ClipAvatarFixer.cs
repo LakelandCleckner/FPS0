@@ -7,7 +7,7 @@ using UnityEngine;
 // Skinless Mixamo clips: Humanoid from their own skeleton, with a reference model's T-pose as the rest pose
 public class ClipAvatarFixer : EditorWindow
 {
-    private const string DefaultReference = "Assets/Animations/Player/ThirdPerson Weapon Packs/CharacterModel/Ch15_nonPBR.fbx";
+    private const string DefaultReference = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/CharacterModel/Ch15_nonPBR.fbx";
 
     [SerializeField] private GameObject reference;
     [SerializeField] private List<Object> targets = new List<Object>();

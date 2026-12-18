@@ -1,0 +1,3 @@
+[submodule "Assets/Imports/Kits"]
+	path = Assets/Imports/Kits
+	url = https://github.com/LakelandCleckner/fps0-kits.git

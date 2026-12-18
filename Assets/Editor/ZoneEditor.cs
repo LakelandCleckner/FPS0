@@ -10,8 +10,8 @@ using Object = UnityEngine.Object;
 // Paints zone id masks for zone-shader models: one mask per material, all edited together.
 public class ZoneEditor : EditorWindow
 {
-    private const string WeaponMaskFolder = "Assets/Art/WeaponMasks";
-    private const string EnemyMaskFolder = "Assets/Art/EnemyMasks";
+    private const string WeaponMaskFolder = "Assets/Imports/Kits/FPS0/WeaponMasks";
+    private const string EnemyMaskFolder = "Assets/Imports/Kits/FPS0/EnemyMasks";
     private const int MaxZones = ZoneSetSO.MaxZones;
     private static readonly string[] ChannelNames = { "Brightness", "Red", "Green", "Blue", "Alpha" };
     private static readonly string[] SplitProps = { "_BaseMap", "_EmissionMap", "_MetallicGlossMap", "_SpecGlossMap", "_OcclusionMap" };
