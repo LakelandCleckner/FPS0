@@ -11,8 +11,8 @@ namespace Combat.Enemies.EditorTools
     {
         private const int Version = 3;
         private const string RimShader = "FPS0/ShieldRim";
-        private const string PixDir = "Assets/PixPlays/ElementalShields/";
-        private const string SpikePath = "Assets/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
+        private const string PixDir = "Assets/Imports/Kits/PixPlays/ElementalShields/";
+        private const string SpikePath = "Assets/Imports/Kits/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
         private const string OutDir = "Assets/Prefabs/VFX/Shields";
         private const string MatDir = "Assets/Art/VFX/Shields";
         private const string ModDir = "Assets/GameData/Enemies/Modifiers";

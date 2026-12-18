@@ -19,7 +19,7 @@ namespace Combat.Loot.EditorTools
         private const string TablePath = LootDir + "/LootTable_Default.asset";
         private const string DropPath = PrefabDir + "/ItemDrop.prefab";
         private const string StylePath = "Assets/GameData/UI/UIStyle.asset";
-        private const string ClipPath = "Assets/Audio/FX/Weapons/Handgun/AmmoCollect.wav";
+        private const string ClipPath = "Assets/Imports/Kits/FPS0/Audio/FX/Weapons/Handgun/AmmoCollect.wav";
         private const string EnemyPath = "Assets/Prefabs/Enemies/EnemyRoot_ZombieAlien_Base.prefab";
         private const string PlayerDir = "Assets/Prefabs/Player";
         private const string Tag = "[ItemDropSetup] ";

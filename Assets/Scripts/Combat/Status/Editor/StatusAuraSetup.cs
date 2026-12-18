@@ -14,7 +14,7 @@ namespace Combat.Status.EditorTools
         private const string ChipMatPath = ArtDir + "/GritChip.mat";
         private const string DustMatPath = ArtDir + "/GritDust.mat";
         private const string PrefabPath = PrefabDir + "/FractureGrit.prefab";
-        private const string ChipMeshPath = "Assets/Imports/PSX Weapons Assets Pack/RetroWeaponsPack/FX/Meshes/Wallhit_Debris.fbx";
+        private const string ChipMeshPath = "Assets/Imports/Kits/PSX Weapons Assets Pack/RetroWeaponsPack/FX/Meshes/Wallhit_Debris.fbx";
         private const string FracturePath = "Assets/Scripts/Combat/Status/StatusSOFiles/StatusSOs/Ballistic/FractureStatus.asset";
         private const string Tag = "[StatusAuraSetup] ";
 

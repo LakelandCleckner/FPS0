@@ -25,7 +25,7 @@ namespace Combat.UI.EditorTools
         }
 
         private const string Folder = "Assets/Art/UI/DamageTypeIcons/";
-        private const string AtlasPath = Folder + "DamageTypeIcons_Atlas.png";
+        private const string AtlasPath = "Assets/Imports/Kits/FPS0/UI/DamageTypeIcons/DamageTypeIcons_Atlas.png";
         private const string AssetPath = Folder + "DamageTypeIcons.asset";
         // Atlas order, left to right; names match each damage type's Inline Sprite
         private static readonly string[] Names = { "Ballistic", "Fire", "Frost", "Shock", "Toxic" };
