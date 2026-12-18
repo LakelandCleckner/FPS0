@@ -15,10 +15,10 @@ using Combat.Weapons;
 public class RangedEnemySetup : EditorWindow
 {
     private const string Root = "Assets/Animations/Enemies/Shooter";
-    private const string ClipFolder = Root + "/Clips";
+    private const string ClipFolder = "Assets/Imports/Kits/Mixamo/Shooter/Clips";
     private const string ControllerPath = Root + "/Shooter.controller";
     // The player's third-person controller: same locomotion and hold poses, so TP grips fit
-    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
+    private const string BodyControllerPath = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Body.controller";
     private const string MaskPath = Root + "/ShooterUpperBody.mask";
     private const string StatFolder = "Assets/GameData/Stats/Definitions/Enemy AI/Ranged";
     private const string KeysPath = "Assets/GameData/Stats/Keys/EnemyRangedStatKeys.asset";
@@ -64,7 +64,7 @@ public class RangedEnemySetup : EditorWindow
         ("ranged_windup", "windup", "Ranged Windup", true, false),
     };
 
-    private string packFolder = "Assets/Animations/Player/ThirdPerson Weapon Packs";
+    private string packFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs";
     private float walkSpeed = 1.5f;
     private float runSpeed = 3.5f;
     private float crouchSpeed = 1.1f;

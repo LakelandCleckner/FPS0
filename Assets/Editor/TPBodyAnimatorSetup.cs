@@ -11,8 +11,8 @@ public class TPBodyAnimatorSetup : EditorWindow
     private const string TreePrefix = "TPB_";
     private const string UpperLayer = "UpperBody";
     private const string GeneratedFolder = "TP_Generated";
-    private const string DefaultClipFolder = "Assets/Animations/Player/ThirdPerson Weapon Packs/Rifle Locomotion";
-    private const string DefaultPistolFolder = "Assets/Animations/Player/ThirdPerson Weapon Packs/Pistol";
+    private const string DefaultClipFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/Rifle Locomotion";
+    private const string DefaultPistolFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/Pistol";
 
     // Upper body hold poses: generated clip name and source clip
     private const string HoldHip = "TP_Hold_Hip";
