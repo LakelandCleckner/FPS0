@@ -15,7 +15,7 @@ public class PlayerHitboxSetup : EditorWindow
     [SerializeField] private Animator body;
     [SerializeField] private string layerName = "Player";
     [SerializeField] private Shape shape = Shape.MeshFit;
-    [SerializeField] private string meshFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Generated/Hitboxes";
+    [SerializeField] private string meshFolder = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Generated/Hitboxes";
 
     [SerializeField] private float headRadius = 0.12f;
     [SerializeField] private float torsoRadius = 0.16f;

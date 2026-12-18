@@ -13,6 +13,8 @@ public class TPBodyAnimatorSetup : EditorWindow
     private const string GeneratedFolder = "TP_Generated";
     private const string DefaultClipFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/Rifle Locomotion";
     private const string DefaultPistolFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/Pistol";
+    private const string DefaultController = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
+    private const string HoldFolder = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Generated";
 
     // Upper body hold poses: generated clip name and source clip
     private const string HoldHip = "TP_Hold_Hip";
@@ -123,7 +125,7 @@ public class TPBodyAnimatorSetup : EditorWindow
 
         if (controller == null)
         {
-            string path = Path.GetDirectoryName(folder).Replace('\\', '/') + "/TP_Body.controller";
+            string path = DefaultController;
             controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path)
                          ?? AnimatorController.CreateAnimatorControllerAtPath(path);
         }
@@ -195,8 +197,8 @@ public class TPBodyAnimatorSetup : EditorWindow
     private void BuildUpperLayer(Dictionary<string, AnimationClip> clips, List<string> missing)
     {
         string dir = GeneratedDir();
-        var hip = HoldClip(dir, HoldHip, HoldHipSource, clips, missing);
-        var aim = HoldClip(dir, HoldAim, HoldAimSource, clips, missing);
+        var hip = HoldClip(HoldFolder, HoldHip, HoldHipSource, clips, missing);
+        var aim = HoldClip(HoldFolder, HoldAim, HoldAimSource, clips, missing);
         var mask = UpperMask(dir);
 
         var layers = controller.layers;
@@ -301,8 +303,8 @@ public class TPBodyAnimatorSetup : EditorWindow
         }
 
         string dir = GeneratedDir();
-        var hip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{dir}/{HoldHip}.anim");
-        var aim = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{dir}/{HoldAim}.anim");
+        var hip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{HoldFolder}/{HoldHip}.anim");
+        var aim = AssetDatabase.LoadAssetAtPath<AnimationClip>($"{HoldFolder}/{HoldAim}.anim");
         if (hip == null || aim == null)
         {
             Debug.LogError("[TPBodyAnimatorSetup] Hold clips missing; run Build Controller first.");

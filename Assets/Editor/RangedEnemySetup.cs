@@ -18,7 +18,7 @@ public class RangedEnemySetup : EditorWindow
     private const string ClipFolder = "Assets/Imports/Kits/Mixamo/Shooter/Clips";
     private const string ControllerPath = Root + "/Shooter.controller";
     // The player's third-person controller: same locomotion and hold poses, so TP grips fit
-    private const string BodyControllerPath = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Body.controller";
+    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
     private const string MaskPath = Root + "/ShooterUpperBody.mask";
     private const string StatFolder = "Assets/GameData/Stats/Definitions/Enemy AI/Ranged";
     private const string KeysPath = "Assets/GameData/Stats/Keys/EnemyRangedStatKeys.asset";

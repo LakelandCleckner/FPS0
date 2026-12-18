@@ -14,9 +14,9 @@ public class EnemyHitReactionSetup : EditorWindow
 {
     private const string LayerName = "HitReact";
     private const string ClipsRoot = "Assets/Imports/Kits/Mixamo/Enemies/Imports/Hit Reactions";
-    private const string BodyControllerPath = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Body.controller";
-    private const string ZombieControllerPath = "Assets/Imports/Kits/Mixamo/Enemies/Imports/Alien_Zombie/Ch44_nonPBR@Zombie Idle.controller";
-    private const string PistolOverridePath = "Assets/Imports/Kits/Mixamo/ThirdPerson Weapon Packs/TP_Generated/AOC_TP_Pistol.overrideController";
+    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
+    private const string ZombieControllerPath = "Assets/Animations/Enemies/Mixamo/Imports/Alien_Zombie/Ch44_nonPBR@Zombie Idle.controller";
+    private const string PistolOverridePath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Generated/AOC_TP_Pistol.overrideController";
     private const string StatPath = "Assets/GameData/Stats/Definitions/Weapon/Weapon Stagger Power.asset";
     private const string ProfilePath = "Assets/GameData/Enemies/HitReactions/HitReaction_Default.asset";
 
