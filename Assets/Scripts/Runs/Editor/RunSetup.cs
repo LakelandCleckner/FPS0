@@ -9,7 +9,7 @@ using Combat.Stats.EditorTools;
 namespace Combat.Runs.EditorTools
 {
     // Creates the run settings, the Boss tier layer (from Miniboss), the chest loot table, the rarity gates and the Dungeon scene (a copy of
-    // EncounterTest) with a RunManager, RunRooms, PlayerRespawn, RunRewards, RunDebugKeys, a boss health bar and the run HUD.
+    // EncounterTest) with a RunManager, RunRooms, RunMaps, PlayerRespawn, RunRewards, RunDebugKeys, a boss health bar and the run HUD.
     // Safe to run again.
     public static class RunSetup
     {
@@ -82,6 +82,12 @@ namespace Combat.Runs.EditorTools
             {
                 manager.gameObject.AddComponent<RunRooms>();
                 log.Add("Added RunRooms to the RunManager.");
+                changed = true;
+            }
+            if (manager.GetComponent<RunMaps>() == null)
+            {
+                manager.gameObject.AddComponent<RunMaps>();
+                log.Add("Added RunMaps to the RunManager.");
                 changed = true;
             }
             if (manager.GetComponent<PlayerRespawn>() == null)

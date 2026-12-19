@@ -21,7 +21,6 @@ namespace Combat.UI
         [SerializeField] private float margin = 16f;
         [SerializeField] private Color fillColor = new Color(0.86f, 0.7f, 0.42f, 1f);
 
-        private RunRooms rooms;
         private RectTransform root;
         private RectTransform fill;
         private TMP_Text tierLabel;
@@ -36,7 +35,6 @@ namespace Combat.UI
         {
             if (run == null) run = RunManager.Active != null ? RunManager.Active : FindFirstObjectByType<RunManager>();
             if (toast == null) toast = FindFirstObjectByType<PickupToast>();
-            rooms = run != null ? run.GetComponent<RunRooms>() : null;
             Build();
             if (root != null) root.gameObject.SetActive(false);
             if (run == null) return;
@@ -127,7 +125,8 @@ namespace Combat.UI
 
         private void HandleBoss(RunManager r)
         {
-            var applier = rooms != null && rooms.Boss != null ? rooms.Boss.GetComponent<EnemyDefinitionApplier>() : null;
+            var boss = r.Space != null ? r.Space.Boss : null;
+            var applier = boss != null ? boss.GetComponent<EnemyDefinitionApplier>() : null;
             Message("Boss", applier != null ? applier.DisplayName : null, BossColor);
         }
 

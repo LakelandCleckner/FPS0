@@ -103,6 +103,7 @@ namespace Combat.Progression.EditorTools
             if (run == null) { EditorGUILayout.HelpBox("No RunManager in the scene. Open Dungeon (FPS0/Runs/Setup Runs).", MessageType.Warning); return; }
 
             var rooms = run.GetComponent<RunRooms>();
+            var space = run.Space;
             var rewards = run.GetComponent<RunRewards>();
             var keys = run.GetComponent<RunDebugKeys>();
             bool running = run.Current == RunManager.State.Running;
@@ -135,7 +136,7 @@ namespace Combat.Progression.EditorTools
             EditorGUILayout.LabelField("Deaths", run.Deaths.ToString());
             if (rooms != null) EditorGUILayout.LabelField("Rooms entered", rooms.RoomsEntered.ToString());
 
-            var boss = rooms != null ? rooms.Boss : null;
+            var boss = space != null ? space.Boss : null;
             if (boss != null)
             {
                 var applier = boss.GetComponent<EnemyDefinitionApplier>();
@@ -157,8 +158,8 @@ namespace Combat.Progression.EditorTools
                     if (GUILayout.Button("+10 progress")) run.AddProgress(10f);
                     if (GUILayout.Button("Fill")) run.AddProgress(target);
                 }
-                using (new EditorGUI.DisabledScope(!running || rooms == null))
-                    if (GUILayout.Button("Skip to boss")) rooms.SkipToBoss();
+                using (new EditorGUI.DisabledScope(!running || space == null))
+                    if (GUILayout.Button("Skip to boss")) space.SkipToBoss();
                 using (new EditorGUI.DisabledScope(boss == null))
                     if (GUILayout.Button("Kill boss"))
                     {

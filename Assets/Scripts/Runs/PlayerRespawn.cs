@@ -6,12 +6,12 @@ using Combat.Status;
 namespace Combat.Runs
 {
     // Player death: costs run time, locks input for a moment, then respawns at full health with a short invulnerability.
-    // In a run the player returns to the current room's entrance; outside one, to where they started the scene.
-    [RequireComponent(typeof(RunManager), typeof(RunRooms))]
+    // In a run the player returns where the run space says (room entrance, map respawn point); outside one, to where they started the scene.
+    [RequireComponent(typeof(RunManager))]
     public class PlayerRespawn : MonoBehaviour
     {
         private RunManager run;
-        private RunRooms rooms;
+        private Transform body;
         private CombatantHealth health;
         private PlayerInputRouter input;
         private Vector3 startPosition;
@@ -23,7 +23,6 @@ namespace Combat.Runs
         private void Awake()
         {
             run = GetComponent<RunManager>();
-            rooms = GetComponent<RunRooms>();
             var player = FindFirstObjectByType<PlayerLoadout>();
             if (player != null) health = player.GetComponentInParent<CombatantHealth>();
             if (health == null && player != null) health = player.GetComponentInChildren<CombatantHealth>();
@@ -34,9 +33,9 @@ namespace Combat.Runs
         {
             if (health == null) return;
             var mover = health.GetComponentInParent<PlayerMovement>();
-            var t = mover != null ? mover.transform : health.transform;
-            startPosition = t.position;
-            startRotation = t.rotation;
+            body = mover != null ? mover.transform : health.transform;
+            startPosition = body.position;
+            startRotation = body.rotation;
         }
 
         private void OnEnable() { if (health != null) health.OnDeath += HandleDeath; }
@@ -63,6 +62,7 @@ namespace Combat.Runs
         {
             Down = true;
             bool inRun = run.InRun;
+            Vector3 diedAt = body.position;
             if (inRun) run.RecordDeath();
 
             input = PlayerInputRouter.For(health);
@@ -77,9 +77,10 @@ namespace Combat.Runs
 
             if (run.InRun || run.AwaitingExit)
             {
-                if (rooms.TryGetRespawn(out var feet)) rooms.TeleportFeet(feet, Quaternion.identity);
+                var space = run.Space;
+                if (space != null && space.TryGetRespawn(diedAt, out var feet, out var facing)) PlayerTeleport.Feet(body, feet, facing);
             }
-            else if (!inRun) rooms.Teleport(startPosition, startRotation);
+            else if (!inRun) PlayerTeleport.To(body, startPosition, startRotation);
 
             health.Revive();
             if (input != null) input.PopLock(this);

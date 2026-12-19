@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.AI;
 using Combat.Enemies;
 using Combat.Loading;
 
 namespace Combat.Runs
 {
-    // Timer, progress, death penalties and clear rewards for a run.
+    public enum RunSpaceMode { Rooms, Maps }
+
+    // Timer, progress, run space (rooms or maps), death penalties and clear rewards for a run.
     [CreateAssetMenu(fileName = "RunSettings", menuName = "Combat/Runs/Run Settings")]
     public class RunSettingsSO : ScriptableObject
     {
@@ -18,6 +21,12 @@ namespace Combat.Runs
         [Min(1f)] public float progressTarget = 150f;
         [Tooltip("Progress per kill by rank: Minor, Major, Elite, Miniboss, Boss.")]
         public float[] progressByRank = { 1f, 3f, 5f, 15f, 0f };
+
+        [Header("Run space")]
+        [Tooltip("Rooms: endless generated rooms. Maps: a map from the pool loads into the Dungeon.")]
+        public RunSpaceMode mode = RunSpaceMode.Rooms;
+        [Tooltip("Maps a run picks from in Maps mode.")]
+        public List<MapSO> maps = new List<MapSO>();
 
         [Header("Rooms")]
         [Tooltip("Generator settings for run rooms.")]
@@ -74,6 +83,15 @@ namespace Combat.Runs
             return deaths == 0 ? amount * (1f + deathlessXpBonus) : amount;
         }
 
+        public bool UsesMaps => mode == RunSpaceMode.Maps;
+
+        // A random pool map with a scene, or null.
+        public MapSO PickMap()
+        {
+            var pool = maps.FindAll(m => m != null && m.HasScene);
+            return pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : null;
+        }
+
         public int ChestDrops(int deaths) => rewardDrops + (deaths == 0 ? deathlessExtraDrops : 0);
 
         public int RoomBudget(int tier)
@@ -92,22 +110,25 @@ namespace Combat.Runs
             return new EnemySpawnDef(null, arch, bossTier != null ? new List<EnemyModifierSO> { bossTier } : null);
         }
 
-        // Max Enemies split over the squad pool by how often each member turns up, plus one of every boss.
+        // Max Enemies split over the squad pool (and map squads in Maps mode) by how often each member turns up, plus one of every boss.
         public void AddWarmup(WarmupPlan plan)
         {
             plan.Expect(maxEnemies);
             plan.AddLootTable(chestLoot);
 
-            if (roomSettings != null)
+            // Same filter the room generator picks waves from
+            var pool = roomSettings != null ? roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0) : new List<EnemySquadSO>();
+            // Map squads join the split in Maps mode
+            if (UsesMaps)
+                foreach (var map in maps)
+                    if (map != null)
+                        foreach (var q in map.squads)
+                            if (q != null && q.Cost > 0 && !pool.Contains(q)) pool.Add(q);
+            foreach (var squad in pool)
             {
-                // Same filter the room generator picks waves from
-                var pool = roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0);
-                foreach (var squad in pool)
-                {
-                    float perEnemy = (float)maxEnemies / (pool.Count * squad.TotalCount);
-                    foreach (var m in squad.members)
-                        if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
-                }
+                float perEnemy = (float)maxEnemies / (pool.Count * squad.TotalCount);
+                foreach (var m in squad.members)
+                    if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
             }
 
             var layers = bossTier != null ? new List<EnemyModifierSO> { bossTier } : null;

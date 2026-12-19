@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.AI;
@@ -10,7 +11,7 @@ namespace Combat.Runs
     // and rooms two behind are removed with their enemies. A full bar turns the next room into the boss room, which seals
     // once the player is inside and spawns the boss; killing it clears the run. The run ending clears them all and sends the player back.
     [RequireComponent(typeof(RunManager))]
-    public class RunRooms : MonoBehaviour
+    public class RunRooms : MonoBehaviour, IRunSpace
     {
         [Tooltip("Rooms kept behind the one the player is in.")]
         [Min(0)] [SerializeField] private int keepBehind = 1;
@@ -39,6 +40,13 @@ namespace Combat.Runs
         public int RoomsEntered { get; private set; }
         public EnemyBrain Boss => boss;
         public EncounterRoom BossRoom => bossRoom != null ? bossRoom.Data : null;
+        public bool Ready => true;
+
+        // Rooms build when the run starts; nothing to load first.
+        public IEnumerator Prepare(RunManager r) => null;
+
+        // Only the space picked for the run reacts to it.
+        private bool Mine => ReferenceEquals(run.Space, this);
 
         private void Awake() => run = GetComponent<RunManager>();
 
@@ -63,6 +71,7 @@ namespace Combat.Runs
         // A death at the boss heals it to full.
         private void HandleDied(RunManager r)
         {
+            if (!Mine) return;
             if (r.Current != RunManager.State.Boss || boss == null) return;
             var h = boss.GetComponent<CombatantHealth>();
             if (h != null) h.Heal(h.MaxHealth);
@@ -70,6 +79,7 @@ namespace Combat.Runs
 
         private void HandleStarted(RunManager r)
         {
+            if (!Mine) return;
             var s = r.Settings;
             if (s == null || s.roomSettings == null) { Debug.LogError("[RunRooms] Run settings need room settings."); return; }
             ClearRooms();
@@ -88,6 +98,7 @@ namespace Combat.Runs
 
         private void HandleEnded(RunManager r)
         {
+            if (!Mine) return;
             ClearRooms();
             if (player != null) Teleport(hubPosition, hubRotation);
         }
@@ -95,7 +106,7 @@ namespace Combat.Runs
         // The room ahead (never entered yet) is swapped for the boss room.
         private void HandleFilled(RunManager r)
         {
-            if (rooms.Count == 0 || bossRoom != null) return;
+            if (!Mine || rooms.Count == 0 || bossRoom != null) return;
             if (rooms.Count > 1 && !rooms[rooms.Count - 1].Entered) Remove(rooms.Count - 1);
             AddRoom(Vector3.zero, true);
         }
@@ -228,51 +239,45 @@ namespace Combat.Runs
         }
 
         // Entrance of the room the player is in (or the newest entered), for respawning.
-        public bool TryGetRespawn(out Vector3 position)
+        public bool TryGetRespawn(Vector3 from, out Vector3 feet, out Quaternion facing)
         {
+            facing = Quaternion.identity;
             var d = CurrentRoom;
             for (int i = rooms.Count - 1; d == null && i >= 0; i--)
                 if (rooms[i].Entered) d = rooms[i].Data;
             if (d == null && rooms.Count > 0) d = rooms[0].Data;
-            position = d != null ? EntranceFeet(d) : Vector3.zero;
+            feet = d != null ? EntranceFeet(d) : Vector3.zero;
             return d != null;
+        }
+
+        // Exit near the boss room's back wall, chest in front of it.
+        public bool TryGetRewardSpot(float exitInset, float chestGap, out Transform parent, out Vector3 chest, out Vector3 exit)
+        {
+            var room = BossRoom;
+            parent = room != null ? room.transform : null;
+            chest = exit = Vector3.zero;
+            if (room == null) return false;
+            float back = room.depth * 0.5f - exitInset;
+            exit = new Vector3(0f, 0.05f, back);
+            chest = new Vector3(0f, 0.05f, Mathf.Max(0f, back - chestGap));
+            return true;
         }
 
         // Floor point just inside a room's entrance.
         private static Vector3 EntranceFeet(EncounterRoom d) => d.transform.position + new Vector3(0f, 0.05f, -d.depth * 0.5f + 3f);
 
-        private void FindPlayer()
-        {
-            var movement = FindFirstObjectByType<PlayerMovement>();
-            player = movement != null ? movement.transform : null;
-        }
+        private void FindPlayer() => player = PlayerTeleport.FindPlayer();
 
-        // Feet go to the given floor point, so the capsule never starts inside the floor.
         public void TeleportFeet(Vector3 feet, Quaternion rotation)
         {
             if (player == null) FindPlayer();
-            if (player == null) return;
-            var cc = player.GetComponent<CharacterController>();
-            Vector3 offset = Vector3.zero;
-            if (cc != null)
-            {
-                Vector3 bottom = player.TransformPoint(cc.center) - Vector3.up * (cc.height * 0.5f * player.lossyScale.y);
-                offset = player.position - bottom + Vector3.up * (cc.skinWidth + 0.05f);
-            }
-            Teleport(feet + offset, rotation);
+            PlayerTeleport.Feet(player, feet, rotation);
         }
 
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             if (player == null) FindPlayer();
-            if (player == null) return;
-            var cc = player.GetComponent<CharacterController>();
-            if (cc != null) cc.enabled = false;
-            player.SetPositionAndRotation(position, rotation);
-            Physics.SyncTransforms();
-            if (cc != null) cc.enabled = true;
-            var movement = player.GetComponent<PlayerMovement>();
-            if (movement != null) movement.ResetVelocity();
+            PlayerTeleport.To(player, position, rotation);
         }
     }
 }
