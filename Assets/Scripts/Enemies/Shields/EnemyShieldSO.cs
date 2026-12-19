@@ -1,6 +1,7 @@
 using UnityEngine;
 using Combat.Core;
 using Combat.Info;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -38,12 +39,16 @@ namespace Combat.Enemies
         public GameObject shellVfx;
         [Tooltip("Gap between the body and the shell (m).")]
         [Min(0f)] public float shellPadding = 0.25f;
+        [Tooltip("Shells made ahead of time per tint, the first time a shield of this kind is set up. 0 = none.")]
+        [Min(0)] public int shellPrewarm = 128;
         [Tooltip("Plays where a shot hits the shield.")]
         public GameObject hitVfx;
         [Min(0.05f)] public float hitVfxLifetime = 1f;
         [Min(0.01f)] public float hitVfxScale = 0.5f;
         [Tooltip("Fewest seconds between hit effects.")]
         [Min(0f)] public float hitVfxInterval = 0.08f;
+        [Tooltip("Hit effects made ahead of time per tint, the first time a shield of this kind is set up. 0 = none.")]
+        [Min(0)] public int hitVfxPrewarm = 256;
         [Tooltip("Tint the shell, hits and pop to the shield colour.")]
         public bool tintVfx = true;
         [Tooltip("Also tint white and grey parts.")]
@@ -52,6 +57,15 @@ namespace Combat.Enemies
         [Range(0f, 1f)] public float flickerBelow = 0.25f;
 
         public Color Color => element != null ? element.color : fallbackColor;
+
+        // Shells, hit effects and the break effect. Carriers = enemies wearing this shield, one shell each.
+        public void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement, int carriers)
+        {
+            Color tint = tintVfx ? Color : Color.clear;
+            plan.AddVfx("Shields", shellVfx, tint, shellPrewarm, colorizeVfx, carriers);
+            plan.AddVfx("Shield hits", hitVfx, tint, hitVfxPrewarm, colorizeVfx);
+            if (breakEffect != null) breakEffect.AddWarmup(plan, enemyElement);
+        }
 
         public void Describe(Describer d)
         {

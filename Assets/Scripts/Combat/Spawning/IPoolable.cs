@@ -19,4 +19,10 @@ namespace Combat.Spawning
         // immediately on death (unregister from a manager, halt a coroutine).
         void OnDespawn();
     }
+
+    // For work that must wait until the pooled instance is switched off.
+    public interface IPoolParked
+    {
+        void OnParked();
+    }
 }

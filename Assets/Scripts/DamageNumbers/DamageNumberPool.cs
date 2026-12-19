@@ -1,27 +1,21 @@
 ﻿using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using TMPro;
 using Combat.Core;
+using Combat.Loading;
 
 namespace Combat.Feedback
 {
-    // Pools floating damage numbers. Diablo-style RELATIVE sizing: a number's
-    // size comes from its log-distance to the decaying DamageMagnitudeReference,
-    // so the biggest recent hits pop and chip damage recedes, recalibrating as
-    // the player's damage range shifts. Lifetime scales with that same relative
-    // magnitude (bigger = lingers longer), and bigger numbers rise slower so
-    // they hang near the enemy. Size/lifetime/rise all locked at spawn.
-    //
-    // Font, style (bold=crit, italic=debuff), and color gradient come from the
-    // DamageTypeSO's 2x2 (crit x debuff) state — so each type owns its own look
-    // and modifier states.
+    // Pools floating damage numbers; size, lifetime and rise come from the hit relative to recent damage, the look from its damage type.
     public class DamageNumberPool : MonoBehaviour
     {
         public static DamageNumberPool Instance { get; private set; }
 
         [Header("Prefab & Pool")]
         [SerializeField] private DamageNumber numberPrefab;
-        [SerializeField] private int initialSize = 40;
+        [Tooltip("Numbers made at scene start, so a big chain of kills doesn't create them mid-fight.")]
+        [SerializeField] private int poolSize = 150;
 
         [Header("Relative Sizing")]
         [Tooltip("Log-distance from the reference that maps to the SMALLEST size.")]
@@ -48,29 +42,105 @@ namespace Combat.Feedback
         [SerializeField] private TMP_FontAsset fallbackFont;
 
         private readonly Queue<DamageNumber> available = new Queue<DamageNumber>();
+        private readonly List<DamageNumber> live = new List<DamageNumber>();
+        private PoolStat stat;
+
+        // Hits queued this frame by target and type; each shows as one number in LateUpdate
+        private struct Pending { public Vector3 Pos; public float Amount; public DamageTypeSO Type; public bool Debuffed; }
+        private readonly List<Pending> pending = new List<Pending>();
+        private static readonly ProfilerMarker MergedMarker = new ProfilerMarker("Combat.DamageNumber.Merged");
+        private static readonly ProfilerMarker CreateMarker = new ProfilerMarker("Combat.DamageNumber.Create");
+        private static readonly ProfilerMarker MoveMarker = new ProfilerMarker("Combat.DamageNumber.Move");
+        private readonly Dictionary<(object, DamageTypeSO), int> pendingIndex = new Dictionary<(object, DamageTypeSO), int>();
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            for (int i = 0; i < initialSize; i++)
+            stat = PoolStats.Add("Damage numbers", "Floating", this);
+            for (int i = 0; i < poolSize; i++)
                 available.Enqueue(CreateOne());
         }
 
         private DamageNumber CreateOne()
         {
+            using var _ = CreateMarker.Auto();
             var n = Instantiate(numberPrefab, transform);
+            n.Prepare();
             n.gameObject.SetActive(false);
+            stat.Made();
             return n;
         }
 
-        public void Return(DamageNumber n) => available.Enqueue(n);
+        // One loop for every number out; the last one fills the gap a finished one leaves
+        private void Update()
+        {
+            if (live.Count == 0) return;
+            using var _ = MoveMarker.Auto();
+            float dt = Time.deltaTime;
+            var facing = Facing();
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                var n = live[i];
+                if (n.Tick(dt, facing)) continue;
+                int last = live.Count - 1;
+                live[i] = live[last];
+                live.RemoveAt(last);
+                n.gameObject.SetActive(false);
+                available.Enqueue(n);
+                stat.In();
+            }
+        }
+
+        // Numbers face the way the camera looks
+        private static Quaternion Facing()
+        {
+            var cam = Camera.main;
+            return cam != null ? Quaternion.LookRotation(cam.transform.forward) : Quaternion.identity;
+        }
+
+        // For the loading screen's warm-up
+        public int FreeCount => available.Count;
+        public void AddFree() => available.Enqueue(CreateOne());
+
+        // Adds to this frame's number for the target and type, so many hits on one target in a frame show once
+        public void SpawnMerged(object target, Vector3 worldPos, float amount, DamageTypeSO type, bool isDebuffed)
+        {
+            if (target == null) { Spawn(worldPos, amount, type, false, isDebuffed); return; }
+            var key = (target, type);
+            if (pendingIndex.TryGetValue(key, out int i))
+            {
+                var p = pending[i];
+                p.Amount += amount;
+                p.Pos = worldPos;
+                p.Debuffed |= isDebuffed;
+                pending[i] = p;
+                return;
+            }
+            pendingIndex[key] = pending.Count;
+            pending.Add(new Pending { Pos = worldPos, Amount = amount, Type = type, Debuffed = isDebuffed });
+        }
+
+        private void LateUpdate()
+        {
+            if (pending.Count == 0) return;
+            using var _ = MergedMarker.Auto();
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var p = pending[i];
+                Spawn(p.Pos, p.Amount, p.Type, false, p.Debuffed);
+            }
+            pending.Clear();
+            pendingIndex.Clear();
+        }
 
         // Spawn a number. The damage type supplies font/gradient/style for the
         // current crit/debuff combination.
         public void Spawn(Vector3 worldPos, float amount, DamageTypeSO type, bool isCrit, bool isDebuffed)
         {
-            var n = available.Count > 0 ? available.Dequeue() : CreateOne();
+            bool created = available.Count == 0;
+            var n = created ? CreateOne() : available.Dequeue();
+            stat.Out(created);
 
             // Relative magnitude: where does this hit sit vs recent typical damage?
             float logDist = DamageMagnitudeReference.Instance != null
@@ -104,9 +174,10 @@ namespace Combat.Feedback
                 style = FontStyles.Normal;
             }
 
+            live.Add(n);
             n.Activate(
-                pool: this,
                 worldPos: worldPos,
+                facing: Facing(),
                 content: DamageNumberFormatter.Format(amount),
                 gradient: gradient,
                 font: font,

@@ -13,7 +13,7 @@ using Combat.Weapons;
 public class EnemyHitReactionSetup : EditorWindow
 {
     private const string LayerName = "HitReact";
-    private const string ClipsRoot = "Assets/Animations/Enemies/Mixamo/Imports/Hit Reactions";
+    private const string ClipsRoot = "Assets/Imports/Kits/Mixamo/Enemies/Imports/Hit Reactions";
     private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
     private const string ZombieControllerPath = "Assets/Animations/Enemies/Mixamo/Imports/Alien_Zombie/Ch44_nonPBR@Zombie Idle.controller";
     private const string PistolOverridePath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Generated/AOC_TP_Pistol.overrideController";

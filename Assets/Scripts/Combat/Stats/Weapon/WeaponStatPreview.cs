@@ -32,8 +32,9 @@ namespace Combat.Weapons
         public bool IsBuilt { get; private set; }
 
         // Attributes are read live from the player, as they would apply once this weapon is in the loadout.
+        // A level above 0 previews the weapon at that item level instead of its own.
         public bool Build(WeaponInstance weapon, IEnumerable<ArmorInstance> armor, WeaponStatKeys keys,
-                          PlayerAttributes attributes = null)
+                          PlayerAttributes attributes = null, int levelOverride = 0)
         {
             IsBuilt = false;
             if (weapon == null || weapon.Definition == null || keys == null || StatRegistry.Count <= 0) return false;
@@ -44,7 +45,7 @@ namespace Combat.Weapons
             perkStats = new StatContainer();
             armorStats = new StatContainer();
             fullStats = new StatContainer();
-            int level = weapon.ItemLevel;
+            int level = levelOverride > 0 ? Combat.Progression.ItemScaling.Clamp(levelOverride) : weapon.ItemLevel;
             WeaponStatBuilder.PopulateBases(baseStats, def, keys, level);
             WeaponStatBuilder.PopulateBases(affixStats, def, keys, level);
             WeaponStatBuilder.PopulateBases(perkStats, def, keys, level);

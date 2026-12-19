@@ -5,6 +5,7 @@ using Combat.Effects;
 using Combat.Hazards;
 using Combat.Status;
 using Combat.Info;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -20,6 +21,17 @@ namespace Combat.Enemies
         [Header("Status (optional)")]
         [Tooltip("Applied on every tick to everyone inside.")]
         public StatusSO applyStatus;
+
+        [Header("Loading")]
+        [Tooltip("Ground pools made behind the loading screen, shared by all death hazards. Counted at 200 enemies and scaled to the enemies expected. 0 = none.")]
+        [Min(0)] public int poolsMadeAhead = 64;
+
+        public override void AddWarmup(WarmupPlan plan, DamageTypeSO enemyElement)
+        {
+            if (poolsMadeAhead <= 0) return;
+            var type = useEnemyElement && enemyElement != null ? enemyElement : damage.type;
+            plan.AddGroundPools(pool, pool.ColorFor(type), poolsMadeAhead);
+        }
 
         public override void DescribeAs(Describer d, string lead)
         {
@@ -55,11 +67,17 @@ namespace Combat.Enemies
             if (effects.Count == 0) return false;
 
             // Copy: a kill here can set off another death effect mid-loop.
-            var targets = new List<HazardTargets.Target>(inside);
-            bool hit = false;
-            for (int i = 0; i < targets.Count; i++)
-                if (DeathEffectTargets.Hit(src, this, targets[i], effects, type) > 0f) hit = true;
-            return hit;
+            var scratch = DeathEffectTargets.RentScratch();
+            try
+            {
+                var targets = scratch.Targets;
+                targets.AddRange(inside);
+                bool hit = false;
+                for (int i = 0; i < targets.Count; i++)
+                    if (DeathEffectTargets.Hit(src, this, targets[i], effects, type) > 0f) hit = true;
+                return hit;
+            }
+            finally { DeathEffectTargets.Return(scratch); }
         }
     }
 }

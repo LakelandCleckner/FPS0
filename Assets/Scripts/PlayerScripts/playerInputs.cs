@@ -211,6 +211,36 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""Interact"",
+                    ""type"": ""Button"",
+                    ""id"": ""45507e01-abe6-4fbe-87da-96a86fb8c82e"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""ResetDummy"",
+                    ""type"": ""Button"",
+                    ""id"": ""05061525-9904-47ad-a4dd-7bb902ad7e7d"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""DummyResist"",
+                    ""type"": ""Button"",
+                    ""id"": ""434efe56-8609-45eb-9649-368b732aad49"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -486,6 +516,72 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""groups"": "";Default"",
                     ""action"": ""Slot3"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""8a7b58a6-6cd1-4172-aa9e-e94f13429fbb"",
+                    ""path"": ""<Keyboard>/f"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""Interact"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""944ca28d-a25d-418e-bada-2c93f89a9a70"",
+                    ""path"": ""<Gamepad>/buttonEast"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""Interact"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""82376882-f2ab-4e92-a129-f890a3b809e2"",
+                    ""path"": ""<Keyboard>/backspace"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""ResetDummy"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""e7c83096-dfdc-47a9-a02e-917c7fea01ab"",
+                    ""path"": ""<Gamepad>/dpad/down"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""ResetDummy"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""8ea87567-13d7-4299-a242-608249c3f514"",
+                    ""path"": ""<Keyboard>/t"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""DummyResist"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""12069f89-89f3-47bc-a44d-e336690b81b7"",
+                    ""path"": ""<Gamepad>/dpad/up"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""DummyResist"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
                 }
@@ -1366,6 +1462,76 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""name"": ""TierDown"",
                     ""type"": ""Button"",
                     ""id"": ""e89c51be-bbfd-4571-abf7-1e830cf17f99"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StartRun"",
+                    ""type"": ""Button"",
+                    ""id"": ""38a1b286-d4a7-47be-9138-131920598e47"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""GrantCurrency"",
+                    ""type"": ""Button"",
+                    ""id"": ""0223e99b-1fe3-40f0-acc2-3b4db6cdd60f"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StressSpawn50"",
+                    ""type"": ""Button"",
+                    ""id"": ""f2816c4e-b830-4bce-a4ee-2259331d0d51"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StressSpawn100"",
+                    ""type"": ""Button"",
+                    ""id"": ""a51c58ef-6e03-4cda-98c6-55e4712b0ce4"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StressSpawn200"",
+                    ""type"": ""Button"",
+                    ""id"": ""57a9412d-986d-4440-a6c8-942ddcad82a9"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StressClear"",
+                    ""type"": ""Button"",
+                    ""id"": ""137617ec-9494-4473-8af3-5a63d14402c7"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""StressTopUp"",
+                    ""type"": ""Button"",
+                    ""id"": ""091a91f6-f903-41ed-a6f0-aaa9ee83109f"",
                     ""expectedControlType"": """",
                     ""processors"": """",
                     ""interactions"": """",
@@ -2803,6 +2969,292 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
                     ""action"": ""TierDown"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt"",
+                    ""id"": ""4f18b389-6a6d-4d46-be73-82278d9618a0"",
+                    ""path"": ""OneModifier"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier"",
+                    ""id"": ""dc84d1a7-1baf-479d-8684-5826d3fc0bfc"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""1c8bb568-60a1-466f-a892-18c0ac4f227e"",
+                    ""path"": ""<Keyboard>/p"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StartRun"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt"",
+                    ""id"": ""1461dbdc-9039-48c4-88a2-d08c5eced4dd"",
+                    ""path"": ""OneModifier"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier"",
+                    ""id"": ""8aeb1efd-389f-4bba-9218-5d2c459b48bc"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""a77e731d-8327-4e9a-905a-32d1a70c67ed"",
+                    ""path"": ""<Keyboard>/g"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""GrantCurrency"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt+Shift"",
+                    ""id"": ""9f2e86f7-5286-4877-ae91-02bcb871cf78"",
+                    ""path"": ""TwoModifiers"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StressSpawn50"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier1"",
+                    ""id"": ""33ae3c52-a8c3-4dd0-8e06-1ed487122b97"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn50"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""modifier2"",
+                    ""id"": ""b5c3b675-400a-4bb1-8bbb-739f5c0b4bda"",
+                    ""path"": ""<Keyboard>/shift"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn50"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""25b4556c-273f-4ad9-82c0-b59cbec33759"",
+                    ""path"": ""<Keyboard>/z"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn50"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt+Shift"",
+                    ""id"": ""96011246-82f9-4619-8471-f0ec42397786"",
+                    ""path"": ""TwoModifiers"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StressSpawn100"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier1"",
+                    ""id"": ""9ffda5ef-473c-40a2-b521-a7c6ab5f68e5"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn100"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""modifier2"",
+                    ""id"": ""b33b217e-b4b3-45b8-80aa-62e831270e27"",
+                    ""path"": ""<Keyboard>/shift"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn100"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""3f396602-af14-4821-8944-248e36845d51"",
+                    ""path"": ""<Keyboard>/x"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn100"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt+Shift"",
+                    ""id"": ""61170b79-9fee-4a7c-b85a-e4f8cbbb716d"",
+                    ""path"": ""TwoModifiers"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StressSpawn200"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier1"",
+                    ""id"": ""1afa9428-7553-4a02-8872-20e18824e077"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn200"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""modifier2"",
+                    ""id"": ""f09863bc-73b1-4709-b743-d7ded52c14eb"",
+                    ""path"": ""<Keyboard>/shift"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn200"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""5efaf2de-2e04-4732-83dc-6db997b0d1d9"",
+                    ""path"": ""<Keyboard>/c"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressSpawn200"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt+Shift"",
+                    ""id"": ""ec0863ed-5c57-4d9e-904f-c1d5aa208187"",
+                    ""path"": ""TwoModifiers"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StressClear"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier1"",
+                    ""id"": ""f239d2e7-2c0c-42b5-ae0e-7d7a9f97f525"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressClear"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""modifier2"",
+                    ""id"": ""e3cacae9-5029-4a61-9a46-ca279559f78f"",
+                    ""path"": ""<Keyboard>/shift"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressClear"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""d184cfbd-e98c-4372-9738-07bc4cdbb6c4"",
+                    ""path"": ""<Keyboard>/m"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressClear"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""Alt+Shift"",
+                    ""id"": ""66f88ddc-3460-42d8-8505-200a8f7df1e9"",
+                    ""path"": ""TwoModifiers"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""StressTopUp"",
+                    ""isComposite"": true,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": ""modifier1"",
+                    ""id"": ""d20ad45d-2d69-4362-ab71-0ecf5ab9aba5"",
+                    ""path"": ""<Keyboard>/alt"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressTopUp"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""modifier2"",
+                    ""id"": ""86fde424-5eb2-4721-8386-e1729cf0decf"",
+                    ""path"": ""<Keyboard>/shift"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressTopUp"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
+                },
+                {
+                    ""name"": ""binding"",
+                    ""id"": ""4c9e67a7-060c-4762-9990-5419533672cd"",
+                    ""path"": ""<Keyboard>/u"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": "";Default"",
+                    ""action"": ""StressTopUp"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": true
                 }
             ]
         }
@@ -2829,6 +3281,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         m_Player_Slot1 = m_Player.FindAction("Slot1", throwIfNotFound: true);
         m_Player_Slot2 = m_Player.FindAction("Slot2", throwIfNotFound: true);
         m_Player_Slot3 = m_Player.FindAction("Slot3", throwIfNotFound: true);
+        m_Player_Interact = m_Player.FindAction("Interact", throwIfNotFound: true);
+        m_Player_ResetDummy = m_Player.FindAction("ResetDummy", throwIfNotFound: true);
+        m_Player_DummyResist = m_Player.FindAction("DummyResist", throwIfNotFound: true);
         // UI
         m_UI = asset.FindActionMap("UI", throwIfNotFound: true);
         m_UI_Navigate = m_UI.FindAction("Navigate", throwIfNotFound: true);
@@ -2887,6 +3342,13 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         m_Debug_ItemLevelDown = m_Debug.FindAction("ItemLevelDown", throwIfNotFound: true);
         m_Debug_TierUp = m_Debug.FindAction("TierUp", throwIfNotFound: true);
         m_Debug_TierDown = m_Debug.FindAction("TierDown", throwIfNotFound: true);
+        m_Debug_StartRun = m_Debug.FindAction("StartRun", throwIfNotFound: true);
+        m_Debug_GrantCurrency = m_Debug.FindAction("GrantCurrency", throwIfNotFound: true);
+        m_Debug_StressSpawn50 = m_Debug.FindAction("StressSpawn50", throwIfNotFound: true);
+        m_Debug_StressSpawn100 = m_Debug.FindAction("StressSpawn100", throwIfNotFound: true);
+        m_Debug_StressSpawn200 = m_Debug.FindAction("StressSpawn200", throwIfNotFound: true);
+        m_Debug_StressClear = m_Debug.FindAction("StressClear", throwIfNotFound: true);
+        m_Debug_StressTopUp = m_Debug.FindAction("StressTopUp", throwIfNotFound: true);
     }
 
     ~@PlayerInputs()
@@ -2982,6 +3444,9 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
     private readonly InputAction m_Player_Slot1;
     private readonly InputAction m_Player_Slot2;
     private readonly InputAction m_Player_Slot3;
+    private readonly InputAction m_Player_Interact;
+    private readonly InputAction m_Player_ResetDummy;
+    private readonly InputAction m_Player_DummyResist;
     /// <summary>
     /// Provides access to input actions defined in input action map "Player".
     /// </summary>
@@ -3041,6 +3506,18 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Player/Slot3".
         /// </summary>
         public InputAction @Slot3 => m_Wrapper.m_Player_Slot3;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/Interact".
+        /// </summary>
+        public InputAction @Interact => m_Wrapper.m_Player_Interact;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/ResetDummy".
+        /// </summary>
+        public InputAction @ResetDummy => m_Wrapper.m_Player_ResetDummy;
+        /// <summary>
+        /// Provides access to the underlying input action "Player/DummyResist".
+        /// </summary>
+        public InputAction @DummyResist => m_Wrapper.m_Player_DummyResist;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -3103,6 +3580,15 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @Slot3.started += instance.OnSlot3;
             @Slot3.performed += instance.OnSlot3;
             @Slot3.canceled += instance.OnSlot3;
+            @Interact.started += instance.OnInteract;
+            @Interact.performed += instance.OnInteract;
+            @Interact.canceled += instance.OnInteract;
+            @ResetDummy.started += instance.OnResetDummy;
+            @ResetDummy.performed += instance.OnResetDummy;
+            @ResetDummy.canceled += instance.OnResetDummy;
+            @DummyResist.started += instance.OnDummyResist;
+            @DummyResist.performed += instance.OnDummyResist;
+            @DummyResist.canceled += instance.OnDummyResist;
         }
 
         /// <summary>
@@ -3150,6 +3636,15 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @Slot3.started -= instance.OnSlot3;
             @Slot3.performed -= instance.OnSlot3;
             @Slot3.canceled -= instance.OnSlot3;
+            @Interact.started -= instance.OnInteract;
+            @Interact.performed -= instance.OnInteract;
+            @Interact.canceled -= instance.OnInteract;
+            @ResetDummy.started -= instance.OnResetDummy;
+            @ResetDummy.performed -= instance.OnResetDummy;
+            @ResetDummy.canceled -= instance.OnResetDummy;
+            @DummyResist.started -= instance.OnDummyResist;
+            @DummyResist.performed -= instance.OnDummyResist;
+            @DummyResist.canceled -= instance.OnDummyResist;
         }
 
         /// <summary>
@@ -3549,6 +4044,13 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
     private readonly InputAction m_Debug_ItemLevelDown;
     private readonly InputAction m_Debug_TierUp;
     private readonly InputAction m_Debug_TierDown;
+    private readonly InputAction m_Debug_StartRun;
+    private readonly InputAction m_Debug_GrantCurrency;
+    private readonly InputAction m_Debug_StressSpawn50;
+    private readonly InputAction m_Debug_StressSpawn100;
+    private readonly InputAction m_Debug_StressSpawn200;
+    private readonly InputAction m_Debug_StressClear;
+    private readonly InputAction m_Debug_StressTopUp;
     /// <summary>
     /// Provides access to input actions defined in input action map "Debug".
     /// </summary>
@@ -3713,6 +4215,34 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @TierDown => m_Wrapper.m_Debug_TierDown;
         /// <summary>
+        /// Provides access to the underlying input action "Debug/StartRun".
+        /// </summary>
+        public InputAction @StartRun => m_Wrapper.m_Debug_StartRun;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/GrantCurrency".
+        /// </summary>
+        public InputAction @GrantCurrency => m_Wrapper.m_Debug_GrantCurrency;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/StressSpawn50".
+        /// </summary>
+        public InputAction @StressSpawn50 => m_Wrapper.m_Debug_StressSpawn50;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/StressSpawn100".
+        /// </summary>
+        public InputAction @StressSpawn100 => m_Wrapper.m_Debug_StressSpawn100;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/StressSpawn200".
+        /// </summary>
+        public InputAction @StressSpawn200 => m_Wrapper.m_Debug_StressSpawn200;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/StressClear".
+        /// </summary>
+        public InputAction @StressClear => m_Wrapper.m_Debug_StressClear;
+        /// <summary>
+        /// Provides access to the underlying input action "Debug/StressTopUp".
+        /// </summary>
+        public InputAction @StressTopUp => m_Wrapper.m_Debug_StressTopUp;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_Debug; }
@@ -3852,6 +4382,27 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @TierDown.started += instance.OnTierDown;
             @TierDown.performed += instance.OnTierDown;
             @TierDown.canceled += instance.OnTierDown;
+            @StartRun.started += instance.OnStartRun;
+            @StartRun.performed += instance.OnStartRun;
+            @StartRun.canceled += instance.OnStartRun;
+            @GrantCurrency.started += instance.OnGrantCurrency;
+            @GrantCurrency.performed += instance.OnGrantCurrency;
+            @GrantCurrency.canceled += instance.OnGrantCurrency;
+            @StressSpawn50.started += instance.OnStressSpawn50;
+            @StressSpawn50.performed += instance.OnStressSpawn50;
+            @StressSpawn50.canceled += instance.OnStressSpawn50;
+            @StressSpawn100.started += instance.OnStressSpawn100;
+            @StressSpawn100.performed += instance.OnStressSpawn100;
+            @StressSpawn100.canceled += instance.OnStressSpawn100;
+            @StressSpawn200.started += instance.OnStressSpawn200;
+            @StressSpawn200.performed += instance.OnStressSpawn200;
+            @StressSpawn200.canceled += instance.OnStressSpawn200;
+            @StressClear.started += instance.OnStressClear;
+            @StressClear.performed += instance.OnStressClear;
+            @StressClear.canceled += instance.OnStressClear;
+            @StressTopUp.started += instance.OnStressTopUp;
+            @StressTopUp.performed += instance.OnStressTopUp;
+            @StressTopUp.canceled += instance.OnStressTopUp;
         }
 
         /// <summary>
@@ -3977,6 +4528,27 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
             @TierDown.started -= instance.OnTierDown;
             @TierDown.performed -= instance.OnTierDown;
             @TierDown.canceled -= instance.OnTierDown;
+            @StartRun.started -= instance.OnStartRun;
+            @StartRun.performed -= instance.OnStartRun;
+            @StartRun.canceled -= instance.OnStartRun;
+            @GrantCurrency.started -= instance.OnGrantCurrency;
+            @GrantCurrency.performed -= instance.OnGrantCurrency;
+            @GrantCurrency.canceled -= instance.OnGrantCurrency;
+            @StressSpawn50.started -= instance.OnStressSpawn50;
+            @StressSpawn50.performed -= instance.OnStressSpawn50;
+            @StressSpawn50.canceled -= instance.OnStressSpawn50;
+            @StressSpawn100.started -= instance.OnStressSpawn100;
+            @StressSpawn100.performed -= instance.OnStressSpawn100;
+            @StressSpawn100.canceled -= instance.OnStressSpawn100;
+            @StressSpawn200.started -= instance.OnStressSpawn200;
+            @StressSpawn200.performed -= instance.OnStressSpawn200;
+            @StressSpawn200.canceled -= instance.OnStressSpawn200;
+            @StressClear.started -= instance.OnStressClear;
+            @StressClear.performed -= instance.OnStressClear;
+            @StressClear.canceled -= instance.OnStressClear;
+            @StressTopUp.started -= instance.OnStressTopUp;
+            @StressTopUp.performed -= instance.OnStressTopUp;
+            @StressTopUp.canceled -= instance.OnStressTopUp;
         }
 
         /// <summary>
@@ -4114,6 +4686,27 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnSlot3(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Interact" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnInteract(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "ResetDummy" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnResetDummy(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "DummyResist" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnDummyResist(InputAction.CallbackContext context);
     }
     /// <summary>
     /// Interface to implement callback methods for all input action callbacks associated with input actions defined by "UI" which allows adding and removing callbacks.
@@ -4502,5 +5095,54 @@ public partial class @PlayerInputs: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnTierDown(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StartRun" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStartRun(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "GrantCurrency" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGrantCurrency(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StressSpawn50" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStressSpawn50(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StressSpawn100" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStressSpawn100(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StressSpawn200" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStressSpawn200(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StressClear" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStressClear(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "StressTopUp" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnStressTopUp(InputAction.CallbackContext context);
     }
 }

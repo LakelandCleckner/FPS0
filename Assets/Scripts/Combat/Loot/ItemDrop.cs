@@ -1,5 +1,6 @@
 using UnityEngine;
 using Combat.Armor;
+using Combat.Loading;
 using Combat.Loadout;
 using Combat.Perks;
 using Combat.UI;
@@ -8,7 +9,7 @@ using Combat.Weapons;
 namespace Combat.Loot
 {
     // A rolled item lying in the world. Walk over it to take it: carried if there's room, else the vault.
-    public class ItemDrop : MonoBehaviour
+    public class ItemDrop : MonoBehaviour, IWarmupSource
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -36,14 +37,25 @@ namespace Combat.Loot
         // Fired on pickup: the receiving inventory, the item, and whether it went to the vault.
         public static event System.Action<PlayerInventory, object, bool> Collected;
 
+        // Drops lying in the world right now
+        public static int LiveCount { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => LiveCount = 0;
+
         private WeaponInstance weapon;
         private ArmorInstance armor;
+        private Collider trigger;
         private Vector3 visualBase;
         private float phase;
         private bool taken;
 
         public WeaponInstance Weapon => weapon;
         public ArmorInstance Armor => armor;
+        // The rolled weapon or armor piece this drop holds this life
+        public object Item => weapon != null ? (object)weapon : armor;
+        // In the world and not yet taken
+        public bool OnFloor => isActiveAndEnabled && !taken;
         public Rarity Rarity => weapon != null ? weapon.Rarity : armor != null ? armor.Rarity : Rarity.Common;
 
         public string Label
@@ -59,10 +71,28 @@ namespace Combat.Loot
         public void Init(WeaponInstance item) { weapon = item; armor = null; Tint(); }
         public void Init(ArmorInstance item) { armor = item; weapon = null; Tint(); }
 
+        public void AddWarmup(WarmupPlan plan) => plan.AddClip(pickupClip);
+
         private void Awake()
         {
             if (visual != null) visualBase = visual.localPosition;
+            trigger = GetComponent<Collider>();
+        }
+
+        // Pooled: every life starts untaken with its trigger on
+        private void OnEnable()
+        {
+            LiveCount++;
+            taken = false;
+            if (trigger != null) trigger.enabled = true;
             phase = Random.value * Mathf.PI * 2f;
+        }
+
+        private void OnDisable()
+        {
+            LiveCount--;
+            weapon = null;
+            armor = null;
         }
 
         private void Update()
@@ -106,24 +136,31 @@ namespace Combat.Loot
         private void TryCollect(Collider other)
         {
             if (taken || !other.CompareTag("Player")) return;
+            Collect(other);
+        }
 
-            var inventory = Find<PlayerInventory>(other);
+        // Gives the item to the player as a pickup would; false if there's no room.
+        public bool Collect(Component player)
+        {
+            if (taken || player == null) return false;
+
+            var inventory = Find<PlayerInventory>(player);
             var vault = inventory != null ? inventory.GetComponent<PlayerVault>() : null;
-            if (vault == null) vault = Find<PlayerVault>(other);
+            if (vault == null) vault = Find<PlayerVault>(player);
 
             string where = Give(inventory, vault);
-            if (where == null) return;
+            if (where == null) return false;
 
             taken = true;
-            var col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
+            if (trigger != null) trigger.enabled = false;
 
-            var playerAudio = Find<PlayerAudio>(other);
+            var playerAudio = Find<PlayerAudio>(player);
             if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
 
             Debug.Log($"[Loot] {Label} ({Rarity}) -> {where}");
-            Collected?.Invoke(inventory, weapon != null ? (object)weapon : armor, where == "vault");
-            Destroy(gameObject);
+            Collected?.Invoke(inventory, Item, where == "vault");
+            PickupPool.Release(this);
+            return true;
         }
 
         // Where the item went, or null if it couldn't be taken.
@@ -144,7 +181,7 @@ namespace Combat.Loot
 
         private static string Name(string display, string asset) => string.IsNullOrWhiteSpace(display) ? asset : display;
 
-        private static T Find<T>(Collider other) where T : Component
+        private static T Find<T>(Component other) where T : Component
         {
             var c = other.GetComponentInParent<T>();
             return c != null ? c : other.GetComponentInChildren<T>();

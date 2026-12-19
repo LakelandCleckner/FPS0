@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using Combat.AI.Goap;
 using Combat.Enemies;
+using Combat.Loading;
 using Combat.Spawning;
 
 namespace Combat.AI
@@ -45,7 +46,6 @@ namespace Combat.AI
 
         // Any brain's decision, for listeners that don't hold a reference (overlay, barks).
         public static event Action<EnemyBrain, EnemyDecision> AnyDecided;
-        private static event Action<EnemyBrain> AnyDied;
         // Any enemy died (encounters count their waves down with it)
         public static event Action<EnemyBrain> Killed;
 
@@ -231,9 +231,9 @@ namespace Combat.AI
         private void OnEnable()
         {
             Active.Add(this);
+            PoolStats.SetEnemies(Active.Count);
             perception.Changed += HandlePerceptionChanged;
             perception.Contact += HandleContact;
-            AnyDied += HandleAllyDied;
             if (definition != null) definition.Applied += HandleDefinitionApplied;
             if (health != null) { health.OnDeath += HandleDeath; health.HealthChanged += HandleHealthChanged; }
             if (ranged != null) ranged.Flinched += HandleFlinched;
@@ -243,9 +243,9 @@ namespace Combat.AI
         {
             int i = Active.IndexOf(this);
             if (i >= 0) { Active[i] = Active[Active.Count - 1]; Active.RemoveAt(Active.Count - 1); }
+            PoolStats.SetEnemies(Active.Count);
             perception.Changed -= HandlePerceptionChanged;
             perception.Contact -= HandleContact;
-            AnyDied -= HandleAllyDied;
             if (definition != null) definition.Applied -= HandleDefinitionApplied;
             if (health != null) { health.OnDeath -= HandleDeath; health.HealthChanged -= HandleHealthChanged; }
             if (ranged != null) ranged.Flinched -= HandleFlinched;
@@ -338,6 +338,7 @@ namespace Combat.AI
 
         private void Update()
         {
+            using var marker = AIProfiling.Brain.Auto();
             UpdateShield();
             if (Profile == null) return;
             UpdateDefensiveness(Time.deltaTime);
@@ -559,8 +560,8 @@ namespace Combat.AI
             if (ranged != null) ranged.ResetAim();
             Raise(EnemyDecision.TakingCover);
             if (hasFiringPoint) ClearFiringPoint();
-            // Switch plans now unless a burst is going; the shoot action resolves after it
-            if (!had && (ranged == null || ranged.CurrentPhase != EnemyRangedAttack.Phase.Bursting)) Replan();
+            // A burst pins the plan; the request waits for it to end
+            Replan();
         }
 
         private void ClearCombatCover()
@@ -668,6 +669,7 @@ namespace Combat.AI
             if (ranged != null) ranged.ResetAim();
             if (!valid) Raise(EnemyDecision.Advancing);
             else if (hadPoint) Raise(EnemyDecision.Repositioning);
+            Replan();
         }
 
         private void ClearFiringPoint()
@@ -801,7 +803,8 @@ namespace Combat.AI
         private void HandleDeath()
         {
             ReleaseToken();
-            AnyDied?.Invoke(this);
+            // Straight over the list: an event with every enemy subscribed copies its subscribers on each death and spawn
+            for (int i = 0; i < Active.Count; i++) Active[i].HandleAllyDied(this);
             Killed?.Invoke(this);
             if (Squad != null) Squad.MemberDied(this);
             LeaveSquad();

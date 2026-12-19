@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Loading;
 using Combat.Stats;
 
 namespace Combat.Hazards
@@ -18,7 +19,7 @@ namespace Combat.Hazards
         [Tooltip("Seconds to grow to full size.")]
         public float growTime = 0.3f;
         [Tooltip("What the pool settles onto.")]
-        public LayerMask groundLayers = ~((1 << 7) | (1 << 8));
+        public LayerMask groundLayers = ~((1 << 7) | (1 << 8) | (1 << 11));
         [Tooltip("Colour comes from the damage type; this sets how see-through it is.")]
         [Range(0f, 1f)] public float opacity = 0.45f;
         [Tooltip("Used when there's no damage type.")]
@@ -47,6 +48,37 @@ namespace Combat.Hazards
         private const float PulseTime = 0.2f;
 
         private static readonly Stack<HazardPool> free = new Stack<HazardPool>();
+        private static PoolStat stat;
+        private static PoolStat Stat => stat ??= PoolStats.Add("Death effects", "Ground pools");
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            free.Clear();
+            stat = null;
+        }
+
+        // Free pools ready to hand out
+        public static int FreeCount => free.Count;
+
+        // Makes one free pool ahead of time
+        public static void AddFree()
+        {
+            var p = Create();
+            p.gameObject.SetActive(false);
+            free.Push(p);
+        }
+
+        // Kept across scene loads so a warmed pool survives into the next scene
+        private static HazardPool Create()
+        {
+            var p = new GameObject("HazardPool").AddComponent<HazardPool>();
+            DontDestroyOnLoad(p.gameObject);
+            p.block = new MaterialPropertyBlock();
+            p.disc = HazardTargets.MakeShape(PrimitiveType.Cylinder, "Disc", p.transform);
+            Stat.Made();
+            return p;
+        }
 
         private HazardPoolSpec spec;
         private HazardTick tick;
@@ -76,12 +108,9 @@ namespace Combat.Hazards
 
             HazardPool p = null;
             while (free.Count > 0 && p == null) p = free.Pop();
-            if (p == null)
-            {
-                p = new GameObject("HazardPool").AddComponent<HazardPool>();
-                p.block = new MaterialPropertyBlock();
-                p.disc = HazardTargets.MakeShape(PrimitiveType.Cylinder, "Disc", p.transform);
-            }
+            bool created = p == null;
+            if (created) p = Create();
+            Stat.Out(created);
 
             // Sits on the ground under the spawn point.
             if (Physics.Raycast(at + Vector3.up, Vector3.down, out var hit, GroundProbe, spec.groundLayers, QueryTriggerInteraction.Ignore))
@@ -119,6 +148,7 @@ namespace Combat.Hazards
                 exclude = null;
                 gameObject.SetActive(false);
                 free.Push(this);
+                Stat.In();
                 return;
             }
 

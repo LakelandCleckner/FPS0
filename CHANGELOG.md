@@ -8,6 +8,120 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Housekeeping c
 
 ---
 
+## [0.0.21] - 2026-12-01 to 2026-12-03
+
+Saving, the hub with its target dummy, and rarity that grows with tier.
+
+### Added
+- `SaveRegistrySO`: weapons, armor, perks, affixes, armor slots, ammo pools, archetypes, XP types and attributes looked up by stable id, with validation for empty entries, missing ids and duplicate ids; rebuilt before each player build.
+- `SaveData`: player level, XP and points, attributes, mastery by archetype, loadout, carried items and ammo, vault, highest cleared, and orphan lists for items that don't load. Items keep uid, definition, rarity by name, item level and XP, perks by column, affixes with the greater flag, magazine and reserves.
+- Exact-restore constructors on `WeaponInstance` and `ArmorInstance` (no rolling); `ItemSaves` converts items to save data and back.
+- `SaveManager`: loads the active slot in Awake so saved items fill the loadout before the starting loadout is built; autosaves 3 s after pickups, loadout, inventory, vault, level, mastery and attribute changes; saves at once on clears, run ends and quit. Unresolved items are kept as orphans and return to the vault once their assets exist; an unreadable slot turns autosave off.
+- `SaveFiles`: `slot_N.json` per slot with a `.bak`, writes through a temp file, falls back to the backup, remembers the active slot.
+- Save Lab (FPS0 › Save): slot list with summaries, new, set active, copy, delete and Reset profile; selected slot contents and raw JSON; live save and load; registry rebuild and check; round-trip test. Setup Save creates and fills the registry.
+- Hub scene (Setup Hub, from Dungeon without enemies or run parts) with Hub and Dungeon in Build Settings.
+- Player/Interact action (F, gamepad East); `Interactable`, `Interactor` (3 m camera ray) and the HUD interact prompt.
+- `SceneLoader`: fades to black, saves, then loads; a failed save cancels the load. `RunLaunch` carries the chosen tier from the Hub to the Dungeon.
+- `RunReturn`: a run launched from the Hub returns through the exit, or 3 s after a fail; runs started in the Dungeon stay there.
+- Run Stone and `TierPicker`: unlocked tiers newest first with enemy health and damage change, drop item levels and a rarity line (best enemy rarity, odds per rarity, the chest's chance at its best rarity); Start, Submit or double-click launches; mouse, keyboard and gamepad navigation.
+- `TargetDummy`: enemy body with AI, movement, attacks and loot off; 5000 max health, never dies, refills 3 s after the last damage. Player/ResetDummy (Backspace, D-pad Down) clears the session; Player/DummyResist (T, D-pad Up) cycles resistance presets: None, each archetype, or Custom.
+- `DummySession` and `TargetDummyPanel`: health, DPS, totals, hits, accuracy, crit and precision, damage by source and type, the last direct hit with its formula multipliers, active statuses with tick damage, recent hits, time to kill per archetype at the next tier, and damage per weapon.
+- `CombatantHealth.CannotDie`, `MaxHealthOverride` and `DamageTaken` event; `StatusReceiver.GetActive`; `CombatantStats.TryGetBase`.
+- `LootProgressionSO`: a rarity band per rarity (unlock, peak from, peak to, gone by, peak weight). Defaults: Common leads T1-9, Uncommon T10-18, Rare T19-29, Legendary from T30; Mythic up to 20%.
+- `LootTableSO`: band multipliers per rarity and a best rarity boost; banded tables roll band weight times multiplier, tables without bands keep their flat weights. `RunSettingsSO.enemyLoot` for the tier picker preview.
+- Progression Lab: Loot tab (Enemy and Chest picks, band editor with undo, odds by tier T1-T50 with a Most common column, simulate N drops at a tier with the Mythic fallback) and a Hub section in the Runs tab (Go to Hub, Go to Dungeon, Launch tier N, dummy readout and resist preset).
+
+### Changed
+- New profiles start from a fixed Common kit: Dueler390 and Plinker 300 at item level 1, no armor, nothing carried. `StartingLoadoutSO` has one rarity field.
+- Drop rarity follows the tier bands on LootTable_Default and RunChestLoot.
+- The reward chest rolls the enemy bands at the run tier with the best rarity x1.5, in place of its own no-Commons odds.
+- Mythic rolls with no Mythic items fall back to the best unlocked rarity up to Legendary.
+- `RunManager` starts a launched tier one frame after Start, has an unlock check, and never starts runs in a scene without run rooms.
+- `WeaponEventBridge` is empty; `WeaponFireController` publishes ShotFired and DryFire itself.
+
+### Fixed
+- ShotFired and DryFire reached the bus twice per shot, so shot-counting perks and per-shot charges counted double.
+
+### Removed
+- `StartingLoadoutSO` random fill, weapon and armor pools, random carried counts, rarity weights and Fill Pools From Project.
+
+## [0.0.20] - 2026-11-28 to 2026-12-01
+
+XP and levels, and timed push runs with bosses and rewards.
+
+### Added
+- `XpTypeSO` (level curve with growth and ramp, optional cap, kill share, bonus stat), `XpTrack` and `XpSettingsSO` (kill XP by rank and tier, item tier gap rule, points per level, soft cap).
+- `PlayerXp`: kill XP once per enemy death; each level up to the soft cap (100) banks 5 attribute points and 1 talent point, then non-combat points.
+- `GearXp`: item XP for the killing gun and every equipped armor piece, scaled by the tier gap, and mastery XP for the gun's archetype. Item level-ups rebuild weapon stats and re-register perks and affixes.
+- Attribute points spent and refunded from the Character tab (+/-, Shift for 10, cap 200 per attribute), with a free Respec.
+- HUD XP bar; level-up, item level-up and mastery level-up messages in the pickup toast stack; item XP progress in the item detail.
+- Progression Lab XP tab: kill XP settings and XP type curves with a per-level table, kill XP simulation, play-mode readout.
+- `RunSettingsSO` and `RunManager`: tier up to highest cleared + 1, 600 s timer, progress per kill by rank (target 150), boss, clear and fail states with events.
+- `RunRooms`: endless rooms built ahead and removed behind, joined by walled corridors; room budget grows +3% per tier, capped at x3. Room generator gained a north exit, budget override and corridor walls; `Encounter.DespawnAll`.
+- Boss room: a full bar turns the next room into a sealed boss room that spawns a boss from the run's list with the Boss tier layer (health x20, melee damage x3, scale x1.8); boss health bar along the top of the HUD.
+- `PlayerRespawn`: deaths cost 30 s (60 s at the boss), clear statuses, lock input for a delay, then respawn at the room entrance with short invulnerability; the boss heals to full on a player death. `CombatantHealth.Invulnerable` and `Revive`, gameplay input locks, `PlayerMovement.ResetVelocity`.
+- `RunHud`: tier, countdown and progress bar during a run; run messages through the pickup toast.
+- `RunRewards`, `RunChest` and `RunExit`: clear XP on the boss kill (30 Minor kills at the tier, +25% deathless), a chest dropping 3 items (+1 deathless) and an exit that ends the run and collects leftovers. RunChestLoot table.
+- Progression Lab Runs tab: settings, rewards preview at a tier and live run controls. Alt+P starts the next tier or takes the exit of a cleared run.
+- Setup XP and Setup Runs (Dungeon scene copied from EncounterTest, Boss tier layer, boss list, chest table).
+
+### Changed
+- Player base max health 100 (was 2600); enemy melee damage 10 (was 80); Rifleman bullets 5 (was 10), Pistoler 7 (was 14).
+- Clearing a run no longer ends it; the run ends when the player takes the exit.
+- Run teleports place the player's feet on the floor and drop momentum.
+
+### Fixed
+- Corpses re-applied their definition on a tier change and got their shields back.
+- Pooled enemies refilled health before applying their new definition, spawning below full for their rank.
+- Bosses spawning off the NavMesh move to the nearest point near the room centre, with a warning.
+
+## [0.0.19] - 2026-11-25 to 2026-11-27
+
+Item level, tier scaling and affixes.
+
+### Added
+- `ItemScalingSO` (+6% weapon damage per item level, cap 100); item level and item XP on weapon and armor instances; item level on tiles and the detail panel; Alt+Ctrl+[ / ] change the held weapon's item level (Shift for 10).
+- `Tier` and `TierScalingSO` (+8% enemy health and damage per tier); `tier_damage` stat and a Tier layer in the enemy damage formula; live enemies rescale on tier change; Alt+Ctrl+PageUp / PageDown change the tier (Shift for 10).
+- Loot table tier: drops roll item level tier - 2 to tier, rarer drops toward the top; tier 0 follows the current tier.
+- `AffixSO` and `AffixLibrarySO`: stat lines with values by rarity or item level, eligibility by weapon type, archetype or armor slot, roll weights and greater rolls. Stat, Damage, Element and Defense groups roll into their own slots by rarity; item level affixes ramp to x10 at level 100; Mythic definitions use fixed affixes.
+- Weapon affixes (11 stat lines plus weapon, precision, crit chance and crit damage) and armor affixes (mobility, handling, reload, defense, resistances, per-type and global damage, crit, element damage).
+- Affixes in the weapon stat preview (Affixes layer) and detail panel (Stats, Damage, Element and Defense groups with Greater tags).
+- Affix Library window: edit affixes and roll settings, text import with round-trip, roll simulation, best roll per archetype and armor slot against stat caps.
+- Progression Lab: item and tier curves, tier by item level time-to-kill grid, enemy preview at a tier and rank, loot simulation, play-mode tier and item level controls.
+- Global Damage armor affix; vault search matches affix names; vault sort by item level; armor piece filter.
+- Setup Item Level, Setup Tier Scaling and Setup Affixes.
+
+### Changed
+- Weapon Barrel and Magazine columns and armor Stat columns removed; those bonuses roll as affixes (weapons seven perk columns, armor six). Ophidian Grip and Chunker Plating stay as unique armor intrinsics.
+- `global_damage` is a percent Pool stat feeding every bound weapon's weapon_damage additive pool (was a ScaledBase player stat).
+- Attributes no longer feed weapon stats (handling, ADS, range, aim assist, stability, recoil, magazine, reload, pellet spread); stagger and character feeds stay.
+- Inventory tiles stack name and item level at the bottom; the monogram centres between the rarity tag and the name.
+
+### Removed
+- Weapon and armor stat perks, their pools and the pools left empty by the migration.
+- One-time affix migration and setup menus.
+
+## [0.0.18] - 2026-11-22 to 2026-11-24
+
+Attributes and the damage formula.
+
+### Added
+- `AttributeSO` and `AttributeLibrarySO`: six attributes (Might, Precision, Finesse, Focus, Grit, Fortune) as player stats with element and archetype links and per-point feeds as live derived modifiers.
+- `PlayerAttributes`; Alt+Ctrl+6-0 select, add, remove, reset and dump attributes; Attributes group on the Character tab and an Attributes layer in the weapon stat preview and detail bars.
+- Derived modifiers can read a stat from another container (`StatModifier.SourceContainer`).
+- `DamageFormulaSO`: ordered damage layers with Direct, Tick and Chain masks, one asset for the player and one for enemies; stat layers read any attacker, source or target stat.
+- Element damage stats per damage type (base 1) and an Element Damage layer; Element Damage group on the Character tab.
+- Damage Formula Editor: both formulas side by side, reorderable layers, differences tinted, warnings and a hit preview that writes out the formula.
+- Setup Attributes and Setup Damage Formula, sharing a `BootstrapScenes` helper that updates every StatBootstrap scene.
+- Unity Smart Merge rules for scenes, prefabs and assets.
+
+### Changed
+- The damage chain is data: damage and status tick effects apply the resolver's formula, falling back to the default.
+- Hit-condition bonuses sum in one bucket with an optional multiplicative flag; status ticks take the condition layer.
+
+### Fixed
+- Stat versions are global stamps with an effective version over derived chains, fixing stale values through multi-step derivations.
+
 ## [0.0.17] - 2026-11-20 to 2026-11-22
 
 Status and shield VFX for every element, enemies composed from archetype plus layers, and the effects gallery.

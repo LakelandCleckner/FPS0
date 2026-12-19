@@ -12,12 +12,12 @@ namespace Combat.Status.EditorTools
         private const string MatDir = "Assets/Art/VFX/Status";
         private const string PrefabDir = "Assets/Prefabs/VFX/Status";
         private const string OverlayShader = "FPS0/StatusOverlay";
-        private const string SpikePath = "Assets/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
+        private const string SpikePath = "Assets/Imports/Kits/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
         private const string IceMatPath = "Assets/Art/VFX/Shields/IceCrystal.mat";
         private const string GritPath = "Assets/Prefabs/VFX/FractureGrit.prefab";
         private const float GritFloor = 0.3f;
-        private const string RockPath = "Assets/PixPlays/Components/Meshes/Objects/rock.prefab";
-        private const string RockTexPath = "Assets/PixPlays/Components/Textures/RockTextures/Rock_Diffuse.png";
+        private const string RockPath = "Assets/Imports/Kits/PixPlays/Components/Meshes/Objects/rock.prefab";
+        private const string RockTexPath = "Assets/Imports/Kits/PixPlays/Components/Textures/RockTextures/Rock_Diffuse.png";
         private static readonly Color Amber = new Color(1.4f, 0.85f, 0.35f, 1f);
         private const string Tag = "[StatusVfxSetup] ";
 
@@ -1003,7 +1003,7 @@ namespace Combat.Status.EditorTools
         }
 
         // Empty, or still a PixPlays placeholder.
-        private static bool Replaceable(Object o) => o == null || AssetDatabase.GetAssetPath(o).StartsWith("Assets/PixPlays");
+        private static bool Replaceable(Object o) => o == null || AssetDatabase.GetAssetPath(o).StartsWith("Assets/Imports/Kits/PixPlays");
 
         private static void Set(ref Material field, Material value)
         {

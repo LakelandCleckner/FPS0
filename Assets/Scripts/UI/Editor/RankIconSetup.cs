@@ -6,7 +6,7 @@ namespace Combat.UI.EditorTools
     // Imports the rank icons as sprites and assigns them to every UI style.
     public static class RankIconSetup
     {
-        private const string Folder = "Assets/Art/UI/RankIcons/";
+        private const string Folder = "Assets/Imports/Kits/FPS0/UI/RankIcons/";
         private static readonly string[] Ranks = { "Minor", "Major", "Elite", "Miniboss", "Boss" };
 
         [MenuItem("FPS0/Art/Setup Rank Icons")]

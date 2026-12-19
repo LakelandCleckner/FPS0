@@ -34,6 +34,16 @@ namespace Combat.Enemies
             Add(into, modifiers);
         }
 
+        // Any layer grants a shield
+        public bool HasShield => AnyShield(preset != null ? preset.modifiers : null) || AnyShield(modifiers);
+
+        private static bool AnyShield(List<EnemyModifierSO> layers)
+        {
+            if (layers == null) return false;
+            for (int i = 0; i < layers.Count; i++) if (layers[i] != null && layers[i].shield != null) return true;
+            return false;
+        }
+
         public EnemyRank Rank
         {
             get

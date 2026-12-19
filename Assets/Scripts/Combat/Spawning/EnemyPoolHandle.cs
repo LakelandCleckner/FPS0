@@ -9,6 +9,7 @@ namespace Combat.Spawning
     {
         public GameObject GameObject { get; }
         private readonly IPoolable[] poolables;
+        private readonly IPoolParked[] parked;
 
         public EnemyPoolHandle(GameObject go)
         {
@@ -16,6 +17,7 @@ namespace Combat.Spawning
             // includeInactive: true so components on disabled children (and the
             // inactive root itself) are still found — the instance is created inactive.
             poolables = go.GetComponentsInChildren<IPoolable>(true);
+            parked = go.GetComponentsInChildren<IPoolParked>(true);
         }
 
         public void InvokeSpawn()
@@ -28,6 +30,12 @@ namespace Combat.Spawning
         {
             for (int i = 0; i < poolables.Length; i++)
                 poolables[i].OnDespawn();
+        }
+
+        public void InvokeParked()
+        {
+            for (int i = 0; i < parked.Length; i++)
+                parked[i].OnParked();
         }
     }
 }

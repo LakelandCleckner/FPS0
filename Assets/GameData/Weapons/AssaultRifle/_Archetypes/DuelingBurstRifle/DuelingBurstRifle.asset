@@ -82,7 +82,7 @@ MonoBehaviour:
   interruptReadyFraction: 0.3
   magazineSize: 33
   reloadTime: 2.2
-  infiniteReserves: 0
+  infiniteReserves: 1
   handling: 50
   baseEquipTime: 0.6
   baseStowTime: 0.5

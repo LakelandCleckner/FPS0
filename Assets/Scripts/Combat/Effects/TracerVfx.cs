@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Loading;
 
 namespace Combat.Effects
 {
@@ -51,11 +52,45 @@ namespace Combat.Effects
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
+        // Most impact effects warmed per type; enough for the throttled rate over one lifetime
+        private const int MaxImpactPrewarm = 32;
+        // Types whose impact effects are already warmed this session
+        private static readonly HashSet<DamageTypeSO> warmed = new HashSet<DamageTypeSO>();
+        private PoolStat stat;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => instance = null;
+        private static void ResetStatics()
+        {
+            instance = null;
+            warmed.Clear();
+        }
+
+        // Makes the type's impact effects ahead of time, once per type, so the first shots don't instantiate
+        public static void Prewarm(DamageTypeSO type)
+        {
+            if (!Uses(type) || type.hitVfx == null || !Application.isPlaying || !warmed.Add(type)) return;
+            float interval = Mathf.Max(0.02f, type.hitVfxInterval);
+            int count = Mathf.Clamp(Mathf.CeilToInt(type.hitVfxLifetime / interval) + 1, 1, MaxImpactPrewarm);
+            VfxPool.Prewarm(type.hitVfx, type.color, count, type.colorizeVfx);
+        }
 
         // True when this type draws tracers; the tracer then owns the impact effect.
         public static bool Uses(DamageTypeSO type) => type != null && type.tracer && type.tracerSpeed > 0f;
+
+        // Free tracers, for the loading screen's warm-up
+        public static int FreeCount => instance != null ? instance.free.Count : 0;
+
+        // One more free tracer, with its round built when wanted
+        public static void AddFree(bool withRound)
+        {
+            var self = Instance;
+            var t = self.Create();
+            if (withRound) self.CreateRound(t);
+            self.free.Push(t);
+        }
+
+        // Parent for pooled trails, kept across scenes
+        internal static Transform Root => Instance.transform;
 
         private static TracerVfx Instance
         {
@@ -116,7 +151,9 @@ namespace Combat.Effects
 
         private Tracer Spawn(Vector3 from, Vector3 dir, DamageTypeSO type, RoundSO round)
         {
-            var t = free.Count > 0 ? free.Pop() : Create();
+            bool created = free.Count == 0;
+            var t = created ? Create() : free.Pop();
+            Stat.Out(created);
             t.Type = type;
             t.From = from;
             t.Dir = dir;
@@ -238,6 +275,7 @@ namespace Combat.Effects
                     live[i] = live[live.Count - 1];
                     live.RemoveAt(live.Count - 1);
                     free.Push(t);
+                    Stat.In();
                 }
             }
         }
@@ -349,11 +387,17 @@ namespace Combat.Effects
                           type.hitVfxScale, type.colorizeVfx);
         }
 
-        private Tracer Create() => new Tracer
+        private PoolStat Stat => stat ??= PoolStats.Add("Tracers", "Tracer lines");
+
+        private Tracer Create()
         {
-            Glow = Line("Glow"), Core = Line("Core"),
-            CoreGrad = new Gradient(), GlowGrad = new Gradient()
-        };
+            Stat.Made();
+            return new Tracer
+            {
+                Glow = Line("Glow"), Core = Line("Core"),
+                CoreGrad = new Gradient(), GlowGrad = new Gradient()
+            };
+        }
 
         private LineRenderer Line(string name)
         {

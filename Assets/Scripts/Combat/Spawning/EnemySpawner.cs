@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Loading;
 
 namespace Combat.Spawning
 {
@@ -8,7 +9,7 @@ namespace Combat.Spawning
     //   Spawn      - one enemy at an exact position; every other form is built on it.
     //   SpawnGroup - several of one definition scattered around a point, fighting as a squad.
     //   SpawnSquad - a mixed squad asset.
-    public class EnemySpawner : MonoBehaviour
+    public class EnemySpawner : MonoBehaviour, IWarmupSource
     {
         // A body to pool ahead of time: an archetype, or a hand-made variant.
         [System.Serializable]
@@ -18,7 +19,7 @@ namespace Combat.Spawning
             public EnemyVariantSO variant;
             [Tooltip("Used when Variant is empty.")]
             public EnemyArchetypeSO archetype;
-            [Tooltip("Instances created at scene start so first spawns don't hitch.")]
+            [Tooltip("Instances created at scene start so first spawns don't hitch. The body's Max Corpses is added on top, since corpses keep their instance.")]
             [Min(0)] public int prewarm;
         }
 
@@ -46,13 +47,62 @@ namespace Combat.Spawning
         // Prewarm after every Awake, so the scene's GOAP manager exists for new instances.
         private void Start()
         {
-            if (variants == null) return;
+            // The loading screen's warm-up makes these instead
+            if (variants == null || SceneWarmup.Pending) return;
             foreach (var v in variants)
             {
                 if (v.prewarm <= 0) continue;
-                var id = RegisterBody(new EnemySpawnDef(v.variant, v.archetype));
-                if (id != null) poolsById[id].Prewarm(v.prewarm);
+                var def = new EnemySpawnDef(v.variant, v.archetype);
+                var id = RegisterBody(def);
+                if (id != null) poolsById[id].Prewarm(v.prewarm + CorpseRoom(def), def.HasShield ? ReadyShield : null);
             }
+        }
+
+        public void AddWarmup(WarmupPlan plan)
+        {
+            if (variants == null) return;
+            foreach (var v in variants) plan.AddEnemy(new EnemySpawnDef(v.variant, v.archetype), v.prewarm);
+        }
+
+        // Tops this definition's body pool up to at least this many free instances.
+        public void Prewarm(EnemySpawnDef def, int free)
+        {
+            var id = RegisterBody(def);
+            if (id == null) return;
+            var pool = poolsById[id];
+            if (pool.FreeCount < free) pool.Prewarm(free - pool.FreeCount, def.HasShield ? ReadyShield : null);
+        }
+
+        private static readonly System.Action<GameObject> ReadyShield = go => go.GetComponent<EnemyDefinitionApplier>().ReadyShield();
+
+        // Tops this definition's body pool up to at least this many instances in all, free or out.
+        // shields = other definitions on this body carry one, even if this one doesn't.
+        public void PrewarmTotal(EnemySpawnDef def, int total, bool shields = false)
+        {
+            var id = RegisterBody(def);
+            if (id == null) return;
+            var pool = poolsById[id];
+            if (pool.Count < total) pool.Prewarm(total - pool.Count, shields || def.HasShield ? ReadyShield : null);
+        }
+
+        // The body's corpse cap: instances a corpse holds on to after death. 0 without a ragdoll.
+        public static int CorpseRoom(EnemySpawnDef def)
+        {
+            var prefab = def.Prefab;
+            var ragdoll = prefab != null ? prefab.GetComponent<EnemyRagdoll>() : null;
+            return ragdoll != null ? ragdoll.MaxCorpses : 0;
+        }
+
+        // Free and total instances in this definition's body pool; false when it has no pool yet.
+        public bool PoolCounts(EnemySpawnDef def, out int free, out int total)
+        {
+            free = total = 0;
+            var prefab = def.Prefab;
+            if (prefab == null || !idByBody.TryGetValue(prefab, out var id)) return false;
+            var pool = poolsById[id];
+            free = pool.FreeCount;
+            total = pool.Count;
+            return true;
         }
 
         // ---- definitions ----

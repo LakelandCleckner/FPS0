@@ -37,6 +37,14 @@ namespace Combat.Weapons
 
         public void SetItemLevel(int level) => itemLevel = ItemScaling.Clamp(level);
 
+        // Straight to a level, keeping the progress toward the next one as a fraction.
+        public void SetItemLevel(int level, XpTypeSO type)
+        {
+            int to = ItemScaling.Clamp(level);
+            if (type != null) itemXp = type.IsCapped(to) || type.IsCapped(ItemLevel) ? 0f : itemXp / type.Needed(ItemLevel) * type.Needed(to);
+            itemLevel = to;
+        }
+
         // Adds item XP; returns levels gained.
         public int AddXp(XpTypeSO type, float amount)
         {
@@ -57,6 +65,21 @@ namespace Combat.Weapons
             Reroll(mode);
         }
 
+        // Exact copy from saved data; nothing is rolled.
+        public WeaponInstance(string uid, WeaponSO definition, Rarity rarity, int itemLevel, float itemXp,
+                              List<PerkSO> perks, List<AffixRoll> affixes, int magazine, int reserves)
+        {
+            this.uid = string.IsNullOrEmpty(uid) ? Guid.NewGuid().ToString("N") : uid;
+            this.definition = definition;
+            this.rarity = rarity;
+            this.itemLevel = ItemScaling.Clamp(itemLevel);
+            this.itemXp = Mathf.Max(0f, itemXp);
+            if (perks != null) this.perks.AddRange(perks);
+            if (affixes != null) this.affixes.AddRange(affixes);
+            this.magazine = magazine;
+            this.reserves = reserves;
+        }
+
         // New perks and affixes at the same rarity. Mythic items always use their curated picks.
         public void Reroll(RollMode mode = RollMode.Random)
         {
@@ -64,6 +87,17 @@ namespace Combat.Weapons
             if (definition == null) { perks.Clear(); return; }
             if (definition.mythic) mode = RollMode.Curated;
             PerkRoll.Roll(definition.ResolvedPerkColumns, definition.curatedRoll, mode, perks, definition.ResolvedIntrinsics, definition.name, rarity, definition.baseDamageType);
+        }
+
+        // To a higher rarity. Keep raises the perks within their families and fills new perk columns and affix slots;
+        // otherwise everything rerolls at the new rarity. Mythic definitions never change.
+        public void RaiseRarity(Rarity to, bool keep)
+        {
+            if (definition == null || definition.mythic || to <= rarity) return;
+            rarity = to;
+            if (!keep) { Reroll(); return; }
+            AffixLibrary.RaiseFor(definition, rarity, affixes);
+            PerkRoll.Raise(definition.ResolvedPerkColumns, perks, definition.ResolvedIntrinsics, definition.name, rarity, definition.baseDamageType);
         }
 
         // Intrinsic perks, then rolled ones.

@@ -115,7 +115,7 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
         Vector3 up = transform.up;
         Vector3 p1 = bottom + up * (r + cc.skinWidth);
         Vector3 p2 = bottom + up * (standHeight - r);
-        int mask = ceilingMask & ~(1 << gameObject.layer);
+        int mask = Combat.Core.PhysicsLayers.NoCorpses(ceilingMask) & ~(1 << gameObject.layer);
         return !Physics.CheckCapsule(p1, p2, r * 0.95f, mask, QueryTriggerInteraction.Ignore);
     }
 

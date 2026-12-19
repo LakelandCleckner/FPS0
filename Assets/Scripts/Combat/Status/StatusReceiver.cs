@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
+using Combat.Loading;
 using Combat.Core;
 using Combat.Effects;
 using Combat.Sources;
@@ -17,8 +19,11 @@ namespace Combat.Status
     }
 
     [RequireComponent(typeof(CombatantStats))]
-    public class StatusReceiver : MonoBehaviour, IPoolable
+    public class StatusReceiver : MonoBehaviour, IPoolable, IPoolParked
     {
+        // Status visuals set up mid-fight instead of behind the loading screen
+        internal static readonly ProfilerMarker FirstSetupMarker = new ProfilerMarker("Combat.Status.FirstSetup");
+
         // Receiver per combatant, so hit code can check statuses without GetComponent.
         private static readonly Dictionary<ICombatant, StatusReceiver> registry = new Dictionary<ICombatant, StatusReceiver>();
 
@@ -39,14 +44,19 @@ namespace Combat.Status
         private StatusOverlay Overlay()
         {
             if (overlay == null)
-            {
-                overlay = GetComponent<StatusOverlay>();
-                if (overlay == null) overlay = gameObject.AddComponent<StatusOverlay>();
-                overlay.Bind(this);
-            }
+                using (FirstSetupMarker.Auto()) MakeOverlay();
             return overlay;
         }
+
+        private void MakeOverlay()
+        {
+            overlay = GetComponent<StatusOverlay>();
+            if (overlay == null) overlay = gameObject.AddComponent<StatusOverlay>();
+            overlay.Bind(this);
+        }
+
         private StatusAura.BodyPoint[] skinPoints;
+        private bool prepared;
 
         // Active Conductive status, or null.
         public ConductiveStatusSO Conductive { get; private set; }
@@ -79,6 +89,13 @@ namespace Combat.Status
 
         // Ends every status now, lifting their stat changes.
         public void ClearStatuses() => ClearAllPools();
+
+        // Every status active now, for readouts. Clears the list first.
+        public void GetActive(List<StatusSO> into)
+        {
+            into.Clear();
+            foreach (var kv in pools) if (!kv.Value.Expired) into.Add(kv.Key);
+        }
 
         public int Stacks(StatusSO status) => status != null && pools.TryGetValue(status, out var p) && !p.Expired ? p.EntryCount : 0;
 
@@ -158,9 +175,8 @@ namespace Combat.Status
             if (status.overlayMaterial != null) Overlay().Add(status);
 
             if (status.auraVfx == null) return;
-            Color tint = status.tintAura && status.damageType != null ? status.damageType.color : Color.clear;
             var t = transform;
-            var fx = VfxPool.Spawn(status.auraVfx, t.TransformPoint(status.auraOffset), t.rotation, t, tint, 0f, status.auraScale, status.colorizeAura);
+            var fx = VfxPool.Spawn(status.auraVfx, t.TransformPoint(status.auraOffset), t.rotation, t, status.VfxTint, 0f, status.auraScale, status.colorizeAura);
             if (fx == null) return;
             auras[status] = fx;
 
@@ -176,15 +192,31 @@ namespace Combat.Status
             if (mode == AuraEmitFrom.Skin)
             {
                 if (skinPoints == null)
-                {
-                    var baked = GetComponent<BodySurfacePoints>();
-                    if (baked == null) baked = GetComponentInChildren<BodySurfacePoints>(true);
-                    if (baked == null) baked = GetComponentInParent<BodySurfacePoints>();
-                    skinPoints = baked != null ? baked.Points : System.Array.Empty<StatusAura.BodyPoint>();
-                }
+                    using (FirstSetupMarker.Auto()) FindSkinPoints();
                 if (skinPoints.Length > 0) return skinPoints;
             }
-            return hullPoints ??= StatusAura.Sample(transform);
+            if (hullPoints == null)
+                using (FirstSetupMarker.Auto()) hullPoints = StatusAura.Sample(transform);
+            return hullPoints;
+        }
+
+        private void FindSkinPoints()
+        {
+            var baked = GetComponent<BodySurfacePoints>();
+            if (baked == null) baked = GetComponentInChildren<BodySurfacePoints>(true);
+            if (baked == null) baked = GetComponentInParent<BodySurfacePoints>();
+            skinPoints = baked != null ? baked.Points : System.Array.Empty<StatusAura.BodyPoint>();
+        }
+
+        // First park behind the loading screen: overlay layers and aura points made now, not at the first status
+        public void OnParked()
+        {
+            if (prepared || !SceneWarmup.Pending) return;
+            prepared = true;
+            if (overlay == null) MakeOverlay();
+            overlay.Prepare();
+            if (skinPoints == null) FindSkinPoints();
+            if (skinPoints.Length == 0 && hullPoints == null) hullPoints = StatusAura.Sample(transform);
         }
 
         private void OnPoolEnded(StatusSO status, bool playEnd, bool deferRelease = false, bool converted = false)
@@ -202,9 +234,8 @@ namespace Combat.Status
 
             if (playEnd && status.endVfx != null && (converted || !status.endVfxOnConvertOnly) && gameObject.activeInHierarchy)
             {
-                Color tint = status.tintAura && status.damageType != null ? status.damageType.color : Color.clear;
                 VfxPool.Spawn(status.endVfx, transform.TransformPoint(status.auraOffset), Quaternion.identity, null,
-                              tint, status.endVfxLifetime, status.auraScale, status.colorizeAura);
+                              status.VfxTint, status.endVfxLifetime, status.auraScale, status.colorizeAura);
             }
         }
 

@@ -79,7 +79,6 @@ namespace Combat.Loadout
                 foreach (var p in startingLoadout.ammoPools)
                     inventory.SetAmmo(p.pool, p.amount);
 
-            if (startingLoadout.randomize) { RandomFill(); return; }
 
             var equipped = startingLoadout.equipped;
             if (equipped != null)
@@ -121,57 +120,35 @@ namespace Combat.Loadout
                 if (def != null) AddCarriedArmor(def);
         }
 
-        // Testing: a random allowed weapon per slot (no repeats while possible), a random piece per armor slot, random carried extras.
-        private void RandomFill()
+        // Fills the loadout from a save instead of the starting loadout; only before it has initialized.
+        // Items that don't fit their slot come back in `rejected` for the caller to place.
+        public bool TryInitializeFromSave(IReadOnlyList<WeaponInstance> slotWeapons, IReadOnlyList<ArmorInstance> pieces, List<object> rejected)
         {
-            var weaponPool = startingLoadout.WeaponPool();
-            var armorPool = startingLoadout.ArmorPool();
-            weaponPool.RemoveAll(w => w.archetype == null);
-            var used = new List<WeaponSO>();
+            if (initialized) return false;
+            initialized = true;
 
-            for (int i = 0; i < weapons.Length; i++)
-            {
-                int slot = i;
-                var def = Pick(weaponPool, w => LoadoutSlots.Allows(w.AllowedSlots, slot) && !used.Contains(w))
-                       ?? Pick(weaponPool, w => LoadoutSlots.Allows(w.AllowedSlots, slot));
-                if (def == null) continue;
-                used.Add(def);
-                weapons[i] = new WeaponInstance(def, StartRoll(), StartRarity(), StartLevel());
-            }
+            if (inventory == null) inventory = GetComponent<PlayerInventory>();
+            armor = new ArmorInstance[armorSlots.Count];
 
-            for (int i = 0; i < armor.Length; i++)
+            for (int i = 0; i < slotWeapons.Count; i++)
             {
-                var slot = armorSlots[i];
-                var def = Pick(armorPool, a => a.slot == slot);
-                if (def != null) armor[i] = new ArmorInstance(def, StartRoll(), StartRarity(), StartLevel());
+                var w = slotWeapons[i];
+                if (w == null) continue;
+                if (i < weapons.Length && weapons[i] == null && LoadoutSlots.Allows(w.Definition.AllowedSlots, i)) weapons[i] = w;
+                else rejected?.Add(w);
             }
 
-            if (inventory == null) return;
-            for (int n = 0; n < startingLoadout.randomCarriedWeapons; n++)
+            foreach (var piece in pieces)
             {
-                var def = Pick(weaponPool, null);
-                if (def != null) inventory.TryAddWeapon(new WeaponInstance(def, StartRoll(), StartRarity(), StartLevel()));
+                if (piece == null) continue;
+                int idx = ArmorSlotIndex(piece.Slot);
+                if (idx >= 0 && armor[idx] == null) armor[idx] = piece;
+                else rejected?.Add(piece);
             }
-            for (int n = 0; n < startingLoadout.randomCarriedArmor; n++)
-            {
-                var def = Pick(armorPool, a => ArmorSlotIndex(a.slot) >= 0);
-                if (def != null) inventory.TryAddArmor(new ArmorInstance(def, StartRoll(), StartRarity(), StartLevel()));
-            }
+            return true;
         }
 
-        private static T Pick<T>(List<T> pool, Predicate<T> ok) where T : class
-        {
-            int count = 0;
-            T chosen = null;
-            foreach (var x in pool)
-            {
-                if (ok != null && !ok(x)) continue;
-                if (UnityEngine.Random.Range(0, ++count) == 0) chosen = x;   // reservoir pick, uniform
-            }
-            return chosen;
-        }
-
-        private Rarity StartRarity() => startingLoadout != null ? startingLoadout.RollRarity() : Rarity.Common;
+        private Rarity StartRarity() => startingLoadout != null ? startingLoadout.rarity : Rarity.Common;
 
         private int StartLevel() => startingLoadout != null ? startingLoadout.itemLevel : 1;
 

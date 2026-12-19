@@ -14,7 +14,7 @@ namespace Combat.UI
 
             bool hasMessage = !string.IsNullOrEmpty(screen.Message);
             var msg = UIKit.Text(root, "Message", s, hasMessage ? screen.Message : "", s.bodySize - 2f,
-                                 s.negative, TextAlignmentOptions.MidlineLeft);
+                                 screen.MessageGood ? s.positive : s.negative, TextAlignmentOptions.MidlineLeft);
             UIKit.Size(msg, flexWidth: 1f);
 
             var input = screen.Input;
@@ -31,7 +31,7 @@ namespace Combat.UI
                 Hint(root, s, "RMB", "Unequip");
                 Hint(root, s, "Drag", "Equip / Unequip");
                 Hint(root, s, store, "Store");
-                Hint(root, s, delete, "Delete");
+                Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
             else if (screen.Tab == InventoryTab.Vault)
@@ -39,9 +39,10 @@ namespace Combat.UI
                 Hint(root, s, "LMB", "Select");
                 Hint(root, s, "Double-click / Drag", "Move");
                 Hint(root, s, store, "Move");
-                Hint(root, s, delete, "Delete");
+                Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
+            else if (screen.Tab == InventoryTab.Bench) Hint(root, s, "LMB", "Select");
             Hint(root, s, tabs, "Tabs");
             Hint(root, s, string.IsNullOrEmpty(close) ? "Tab" : close, "Close");
             if (!string.IsNullOrEmpty(back) && back != close) Hint(root, s, back, "Back");

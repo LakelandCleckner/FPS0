@@ -31,6 +31,17 @@ namespace Combat.Status
 
         public void Bind(StatusReceiver r) => receiver = r;
 
+        // Builds every layer ahead with the renderers off, so the first status shown builds nothing
+        public void Prepare()
+        {
+            for (int i = 0; i < MaxLayers; i++)
+            {
+                slots[i] ??= new Slot();
+                if (slots[i].Renderers.Count == 0) Build(slots[i]);
+            }
+            enabled = active.Count > 0;
+        }
+
         public void Add(StatusSO s)
         {
             if (s == null || s.overlayMaterial == null || active.Contains(s)) return;
@@ -124,7 +135,8 @@ namespace Combat.Status
         {
             slot.Status = s;
             slot.Shown = 0f;
-            if (s != null && slot.Renderers.Count == 0) Build(slot);
+            if (s != null && slot.Renderers.Count == 0)
+                using (StatusReceiver.FirstSetupMarker.Auto()) Build(slot);
             foreach (var r in slot.Renderers)
             {
                 if (r == null) continue;

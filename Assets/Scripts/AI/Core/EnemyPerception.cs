@@ -95,13 +95,13 @@ namespace Combat.AI
         private void OnEnable()
         {
             if (health != null) health.HealthChanged += HandleHealthChanged;
-            AINoise.Heard += HandleNoise;
+            AINoise.Listen(this);
         }
 
         private void OnDisable()
         {
             if (health != null) health.HealthChanged -= HandleHealthChanged;
-            AINoise.Heard -= HandleNoise;
+            AINoise.StopListening(this);
         }
 
         // ---- IPoolable ----
@@ -125,6 +125,7 @@ namespace Combat.AI
 
         private void Update()
         {
+            using var marker = AIProfiling.Perception.Auto();
             var t = AITargets.Player;
             if (t == null) return;
 
@@ -287,7 +288,7 @@ namespace Combat.AI
         }
 
         // Gunfire within hearing range: engage and turn toward it
-        private void HandleNoise(Vector3 position, Transform source)
+        public void HearNoise(Vector3 position, Transform source)
         {
             if (Target == null || !AITargets.PlayerAlive) return;
             Vector3 d = position - transform.position;

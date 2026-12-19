@@ -118,8 +118,8 @@ namespace Combat.Weapons
         [Tooltip("Seconds to reload.")]
         public float reloadTime = 1.5f;
 
-        [Tooltip("If true, reserves never deplete (primaries). A weapon can override.")]
-        public bool infiniteReserves = false;
+        [Tooltip("If true, reserves never deplete. A weapon can override.")]
+        public bool infiniteReserves = true;
 
         [Tooltip("Shared reserve pool on the player. Empty = reserves live on each weapon.")]
         public AmmoPoolSO ammoPool;

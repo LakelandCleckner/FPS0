@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
 using Combat.Effects;
+using Combat.Loading;
 
 namespace Combat.Enemies
 {
@@ -15,6 +16,7 @@ namespace Combat.Enemies
         private const float RiseFlicker = 0.12f;
         private const float PopTime = 0.14f;
         private const int BurstCount = 36;
+        private const int BurstMaxParticles = 4096;
 
         private EnemyShield shield;
         private CombatantHealth health;
@@ -32,12 +34,20 @@ namespace Combat.Enemies
         private float offUntil;
         private float nextFlicker;
         private float lastHitVfx = -999f;
-        private ParticleSystem burst;
-
+        // One world-space burst shared by every shield, built on the first bind of a scene
+        private static ParticleSystem burst;
         private static Material burstMaterial;
+
+        // Shield and tint pairs whose shells and hit effects are already warmed this session
+        private static readonly HashSet<(EnemyShieldSO, Color)> warmed = new HashSet<(EnemyShieldSO, Color)>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => warmed.Clear();
 
         public void Bind(EnemyShield s, CombatantHealth h)
         {
+            // Off since the last death
+            enabled = true;
             if (shield != s)
             {
                 if (shield != null) { shield.Raised -= OnRaised; shield.Broken -= OnBroken; }
@@ -50,7 +60,20 @@ namespace Combat.Enemies
                 health = h;
                 if (health != null) { health.Damaged += OnDamaged; health.OnDeath += OnDeath; }
             }
+            if (burst == null && Application.isPlaying) burst = CreateBurst();
+            // Warmed before Sync so the first shell comes from the pool too
+            Warm(shield != null ? shield.Definition : null);
             Sync();
+        }
+
+        // Makes this shield's shells and hit effects ahead of time, once per shield and tint
+        private static void Warm(EnemyShieldSO d)
+        {
+            if (!Application.isPlaying || d == null) return;
+            Color tint = d.tintVfx ? d.Color : Color.clear;
+            if (!warmed.Add((d, tint))) return;
+            if (d.shellVfx != null && d.shellPrewarm > 0) VfxPool.Prewarm(d.shellVfx, tint, SceneWarmup.Scaled(d.shellPrewarm), d.colorizeVfx);
+            if (d.hitVfx != null && d.hitVfxPrewarm > 0) VfxPool.Prewarm(d.hitVfx, tint, SceneWarmup.Scaled(d.hitVfxPrewarm), d.colorizeVfx);
         }
 
         private void OnDestroy()
@@ -78,7 +101,12 @@ namespace Combat.Enemies
         }
 
         private void OnRaised() { if (isActiveAndEnabled) Sync(); }
-        private void OnDeath() => Hide();
+        // Corpses show no shell, so it goes back to the pool for the next spawn
+        private void OnDeath()
+        {
+            Release();
+            enabled = false;
+        }
 
         // ------------------------------------------------------------------ states
 
@@ -92,6 +120,8 @@ namespace Combat.Enemies
                 if (shell == null) return;
                 info = shell.GetComponent<ShieldShell>();
                 shellRenderers = shell.GetComponentsInChildren<Renderer>(true);
+                // A reused shell can come back with renderers off from the last flicker
+                shown = false;
             }
             else if (!shell.activeSelf) shell.SetActive(true);
 
@@ -129,7 +159,7 @@ namespace Combat.Enemies
         {
             body.Clear();
             foreach (var r in EnemyLook.FindRenderers(gameObject))
-                if (r != null && r.enabled && !r.transform.IsChildOf(shell.transform)) body.Add(r);
+                if (r != null && r.enabled && r.gameObject.activeInHierarchy && !r.transform.IsChildOf(shell.transform)) body.Add(r);
 
             Vector3 centre = transform.position + Vector3.up;
             Vector3 ext = new Vector3(0.4f, 0.9f, 0.4f);
@@ -290,11 +320,10 @@ namespace Combat.Enemies
             }
         }
 
-        private ParticleSystem CreateBurst()
+        private static ParticleSystem CreateBurst()
         {
             var go = new GameObject("ShieldBurst");
             go.SetActive(false);
-            go.transform.SetParent(transform, false);
             var ps = go.AddComponent<ParticleSystem>();
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = BurstMaterial();
@@ -309,7 +338,7 @@ namespace Combat.Enemies
             main.loop = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0.6f;
-            main.maxParticles = BurstCount * 3;
+            main.maxParticles = BurstMaxParticles;
             var em = ps.emission;
             em.enabled = false;
             var shape = ps.shape;

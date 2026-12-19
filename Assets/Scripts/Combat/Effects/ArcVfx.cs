@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Loading;
 
 namespace Combat.Effects
 {
@@ -28,6 +29,7 @@ namespace Combat.Effects
         private readonly List<Arc> live = new List<Arc>(16);
         private readonly Stack<Arc> free = new Stack<Arc>(16);
         private readonly Vector3[] buffer = new Vector3[Points];
+        private PoolStat stat;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -42,19 +44,42 @@ namespace Combat.Effects
 
         // Width and jitter are multipliers on the chain-arc defaults; life and reshape interval in seconds.
         public static void Draw(Vector3 from, Vector3 to, Color color, Material material, float width, float jitter, float life, float reshape)
+            => Instance.Spawn(from, to, color, material, width, jitter, life, reshape);
+
+        // Free arcs, for the loading screen's warm-up
+        public static int FreeCount => instance != null ? instance.free.Count : 0;
+
+        // One more free arc, hidden until drawn
+        public static void AddFree()
         {
-            if (instance == null)
-            {
-                var go = new GameObject("[ArcVfx]");
-                DontDestroyOnLoad(go);
-                instance = go.AddComponent<ArcVfx>();
-            }
-            instance.Spawn(from, to, color, material, width, jitter, life, reshape);
+            var self = Instance;
+            var arc = self.Create();
+            arc.Core.gameObject.SetActive(false);
+            arc.Glow.gameObject.SetActive(false);
+            self.free.Push(arc);
         }
+
+        private static ArcVfx Instance
+        {
+            get
+            {
+                if (instance == null)
+                {
+                    var go = new GameObject("[ArcVfx]");
+                    DontDestroyOnLoad(go);
+                    instance = go.AddComponent<ArcVfx>();
+                }
+                return instance;
+            }
+        }
+
+        private PoolStat Stat => stat ??= PoolStats.Add("Chain arcs", "Arc lines");
 
         private void Spawn(Vector3 from, Vector3 to, Color color, Material material, float width, float jitter, float life, float reshape)
         {
-            var arc = free.Count > 0 ? free.Pop() : Create();
+            bool created = free.Count == 0;
+            var arc = created ? Create() : free.Pop();
+            Stat.Out(created);
             var mat = material != null ? material : LineMaterial();
             arc.Core.sharedMaterial = mat;
             arc.Glow.sharedMaterial = mat;
@@ -93,6 +118,7 @@ namespace Combat.Effects
                 live[i] = live[live.Count - 1];
                 live.RemoveAt(live.Count - 1);
                 free.Push(arc);
+                Stat.In();
             }
         }
 
@@ -125,6 +151,7 @@ namespace Combat.Effects
 
         private Arc Create()
         {
+            Stat.Made();
             return new Arc { Glow = Line("Glow", GlowWidth), Core = Line("Core", CoreWidth) };
         }
 

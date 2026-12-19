@@ -118,7 +118,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
   <AgentTypeBehaviour>k__BackingField: {fileID: 0}
   <DistanceMultiplier>k__BackingField: 1
@@ -138,7 +138,7 @@ MonoBehaviour:
   <RunInUnityUpdate>k__BackingField: 1
   isPaused: 0
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
 --- !u!114 &8464061932734186438
 MonoBehaviour:

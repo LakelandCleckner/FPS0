@@ -142,7 +142,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
   <AgentTypeBehaviour>k__BackingField: {fileID: 0}
   <DistanceMultiplier>k__BackingField: 1
@@ -162,7 +162,7 @@ MonoBehaviour:
   <RunInUnityUpdate>k__BackingField: 1
   isPaused: 0
   <LoggerConfig>k__BackingField:
-    <DebugMode>k__BackingField: 1
+    <DebugMode>k__BackingField: 0
     <MaxLogSize>k__BackingField: 20
 --- !u!114 &1443469234851173068
 MonoBehaviour:
@@ -372,7 +372,7 @@ MonoBehaviour:
   statKeys: {fileID: 11400000, guid: 8ab0d4a3ca950c040b9b9404da3d81b2, type: 2}
   navAgent: {fileID: 0}
   damageType: {fileID: 11400000, guid: 912d69ba80026994590b8d44ba22f61c, type: 2}
-  baseDamage: 80
+  baseDamage: 10
   baseRange: 1.5
   baseCooldown: 0.5
   baseAttackSpeed: 2
@@ -426,15 +426,20 @@ MonoBehaviour:
   maxCorpses: 50
   sinkTime: 1
   sinkDepth: 1.5
+  maxReleasesPerFrame: 2
   killPush: 6
   corpseShotPush: 2.5
   explosionPush: 9
   explosionLift: 0.5
+  maxBlastPush: 9
   bodyShare: 0.3
   keepVelocity: 1
   jointLimitScale: 1.5
   limbAngularDamping: 0.05
-  hullCorpses: 1
+  hullCorpses: 0
+  ccdSmallBonesOnly: 1
+  smallBoneMass: 1.5
+  corpseSolverIterations: 4
   extraDisable: []
 --- !u!114 &7426946134002300957
 MonoBehaviour:
@@ -449,6 +454,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   lootTable: {fileID: 11400000, guid: 25be603a02a1e934392d259c03744a03, type: 2}
+  economy: {fileID: 11400000, guid: 410d568288e13ff4faa00db97eb113e4, type: 2}
   dropPoint: {fileID: 0}
   extraDropSpread: 0.75
 --- !u!114 &1015195939907467829
@@ -470,7 +476,7 @@ MonoBehaviour:
   delivery: {fileID: 11400000, guid: 7e6b18a0f1fb49f4f95e99c049ff8562, type: 2}
   muzzle: {fileID: 0}
   damageType: {fileID: 0}
-  baseDamage: 14
+  baseDamage: 7
   baseFireRate: 240
   baseBurstSize: 2
   baseBurstSeparation: 0.9

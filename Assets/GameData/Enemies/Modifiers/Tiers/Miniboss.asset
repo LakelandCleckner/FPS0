@@ -32,5 +32,5 @@ MonoBehaviour:
   scale: 1.4
   raiseRankTo: 3
   lootTable: {fileID: 0}
-  guaranteedDrop: 1
-  extraDrops: 2
+  guaranteedDrop: 0
+  extraDrops: 0

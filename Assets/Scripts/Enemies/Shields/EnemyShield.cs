@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using UnityEngine;
 using Combat.Core;
 using Combat.Stats;
@@ -8,6 +9,8 @@ namespace Combat.Enemies
     // Added and configured by EnemyDefinitionApplier when a layer grants a shield.
     public class EnemyShield : MonoBehaviour, IShieldSource, IDamageAbsorber
     {
+        private static readonly ProfilerMarker BreakMarker = new ProfilerMarker("Combat.ShieldBreak");
+
         private EnemyShieldSO def;
         private CombatantHealth health;
         private CombatantStats owner;
@@ -38,6 +41,7 @@ namespace Combat.Enemies
             CurrentShield = MaxShield;
             lastHit = -999f;
             enabled = so != null;
+            if (so != null && so.breakEffect != null) so.breakEffect.Prewarm(new DeathEffectContext(transform.position, stats, hitResolver));
             if (so != null) Raised?.Invoke();
         }
 
@@ -85,6 +89,7 @@ namespace Combat.Enemies
 
         private void Break(bool match)
         {
+            using var _ = BreakMarker.Auto();
             Broken?.Invoke();
             if (def.breakEffect == null || (def.breakEffectOnlyOnMatch && !match)) return;
             var at = transform.position;
