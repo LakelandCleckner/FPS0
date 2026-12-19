@@ -4836,7 +4836,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fdcedf6f5b9d92243858bea8666ebf77, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  hideDuringMaps: []
+  hideDuringMaps:
+  - {fileID: 936715763}
+  - {fileID: 1183205457}
   safeRadius: 20
   sightRange: 80
   sightBlockers:

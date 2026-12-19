@@ -164,6 +164,7 @@ namespace Combat.Runs.EditorTools
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
+            ground.layer = LayerMask.NameToLayer("Ground");
             ground.transform.localScale = new Vector3(map.size / 10f, 1f, map.size / 10f);
             new GameObject(MarkersRoot);
             var nav = new GameObject("NavMesh");
