@@ -238,7 +238,7 @@ namespace Combat.Runs.EditorTools
         {
             if (!scene.IsValid()) { EditorGUILayout.HelpBox("Open the map's scene to see its markers.", MessageType.None); return; }
             var m = RunMap.Read(selected, scene, includeInactive: true);
-            MarkerList("Player start", m.Starts);
+            MarkerList("Player starts", m.Starts);
             MarkerList("Spawn points", m.SpawnPoints);
             MarkerList("Entries", m.Entries);
             MarkerList("Spawn doors", m.Doors);
@@ -394,8 +394,7 @@ namespace Combat.Runs.EditorTools
             if (!scene.IsValid()) { Add(MessageType.Warning, "Open the map's scene to check its markers and NavMesh.", null); return; }
             var m = RunMap.Read(selected, scene, includeInactive: true);
             if (m.Starts.Count == 0) Add(MessageType.Error, "No player start.", null);
-            else if (m.Starts.Count > 1) Add(MessageType.Warning, $"{m.Starts.Count} player starts; only the first is used.", m.Starts[1].gameObject);
-            if (m.Respawns.Count == 0) Add(MessageType.Error, "No respawn point; deaths go back to the player start.", null);
+            if (m.Respawns.Count == 0) Add(MessageType.Error, "No respawn point; deaths go back to the run's player start.", null);
             if (m.BossPoints.Count == 0) Add(MessageType.Error, "No boss point.", null);
             if (m.SpawnSpotCount + m.Doors.Count == 0) Add(MessageType.Warning, "No spawn points, entries or spawn doors.", null);
 

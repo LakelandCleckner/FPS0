@@ -40,7 +40,22 @@ namespace Combat.Runs
             return m;
         }
 
+        // The first start, for tools; runs pick one at random with RandomStart.
         public PlayerStartMarker PlayerStart => Starts.Count > 0 ? Starts[0] : null;
+
+        public PlayerStartMarker RandomStart()
+        {
+            int n = 0;
+            foreach (var s in Starts) if (s != null) n++;
+            if (n == 0) return null;
+            int pick = Random.Range(0, n);
+            foreach (var s in Starts)
+            {
+                if (s == null) continue;
+                if (pick-- == 0) return s;
+            }
+            return null;
+        }
 
         // Spawn points and entries together; entries act as spawn points until their animations exist.
         public int SpawnSpotCount => SpawnPoints.Count + Entries.Count;
