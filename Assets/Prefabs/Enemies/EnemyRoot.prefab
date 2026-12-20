@@ -22,6 +22,7 @@ GameObject:
   - component: {fileID: 3623431239706443026}
   - component: {fileID: 1021028654358225159}
   - component: {fileID: 8591141333270702738}
+  - component: {fileID: 530431860656557526}
   m_Layer: 7
   m_Name: EnemyRoot
   m_TagString: Untagged
@@ -170,7 +171,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e06f4ab308ac45629363d3395c0522d2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  agentType: EnemyMelee
+  defaultProfile: {fileID: 0}
   logState: 0
 --- !u!114 &8478488495213342464
 MonoBehaviour:
@@ -193,6 +194,10 @@ MonoBehaviour:
   LoseSightGrace: 5
   Relentless: 1
   HearingRadius: 80
+  ExposedAngle: 35
+  ExposedDistance: 12
+  DangerDistance: 2.5
+  DangerTime: 1
 --- !u!114 &2870863443277306071
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -275,3 +280,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   navSampleRadius: 5
+--- !u!114 &530431860656557526
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2780478270126569151}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f180e6b563fdc0f40911591308fd53fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hardLandHeight: 4
+  hangDropHeight: 6.5
+  minDrop: 0.5
+  leaveAt: 0.42
+  letGoAt: 0.9
+  gravity: 9.81
+  hopSpeed: 1
+  landExitAt: 0.8
+  climbLipHeight: 2.3
+  climbWallGap: 0.35
+  climbMatch: {x: 0.15, y: 0.9}
+  blendIn: 0.15
+  blendOut: 0.25
+  phaseTimeout: 6

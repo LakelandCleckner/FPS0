@@ -408,6 +408,7 @@ GameObject:
   - component: {fileID: 6583231121353774216}
   - component: {fileID: 7211526126761631565}
   - component: {fileID: 2476280153393766458}
+  - component: {fileID: 101316738576684569}
   m_Layer: 7
   m_Name: EnemyRoot_Rifleman_Base
   m_TagString: Untagged
@@ -752,6 +753,7 @@ MonoBehaviour:
   sinkTime: 1
   sinkDepth: 1.5
   maxReleasesPerFrame: 2
+  maxSinksPerFrame: 2
   killPush: 6
   corpseShotPush: 2.5
   explosionPush: 9
@@ -765,6 +767,7 @@ MonoBehaviour:
   ccdSmallBonesOnly: 1
   smallBoneMass: 1.5
   corpseSolverIterations: 4
+  corpseSleepThreshold: 0.03
   extraDisable: []
 --- !u!114 &9096735689435923189
 MonoBehaviour:
@@ -782,6 +785,8 @@ MonoBehaviour:
   economy: {fileID: 11400000, guid: 410d568288e13ff4faa00db97eb113e4, type: 2}
   dropPoint: {fileID: 0}
   extraDropSpread: 0.75
+  prewarmDrops: 16
+  prewarmCoins: 64
 --- !u!114 &6583231121353774216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1496,6 +1501,32 @@ MonoBehaviour:
     lb: {x: -0.051584836, y: -0.106154695, z: 0.045909237}
     w: 0.05874269
   source: {fileID: 4240196723769722418}
+--- !u!114 &101316738576684569
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4067094757114818815}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f180e6b563fdc0f40911591308fd53fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hardLandHeight: 4
+  hangDropHeight: 6.5
+  minDrop: 0.5
+  leaveAt: 0.42
+  letGoAt: 0.9
+  gravity: 9.81
+  hopSpeed: 1
+  landExitAt: 0.8
+  climbLipHeight: 2.3
+  climbWallGap: 0.35
+  climbMatch: {x: 0.15, y: 0.9}
+  blendIn: 0.15
+  blendOut: 0.25
+  phaseTimeout: 6
 --- !u!1 &4177977697457484879
 GameObject:
   m_ObjectHideFlags: 0
