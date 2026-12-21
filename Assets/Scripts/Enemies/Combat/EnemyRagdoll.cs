@@ -170,7 +170,9 @@ namespace Combat.Enemies
             nav = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>(true);
 
-            // Order matters: AI first, then movement, then the agent and animation
+            // Order matters: a link crossing first (it hands the agent back as it stops), AI, then movement,
+            // then the agent and animation
+            Add(GetComponent<EnemyTraversal>());
             Add(GetComponent<EnemyBrain>());
             Add(GetComponent<EnemyPerception>());
             Add(GetComponent<GoapActionProvider>());
