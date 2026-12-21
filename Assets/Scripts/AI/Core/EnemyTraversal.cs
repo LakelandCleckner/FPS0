@@ -16,6 +16,8 @@ namespace Combat.AI
     // Tall drops hang from the lip and let go instead of stepping off. Up-links: jump up, grab the edge, pull up
     // (a quick braced pull-up for low ledges, a free-hang climb for taller ones). Tall up-links climb the wall in
     // repeating cycles, then go over the top. A TraversalLink set to Climb Down does the same in reverse.
+    // On the wall part of a two-way link it turns back when its target is better reached from the end it came from:
+    // it climbs back, or (going back down) may let go and fall.
     // Climb entry: pull up over a lip into view.
     // Without the Traverse states the enemy still crosses, sliding along the arc with no clips.
     // Runs late so its facing wins over anything that turns the enemy toward its target during a crossing.
@@ -78,6 +80,15 @@ namespace Combat.AI
         [Tooltip("How far past the lip it stands after going over the top, and before backing over the edge (m).")]
         [SerializeField, Min(0f)] private float wallTopInset = 1f;
 
+        [Header("Turning back on a wall climb (two-way links only)")]
+        [Tooltip("Shortest time between two changes of direction, so the target can't make it jitter (s).")]
+        [SerializeField, Min(0f)] private float turnDelay = 1f;
+        [Tooltip("How often it lets go of the wall and falls when it turns back down, instead of climbing down:\n" +
+                 "0 = always climbs down, 1 = always lets go, between = picks at random each time.")]
+        [SerializeField, Range(0f, 1f)] private float letGoChance = 0.5f;
+        [Tooltip("Below this height it always climbs down (m).")]
+        [SerializeField, Min(0f)] private float letGoMinHeight = 1f;
+
         [Header("Climb entry")]
         [Tooltip("Height of the hands above the root at the start of Climb Up: the lip sits this far above the root (m).")]
         [SerializeField] private float climbLipHeight = 2.3f;
@@ -117,6 +128,18 @@ namespace Combat.AI
         // Two, so the wall climb's pose holds still while the next clip blends in over it.
         private static readonly int EdgeTimeHash = Animator.StringToHash("TraverseEdgeTime");
         private static readonly int WallTimeHash = Animator.StringToHash("TraverseWallTime");
+
+        private enum ClimbPart
+        {
+            Approach, // not on the wall yet, can still walk back
+            OverEdge, // backing over the edge onto the wall, has to finish
+            Wall,     // can turn at any point
+            Leaving,  // going over the top, falling, or walking off
+        }
+
+        // Turning back: how often it looks (s), how long reversing takes (s), how far from walkable ground the goal may be (m),
+        // and how much longer the way ahead must be, as a share of the link
+        private const float TurnCheckEvery = 0.25f, TurnTime = 0.15f, GoalReach = 2f, TurnMargin = 0.5f;
 
         // A climb over a ledge, measured from its clip: how far the body has moved forward and up at even steps
         // through it, each as a share of the whole move
@@ -187,6 +210,12 @@ namespace Combat.AI
         private bool setUp;
         private Lane lane;        // the lane it is climbing in, null when it isn't climbing a link
         private bool goingDown;   // which way it is climbing there
+        private ClimbPart part;
+        private bool canTurn;     // on a wall climb of a two-way link
+        private bool turnAsked;   // someone ahead in the lane turned back toward it
+        private bool letGo;
+        private float nextTurnCheck;
+        private Vector3 climbTop, climbBottom; // the link's ends in its lane
 
         public bool Busy => running != null;
 
@@ -266,6 +295,9 @@ namespace Combat.AI
             Vector3 end = data.endPos;
             linkEnd = end;
             onLink = true;
+            part = ClimbPart.Approach;
+            canTurn = turnAsked = letGo = false;
+            nextTurnCheck = 0f;
             Begin();
             Vector3 start = transform.position;
             if (link != null)
@@ -286,13 +318,14 @@ namespace Combat.AI
                           (animator.runtimeAnimatorController != null ? animator.runtimeAnimatorController.name : "no controller")), this);
             if (drop <= -minDrop)
             {
-                yield return ClimbLink(start, end, -drop);
+                yield return ClimbLink(start, end, -drop, link != null && link.bidirectional);
                 Finish();
                 yield break;
             }
             if (drop >= minDrop && WantsClimbDown(link, drop) && FindClimbDown(start, end, out var wall, out var into))
             {
-                yield return ClimbDownLink(start, end, wall, into);
+                yield return Turn(Flat(end - start, transform.rotation));
+                yield return WallClimb(start, end, new Vector3(wall.x, start.y, wall.z), into, true, link.bidirectional);
                 Finish();
                 yield break;
             }
@@ -434,7 +467,7 @@ namespace Combat.AI
         }
 
         // Up-link: face the wall, jump to grab the edge, pull up onto the top point
-        private IEnumerator ClimbLink(Vector3 start, Vector3 end, float rise)
+        private IEnumerator ClimbLink(Vector3 start, Vector3 end, float rise, bool twoWay)
         {
             Quaternion face = Flat(end - start, transform.rotation);
             yield return Turn(face);
@@ -450,18 +483,11 @@ namespace Combat.AI
             {
                 if (solid)
                 {
-                    foot = new Vector3(hit.x, start.y, hit.z);
+                    foot = hit;
                     dir = into;
-                    face = Quaternion.LookRotation(into);
                 }
                 else Debug.LogWarning($"[EnemyTraversal] {name}: no solid wall under this link's top end, climbing anyway.", this);
-                yield return Walk(transform.position, foot - dir * wallClimbGap);
-                yield return Turn(face);
-                Vector3 top = new Vector3(foot.x, end.y, foot.z);
-                top += dir * Mathf.Min(wallTopInset, FlatDistance(top, end));
-                yield return WallClimbUp(top, face);
-                Resume(blendOut);
-                yield return Walk(top, end, true, true);
+                yield return WallClimb(end, start, new Vector3(foot.x, end.y, foot.z), dir, false, twoWay);
                 yield break;
             }
             if (FindStep(start, end, out var wall))
@@ -512,70 +538,171 @@ namespace Combat.AI
 
         // ---- wall climb ----
 
-        // Climbs from the wall's foot in repeating cycles, then over the lip onto the top point
-        private IEnumerator WallClimbUp(Vector3 top, Quaternion face)
+        // The whole crossing of a wall link, either way: walk to the wall, climb it in repeating cycles, get off and walk to
+        // the link end. Going up starts from the foot and goes over the lip; going down backs over the lip first.
+        // It may turn back on the way, so it can come off at either end. Lip: on the wall's face, at the top's height.
+        private IEnumerator WallClimb(Vector3 top, Vector3 bottom, Vector3 lip, Vector3 into, bool down, bool twoWay)
         {
-            AllowTimeFor(top.y - transform.position.y);
-            float climb = top.y - transform.position.y - ClimbingToTop.Rise * BodyScale;
-            if (climb > 0.3f) yield return WallCycles(climb, face * Vector3.forward, false);
-            yield return OverLedge(OverTopHash, ClimbingToTop, top, false, 0.15f);
-        }
-
-        // Down-link set to Climb Down: walk to the lip, turn to face away from the drop, back over the edge,
-        // climb down in repeating cycles, turn and walk to the link end
-        private IEnumerator ClimbDownLink(Vector3 start, Vector3 end, Vector3 wall, Vector3 into)
-        {
-            yield return Turn(Flat(end - start, transform.rotation));
-            Vector3 lip = new Vector3(wall.x, start.y, wall.z);
-            yield return Walk(transform.position, lip + into * Mathf.Min(wallTopInset, FlatDistance(start, lip)));
-            yield return Turn(Quaternion.LookRotation(into));
-
-            float drop = start.y - end.y;
-            AllowTimeFor(drop);
-            // What is left for the cycles; too little for one and going over the edge covers it all
-            float climb = drop - ClimbingToTop.Rise * BodyScale;
+            climbTop = top;
+            climbBottom = bottom;
+            goingDown = down;
+            canTurn = twoWay;
+            float height = top.y - bottom.y;
+            AllowTimeFor(height);
+            // What is left for the cycles; too little for one and the move over the edge covers it all
+            float climb = height - ClimbingToTop.Rise * BodyScale;
             if (climb <= 0.3f) climb = 0f;
-            Vector3 low = lip - into * wallClimbGap;
-            low.y = end.y + climb;
-            if (climb > 0f) low += Sway(CycleMeetsTop, into);
-            yield return OverLedge(OverEdgeHash, ClimbingToTop, low, true, blendIn);
-            if (climb > 0f) yield return WallCycles(climb, into, true);
+            Vector3 ledge = lip + into * Mathf.Min(wallTopInset, FlatDistance(lip, top));
+            Vector3 foot = lip - into * wallClimbGap;
+            foot.y = bottom.y;
 
+            if (!turnAsked)
+            {
+                yield return Walk(transform.position, down ? ledge : foot);
+                yield return Turn(Quaternion.LookRotation(into));
+            }
+            if (climb > 0f && WantsTurn()) TurnRound(); // before it even started: just walks back
+            else
+            {
+                if (goingDown)
+                {
+                    part = ClimbPart.OverEdge;
+                    Vector3 low = foot + Vector3.up * climb;
+                    if (climb > 0f) low += Sway(CycleMeetsTop, into);
+                    yield return OverLedge(OverEdgeHash, ClimbingToTop, low, true, blendIn);
+                }
+                if (climb > 0f) yield return WallCycles(foot, climb, into);
+                part = ClimbPart.Leaving;
+                if (letGo)
+                {
+                    float drop = transform.position.y - bottom.y;
+                    Play(FallHash, blendIn);
+                    yield return Fall(bottom, Flat(bottom - transform.position, transform.rotation));
+                    yield return LandAndRecover(drop);
+                    yield break;
+                }
+                if (!goingDown) yield return OverLedge(OverTopHash, ClimbingToTop, ledge, false, 0.15f);
+            }
+
+            part = ClimbPart.Leaving;
             Resume(blendOut);
-            Vector3 floor = transform.position;
-            floor.y = end.y;
-            transform.position = floor;
-            yield return Turn(Flat(end - floor, transform.rotation));
-            yield return Walk(floor, end, true, true);
+            if (goingDown)
+            {
+                Vector3 floor = transform.position;
+                floor.y = bottom.y;
+                transform.position = floor;
+                yield return Turn(Flat(bottom - floor, transform.rotation));
+            }
+            yield return Walk(transform.position, goingDown ? bottom : top, true, true);
         }
 
-        // Climbs this height up or down the wall in the number of cycles that best fits, each stretched a little so they
-        // cover it exactly. Runs on its own clock like OverLedge. Down is the same motion as up, from its end to its start.
-        private IEnumerator WallCycles(float climb, Vector3 into, bool down)
+        // Climbs the wall in the number of cycles that best fits this height, each stretched a little so they cover it
+        // exactly. Runs on its own clock like OverLedge, and turning back just runs that clock the other way: down is the
+        // same motion as up, from its end to its start. Ends at the top or bottom of the cycles, or where it lets go.
+        private IEnumerator WallCycles(Vector3 foot, float climb, Vector3 into)
         {
-            float part = Along(CycleUp, CycleMeetsTop);
-            int whole = Mathf.Max(0, Mathf.RoundToInt(climb / (CycleRise * BodyScale) - part));
+            float last = Along(CycleUp, CycleMeetsTop);
+            int whole = Mathf.Max(0, Mathf.RoundToInt(climb / (CycleRise * BodyScale) - last));
             float cycles = whole + CycleMeetsTop;
-            float time = cycles * CycleLength / climbSpeed;
-            // Where the body would be at the bottom, without the sway
-            Vector3 foot = transform.position;
-            if (down) foot -= Sway(CycleMeetsTop, into) + Vector3.up * climb;
+            float at = goingDown ? cycles : 0f;
+            float pace = goingDown ? -1f : 1f;
+            bool downClip = goingDown; // kept when it turns: both clips are the same motion
 
+            part = ClimbPart.Wall;
+            nextTurnCheck = Mathf.Max(nextTurnCheck, Time.time + TurnCheckEvery);
             SetRootMotion(false);
-            animator.SetFloat(WallTimeHash, down ? 1f - CycleMeetsTop : 0f);
-            Play(down ? WallDownHash : WallUpHash, 0.15f);
-            for (float t = 0f; ; t += Time.deltaTime)
+            animator.SetFloat(WallTimeHash, downClip ? 1f - CycleMeetsTop : 0f);
+            Play(downClip ? WallDownHash : WallUpHash, 0.15f);
+            while (true)
             {
-                bool done = t >= time;
-                float at = cycles * Mathf.Min(1f, t / time);
-                if (down) at = cycles - at;
                 int n = Mathf.Min((int)at, whole);
                 float phase = at - n;
-                animator.SetFloat(WallTimeHash, down ? 1f - phase : phase);
-                transform.position = foot + Sway(phase, into) + Vector3.up * (climb * (n + Along(CycleUp, phase)) / (whole + part));
-                if (done) break;
+                animator.SetFloat(WallTimeHash, downClip ? 1f - phase : phase);
+                transform.position = foot + Sway(phase, into) + Vector3.up * (climb * (n + Along(CycleUp, phase)) / (whole + last));
+                if (goingDown ? at <= 0f : at >= cycles) yield break;
                 yield return null;
+
+                if (WantsTurn())
+                {
+                    TurnRound();
+                    if (goingDown && transform.position.y - foot.y >= letGoMinHeight && Random.value < letGoChance)
+                    {
+                        letGo = true;
+                        yield break;
+                    }
+                }
+                // Slows to a stop and picks up again when it has just turned
+                pace = Mathf.MoveTowards(pace, goingDown ? -1f : 1f, 2f * Time.deltaTime / TurnTime);
+                at = Mathf.Clamp(at + pace * climbSpeed / CycleLength * Time.deltaTime, 0f, cycles);
             }
+        }
+
+        // ---- turning back ----
+
+        private void TurnRound()
+        {
+            goingDown = !goingDown;
+            linkEnd = goingDown ? climbBottom : climbTop;
+            startedAt = Time.time;
+            nextTurnCheck = Time.time + turnDelay;
+        }
+
+        // Time to turn: someone ahead in the lane is coming back this way, or its target is better reached the other way
+        private bool WantsTurn()
+        {
+            if (turnAsked)
+            {
+                turnAsked = false;
+                return true;
+            }
+            if (!canTurn || Time.time < nextTurnCheck) return false;
+            nextTurnCheck = Time.time + TurnCheckEvery;
+            return OtherWayIsBetter() && TurnThoseBehind();
+        }
+
+        // Whoever follows in the lane has to turn too, or it would climb through them. False (try again later) while one
+        // of them is on its way over the edge and can't.
+        private bool TurnThoseBehind()
+        {
+            if (lane == null) return true;
+            foreach (var c in lane.Climbers) if (c.part == ClimbPart.OverEdge && IsBehind(c)) return false;
+            foreach (var c in lane.Climbers) if (IsBehind(c)) c.turnAsked = true;
+            return true;
+        }
+
+        private bool IsBehind(EnemyTraversal other)
+        {
+            if (other == this || other.goingDown != goingDown || other.part == ClimbPart.Leaving) return false;
+            if (other.part == ClimbPart.Approach) return true;
+            float above = other.transform.position.y - transform.position.y;
+            return goingDown ? above > 0f : above < 0f;
+        }
+
+        // Compares the walk to its goal from both ends of the link. Clearly longer from the end ahead means going back:
+        // when the goal is right by the end it came from, the way ahead is longer by the whole link.
+        private bool OtherWayIsBetter()
+        {
+            if (mover == null || !mover.TryGetGoal(out var goal)) return false;
+            var filter = new NavMeshQueryFilter { agentTypeID = nav.agentTypeID, areaMask = nav.areaMask };
+            // Not near walkable ground (a target in mid-air): wait and see where it lands
+            if (!NavMesh.SamplePosition(goal, out var hit, GoalReach, filter)) return false;
+            if (!PathLength(goingDown ? climbTop : climbBottom, hit.position, filter, out float back)) return false;
+            if (!PathLength(goingDown ? climbBottom : climbTop, hit.position, filter, out float ahead)) return true;
+            return ahead > back + Vector3.Distance(climbTop, climbBottom) * TurnMargin;
+        }
+
+        private static NavMeshPath path;
+        private static readonly Vector3[] corners = new Vector3[64];
+
+        // False when there is no way all the way there
+        private static bool PathLength(Vector3 from, Vector3 to, NavMeshQueryFilter filter, out float length)
+        {
+            length = 0f;
+            if (path == null) path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(from, to, filter, path) || path.status != NavMeshPathStatus.PathComplete) return false;
+            int n = path.GetCornersNonAlloc(corners);
+            for (int i = 1; i < n; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
+            return true;
         }
 
         // How far the body leans off its line at this point in the climb cycle
@@ -677,8 +804,14 @@ namespace Combat.AI
                 Play(FallHash, blendIn);
             }
 
-            // Ballistic arc: small hop up, gravity down, constant speed across
+            yield return Fall(end, face);
+        }
+
+        // Ballistic arc from here: small hop up, gravity down, constant speed across. Turns to this facing on the way.
+        private IEnumerator Fall(Vector3 end, Quaternion face)
+        {
             Vector3 from = transform.position;
+            Quaternion turnFrom = facing;
             float h = from.y - end.y;
             float v = hopSpeed;
             float time = (v + Mathf.Sqrt(v * v + 2f * fallGravity * Mathf.Max(0f, h))) / fallGravity;
@@ -690,9 +823,11 @@ namespace Combat.AI
                 Vector3 p = from + across * (t / time);
                 p.y = from.y + v * t - 0.5f * fallGravity * t * t;
                 transform.position = p;
+                facing = Quaternion.Slerp(turnFrom, face, t / time);
                 yield return null;
             }
             transform.position = end;
+            facing = face;
         }
 
         private IEnumerator LandAndRecover(float drop)

@@ -273,6 +273,16 @@ namespace Combat.AI
             return d.sqrMagnitude <= tolerance * tolerance;
         }
 
+        // Where it wants to go right now, also while something else is moving it. False when it is staying put.
+        public bool TryGetGoal(out Vector3 goal)
+        {
+            goal = transform.position;
+            if (pointOwner != null) goal = steerPoint;
+            else if (shouldMove && currentTarget != null) goal = currentTarget.Position;
+            else return false;
+            return true;
+        }
+
         public void Halt()
         {
             if (NavFree) nav.ResetPath();
