@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.AI;
@@ -44,6 +45,8 @@ namespace Combat.AI
         [SerializeField, Min(0.3f)] private float laneWidth = 0.65f;
         [Tooltip("Wait before the next enemy may follow in the same lane (s).")]
         [SerializeField, Min(0f)] private float laneGap = 0.6f;
+        [Tooltip("Longest wait for a lane nobody is climbing the other way in; after this it sets off anyway (s).")]
+        [SerializeField, Min(0f)] private float laneWait = 4f;
 
         [Header("Step off")]
         [Tooltip("Point in Step Off (0-1) where the feet leave the edge and the fall starts.")]
@@ -182,6 +185,8 @@ namespace Combat.AI
         private float fullRadius;
         private RuntimeAnimatorController checkedController;
         private bool setUp;
+        private Lane lane;        // the lane it is climbing in, null when it isn't climbing a link
+        private bool goingDown;   // which way it is climbing there
 
         public bool Busy => running != null;
 
@@ -266,9 +271,11 @@ namespace Combat.AI
             if (link != null)
             {
                 // Still on the link while it waits for a lane, so the ones behind queue up as usual
-                float wait = TakeLane(link, start, ref end, out start);
+                float giveUpAt = Time.time + laneWait, wait;
+                while (!TakeLane(link, transform.position, Time.time >= giveUpAt, ref end, out start, out wait)) yield return null;
                 for (float t = 0f; t < wait; t += Time.deltaTime) yield return null;
             }
+            startedAt = Time.time; // waiting its turn doesn't count toward the time limit
             end.y = GroundHeight(end);
             linkEnd = end;
             LeaveLink();
@@ -309,51 +316,88 @@ namespace Combat.AI
             nav.radius = 0.01f;
         }
 
-        // When each lane of a link is free again; goes away with the link
-        private static readonly ConditionalWeakTable<NavMeshLink, float[]> laneTimes = new ConditionalWeakTable<NavMeshLink, float[]>();
+        private class Lane
+        {
+            public float FreeAt;
+            public readonly List<EnemyTraversal> Climbers = new List<EnemyTraversal>();
+
+            // Someone is climbing the other way, so setting off now would go through them
+            public bool Blocked(bool down)
+            {
+                foreach (var c in Climbers) if (c.goingDown != down) return true;
+                return false;
+            }
+        }
+
+        // Go away with the link
+        private static readonly ConditionalWeakTable<NavMeshLink, Lane[]> linkLanes = new ConditionalWeakTable<NavMeshLink, Lane[]>();
 
         // Picks the side-by-side lane that is free soonest, nearest first, and moves both ends into it.
-        // Returns how long to wait before setting off.
-        private float TakeLane(NavMeshLink link, Vector3 at, ref Vector3 end, out Vector3 start)
+        // Climbs skip lanes where someone is climbing the other way: false when that is all of them, unless forced.
+        // Drops go out past the climbers, so they take any lane. Wait: how long until it may set off.
+        private bool TakeLane(NavMeshLink link, Vector3 at, bool force, ref Vector3 end, out Vector3 start, out float wait)
         {
             Vector3 near = TraversalLink.StartOf(link), far = TraversalLink.EndOf(link);
             if ((at - near).sqrMagnitude > (at - far).sqrMagnitude) (near, far) = (far, near);
             Vector3 across = far - near;
             across.y = 0f;
             Vector3 side = Vector3.Cross(Vector3.up, across.normalized);
+            float rise = far.y - near.y;
+            bool down = rise < 0f;
+            bool climbs = rise >= minDrop || (down && WantsClimbDown(link, -rise));
 
             int count = Mathf.Max(1, Mathf.FloorToInt(link.width / laneWidth));
-            if (!laneTimes.TryGetValue(link, out var free) || free.Length != count)
+            if (!linkLanes.TryGetValue(link, out var lanes) || lanes.Length != count)
             {
-                laneTimes.Remove(link);
-                free = new float[count];
-                laneTimes.Add(link, free);
+                linkLanes.Remove(link);
+                lanes = new Lane[count];
+                for (int i = 0; i < count; i++) lanes[i] = new Lane();
+                linkLanes.Add(link, lanes);
             }
 
+            start = at;
+            wait = 0f;
             float now = Time.time, offset = Vector3.Dot(at - near, side);
-            int lane = 0;
+            Lane best = null;
             float bestWait = float.PositiveInfinity, bestOff = 0f;
             for (int i = 0; i < count; i++)
             {
+                if (climbs && !force && lanes[i].Blocked(down)) continue;
                 float off = (i - (count - 1) * 0.5f) * link.width / count;
-                float wait = Mathf.Max(0f, free[i] - now);
+                float laneWaits = Mathf.Max(0f, lanes[i].FreeAt - now);
                 // A time far ahead is left over from an earlier play session
-                if (wait > laneGap + 0.1f) wait = 0f;
+                if (laneWaits > laneGap + 0.1f) laneWaits = 0f;
                 bool closer = Mathf.Abs(off - offset) < Mathf.Abs(bestOff - offset);
-                if (wait < bestWait - 0.001f || (wait < bestWait + 0.001f && closer))
+                if (laneWaits < bestWait - 0.001f || (laneWaits < bestWait + 0.001f && closer))
                 {
-                    lane = i;
-                    bestWait = wait;
+                    best = lanes[i];
+                    bestWait = laneWaits;
                     bestOff = off;
                 }
             }
-            free[lane] = now + bestWait + laneGap;
+            if (best == null) return false;
+
+            wait = bestWait;
+            best.FreeAt = now + wait + laneGap;
+            if (climbs)
+            {
+                LeaveLane();
+                lane = best;
+                goingDown = down;
+                lane.Climbers.Add(this);
+            }
 
             start = near + side * bestOff;
             start.y = at.y;
             Vector3 laneEnd = far + side * bestOff;
             if (NavMesh.SamplePosition(laneEnd, out var hit, 0.5f, NavMesh.AllAreas)) end = hit.position;
-            return bestWait;
+            return true;
+        }
+
+        private void LeaveLane()
+        {
+            if (lane != null) lane.Climbers.Remove(this);
+            lane = null;
         }
 
         // The real floor under a point; the NavMesh floats a little above it
@@ -772,6 +816,7 @@ namespace Combat.AI
             running = null;
             holdFacing = false;
             onLink = false;
+            LeaveLane();
             ReleaseAgent(true);
             RestoreAnimator(true);
             if (mover == null) return;
@@ -787,6 +832,7 @@ namespace Combat.AI
             running = null;
             holdFacing = false;
             onLink = false;
+            LeaveLane();
             ReleaseAgent(false);
             SetRootMotion(false);
             if (was) RestoreAnimator(false);
