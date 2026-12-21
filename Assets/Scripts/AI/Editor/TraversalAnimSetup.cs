@@ -32,7 +32,13 @@ namespace Combat.AI.EditorTools
             Land,    // all baked: lands in place from the clip's own air height
             Hang,    // moves forward and down into the hang
             Climb,   // moves up and forward over the lip
+            WallLoop, // climbs a wall in place, looping
         }
+
+        // Set by EnemyTraversal: speed of the step off, jump and landing states, and where the climbs are in their clips (0-1)
+        private const string JumpSpeed = "TraverseJumpSpeed", EdgeTime = "TraverseEdgeTime", WallTime = "TraverseWallTime";
+        // From an earlier version, removed when found
+        private const string OldClimbSpeed = "TraverseClimbSpeed";
 
         // State name, clip file, role, speed
         private static readonly (string state, string clip, Role role, float speed)[] States =
@@ -45,7 +51,17 @@ namespace Combat.AI.EditorTools
             ("Climb Up", "Freehang Climb", Role.Climb, 1f),
             ("Climb Low", "Braced Hang To Crouch", Role.Climb, 1f),
             ("Jump Up", "Jumping Up", Role.Land, 1f),      // jumps in place to grab the edge
+            ("Wall Climb Up", "Climbing Up Wall", Role.WallLoop, 1f),
+            ("Climb Over Top", "Climbing To Top", Role.Climb, 1f),
+            ("Climb Over Edge", "Climbing To Top", Role.Climb, 1f), // run backwards by EnemyTraversal, from the top down onto the wall
+            ("Wall Climb Down", "Climbing Down Wall", Role.WallLoop, 1f),
         };
+
+        // States whose speed is also multiplied by the jump speed (Fall is a held pose)
+        private static readonly string[] JumpSpeedStates = { "Step Off", "Land", "Hard Land", "Hang Drop", "Jump Up" };
+        // States EnemyTraversal plays itself, by setting the time in the clip
+        private static readonly string[] EdgeTimeStates = { "Climb Up", "Climb Low", "Climb Over Top", "Climb Over Edge" };
+        private static readonly string[] WallTimeStates = { "Wall Climb Up", "Wall Climb Down" };
 
         [MenuItem("FPS0/Enemies/Set Up Traversal Animations", priority = 600)]
         public static void Run()
@@ -100,7 +116,7 @@ namespace Combat.AI.EditorTools
             if (src == null) { Debug.LogError(Tag + "No take in " + path); return; }
 
             src.name = name;
-            src.loopTime = false;
+            src.loopTime = role == Role.WallLoop;
             src.loop = false;
             src.lockRootRotation = true;
             src.keepOriginalOrientation = true;
@@ -119,6 +135,7 @@ namespace Combat.AI.EditorTools
                     src.lockRootPositionXZ = false;
                     break;
                 case Role.Climb:
+                case Role.WallLoop:
                     // Height measured from the feet, so matching the root onto the top point puts the feet there
                     src.lockRootHeightY = false; src.heightFromFeet = true; src.keepOriginalPositionY = false;
                     src.lockRootPositionXZ = false;
@@ -148,6 +165,11 @@ namespace Combat.AI.EditorTools
             var sub = root.stateMachines.Select(c => c.stateMachine).FirstOrDefault(m => m.name == "Traverse");
             if (sub == null) sub = root.AddStateMachine("Traverse", new Vector3(500f, 300f, 0f));
 
+            foreach (var speedName in new[] { JumpSpeed, EdgeTime, WallTime })
+                if (controller.parameters.All(p => p.name != speedName))
+                    controller.AddParameter(new AnimatorControllerParameter
+                        { name = speedName, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+
             int i = 0;
             foreach (var (stateName, clipName, _, speed) in States)
             {
@@ -156,10 +178,16 @@ namespace Combat.AI.EditorTools
                 if (state == null) state = sub.AddState(stateName, new Vector3(300f, 60f * i, 0f));
                 state.motion = clip;
                 state.speed = speed;
+                state.speedParameterActive = JumpSpeedStates.Contains(stateName);
+                state.speedParameter = state.speedParameterActive ? JumpSpeed : "";
+                bool edge = EdgeTimeStates.Contains(stateName);
+                state.timeParameterActive = edge || WallTimeStates.Contains(stateName);
+                state.timeParameter = !state.timeParameterActive ? "" : edge ? EdgeTime : WallTime;
                 state.writeDefaultValues = writeDefaults;
                 state.iKOnFeet = false;
                 i++;
             }
+            foreach (var old in controller.parameters.Where(p => p.name == OldClimbSpeed)) controller.RemoveParameter(old);
             EditorUtility.SetDirty(controller);
             Debug.Log(Tag + "Traverse states on " + controller.name);
         }

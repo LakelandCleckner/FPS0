@@ -87,7 +87,9 @@ namespace Combat.AI
         public bool Facing => faceOwner != null;
         // Set by EnemyTraversal while it moves the body across a link or an entry: hands off the agent
         public bool Traversing { get; set; }
-        public Vector3 Velocity => nav != null ? nav.velocity : Vector3.zero;
+        // How fast EnemyTraversal is walking the body, so the legs move with it (the agent itself stands still)
+        public Vector3 TraversalVelocity { get; set; }
+        public Vector3 Velocity => Traversing ? TraversalVelocity : nav != null ? nav.velocity : Vector3.zero;
 
         public float BaseMoveSpeed => Stat(movementKeys != null ? movementKeys.moveSpeed : null, baseMoveSpeed);
         public float ChaseFactor => Stat(movementKeys != null ? movementKeys.chaseSpeedMultiplier : null, chaseSpeedMultiplier);
@@ -140,6 +142,7 @@ namespace Combat.AI
             pushUntil = 0f;
             stunHeld = false;
             Traversing = false;
+            TraversalVelocity = Vector3.zero;
             currentTarget = null;
             shouldMove = false;
             lastAppliedSpeed = -1f;

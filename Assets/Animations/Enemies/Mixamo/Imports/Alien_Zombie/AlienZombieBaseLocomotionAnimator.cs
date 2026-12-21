@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
+using Combat.AI;
 
 namespace Enemies.Animation
 {
@@ -37,11 +38,13 @@ namespace Enemies.Animation
         [SerializeField, Min(0f)] private float stopThreshold = 0.05f;
 
         private int speedHash;
+        private EnemyMover mover;
 
         private void Awake()
         {
             if (nav == null) nav = GetComponent<NavMeshAgent>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
+            mover = GetComponent<EnemyMover>();
 
             speedHash = Animator.StringToHash(speedParam);
 
@@ -57,7 +60,8 @@ namespace Enemies.Animation
             float speed = 0f;
             if (nav.isActiveAndEnabled)
             {
-                Vector3 v = nav.velocity;
+                // The mover also knows about climbs and drops, where the agent stands still while the body walks
+                Vector3 v = mover != null ? mover.Velocity : nav.velocity;
                 v.y = 0f;                       // slopes aren't speed
                 speed = v.magnitude;
                 if (speed < stopThreshold) speed = 0f;
