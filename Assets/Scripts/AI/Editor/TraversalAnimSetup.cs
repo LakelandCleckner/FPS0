@@ -52,15 +52,22 @@ namespace Combat.AI.EditorTools
             ("Climb Low", "Braced Hang To Crouch", Role.Climb, 1f),
             ("Jump Up", "Jumping Up", Role.Land, 1f),      // jumps in place to grab the edge
             ("Wall Climb Up", "Climbing Up Wall", Role.WallLoop, 1f),
+            ("Jump Onto Wall", "Climbing(1)", Role.Climb, 1f), // runs at the wall and jumps on, into Wall Climb Up
             ("Climb Over Top", "Climbing To Top", Role.Climb, 1f),
             ("Climb Over Edge", "Climbing To Top", Role.Climb, 1f), // run backwards by EnemyTraversal, from the top down onto the wall
             ("Wall Climb Down", "Climbing Down Wall", Role.WallLoop, 1f),
         };
 
+        // Clips used only in part: from and to (s). EnemyTraversal's measured path covers the same part.
+        private static readonly (string clip, float from, float to)[] Parts =
+        {
+            ("Climbing(1)", 0.6f, 1.75f), // the last running step to both hands and feet on the wall
+        };
+
         // States whose speed is also multiplied by the jump speed (Fall is a held pose)
         private static readonly string[] JumpSpeedStates = { "Step Off", "Land", "Hard Land", "Hang Drop", "Jump Up" };
         // States EnemyTraversal plays itself, by setting the time in the clip
-        private static readonly string[] EdgeTimeStates = { "Climb Up", "Climb Low", "Climb Over Top", "Climb Over Edge" };
+        private static readonly string[] EdgeTimeStates = { "Climb Up", "Climb Low", "Climb Over Top", "Climb Over Edge", "Jump Onto Wall" };
         private static readonly string[] WallTimeStates = { "Wall Climb Up", "Wall Climb Down" };
 
         [MenuItem("FPS0/Enemies/Set Up Traversal Animations", priority = 600)]
@@ -114,6 +121,15 @@ namespace Combat.AI.EditorTools
                 ? importer.clipAnimations[0]
                 : importer.defaultClipAnimations.FirstOrDefault();
             if (src == null) { Debug.LogError(Tag + "No take in " + path); return; }
+
+            foreach (var part in Parts)
+            {
+                if (part.clip != name) continue;
+                var take = importer.importedTakeInfos.FirstOrDefault(t => t.name == src.takeName);
+                if (take.sampleRate <= 0f) { Debug.LogError(Tag + "Can't read the frame rate of " + path); return; }
+                src.firstFrame = Mathf.Round(part.from * take.sampleRate);
+                src.lastFrame = Mathf.Round(part.to * take.sampleRate);
+            }
 
             src.name = name;
             src.loopTime = role == Role.WallLoop;
