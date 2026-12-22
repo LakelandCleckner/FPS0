@@ -22,6 +22,7 @@ MonoBehaviour:
   - 0
   mode: 0
   maps: []
+  waves: {fileID: 11400000, guid: 14997ec441209b2555f1d667658640ba, type: 2}
   roomSettings: {fileID: 11400000, guid: 6caf8f52a43fdea4ba35c20afca6ea2f, type: 2}
   roomOrigin: {x: 0, y: 0, z: 1000}
   budgetGrowthPerTier: 0.03

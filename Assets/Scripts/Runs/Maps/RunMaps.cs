@@ -51,7 +51,12 @@ namespace Combat.Runs
         // Boss points come with the boss branch
         public EnemyBrain Boss => null;
 
-        private void Awake() => run = GetComponent<RunManager>();
+        private void Awake()
+        {
+            run = GetComponent<RunManager>();
+            if (GetComponent<WaveDirector>() == null) gameObject.AddComponent<WaveDirector>();
+        }
+
         private void OnEnable() => run.Ended += HandleEnded;
         private void OnDisable() => run.Ended -= HandleEnded;
 

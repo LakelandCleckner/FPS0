@@ -11,7 +11,7 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map and test enemies.
+    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map, its waves and test enemies.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
@@ -35,7 +35,7 @@ namespace Combat.Runs.EditorTools
         private Vector2 listScroll, scroll;
         private string newName = "";
         private int runTier = 1;
-        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, enemiesOpen = true;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, wavesOpen = true, enemiesOpen = true;
         private bool validated;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
@@ -95,6 +95,7 @@ namespace Combat.Runs.EditorTools
             if (Section(ref placeOpen, "Place markers")) PlaceSection(scene);
             if (Section(ref validateOpen, "Validate")) ValidateSection(settings, scene);
             if (Section(ref runOpen, "Start a run")) RunSection();
+            if (Section(ref wavesOpen, "Waves")) WavesSection(settings);
             if (Section(ref enemiesOpen, "Test enemies")) EnemiesSection();
             EditorGUILayout.EndScrollView();
         }
@@ -470,6 +471,35 @@ namespace Combat.Runs.EditorTools
             }
             MapLabLaunch.Set(selected, runTier);
             EditorApplication.EnterPlaymode();
+        }
+
+        // ------------------------------------------------------------------ waves
+
+        private void WavesSection(RunSettingsSO settings)
+        {
+            if (settings != null)
+            {
+                var waves = (WaveSettingsSO)EditorGUILayout.ObjectField("Wave settings", settings.waves, typeof(WaveSettingsSO), false);
+                if (waves != settings.waves)
+                {
+                    Undo.RecordObject(settings, "Wave settings");
+                    settings.waves = waves;
+                    EditorUtility.SetDirty(settings);
+                }
+            }
+
+            var run = Application.isPlaying ? RunManager.Active : null;
+            var director = run != null ? run.GetComponent<WaveDirector>() : null;
+            if (director == null || !director.Active)
+            {
+                EditorGUILayout.HelpBox("Start a run on a map to see its waves.", MessageType.None);
+                return;
+            }
+            director.Paused = EditorGUILayout.Toggle(new GUIContent("Hold back new squads", "Enemies already out keep fighting."), director.Paused);
+            EditorGUILayout.LabelField("Alive", $"{director.Alive} / {director.Target}" + (director.Coming > 0 ? $", {director.Coming} coming in" : ""));
+            EditorGUILayout.LabelField("Squads sent", director.SquadsSent > 0 ? $"{director.SquadsSent}, last at {director.LastSpot}" : "none yet");
+            var c = director.LastCheck;
+            EditorGUILayout.LabelField("Spots, last look", $"{c.Usable} usable, {c.Seen} in view, {c.Recent} just used, {c.TooClose} too close, {c.TooFar} too far");
         }
 
         // ------------------------------------------------------------------ test enemies

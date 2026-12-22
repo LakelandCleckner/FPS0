@@ -27,6 +27,8 @@ namespace Combat.Runs
         public RunSpaceMode mode = RunSpaceMode.Rooms;
         [Tooltip("Maps a run picks from in Maps mode.")]
         public List<MapSO> maps = new List<MapSO>();
+        [Tooltip("How map runs are kept full of enemies.")]
+        public WaveSettingsSO waves;
 
         [Header("Rooms")]
         [Tooltip("Generator settings for run rooms.")]
@@ -115,6 +117,8 @@ namespace Combat.Runs
         {
             plan.Expect(maxEnemies);
             plan.AddLootTable(chestLoot);
+            // A tool can ask for a map while the settings are on Rooms
+            if (waves != null && (UsesMaps || RunLaunch.HasMap)) waves.AddWarmup(plan);
 
             // Same filter the room generator picks waves from
             var pool = roomSettings != null ? roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0) : new List<EnemySquadSO>();
