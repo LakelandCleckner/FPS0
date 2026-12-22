@@ -293,7 +293,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hardLandHeight: 4
-  hangDropHeight: 6.5
+  hangDropHeight: 100
   minDrop: 0.5
   leaveAt: 0.42
   letGoAt: 0.9
