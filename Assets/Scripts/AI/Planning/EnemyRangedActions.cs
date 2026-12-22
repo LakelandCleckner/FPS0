@@ -53,7 +53,8 @@ namespace Combat.AI.Goap
 
         protected virtual bool HasDestination(Data data) => data.Brain == null || data.Brain.HasFiringPoint;
 
-        // Run long moves, walk short ones; 1 m of hysteresis so a move near the threshold doesn't flip gait
+        // Run long moves, walk short ones; 1 m of hysteresis so a move near the threshold doesn't flip gait.
+        // Always run to a climb or drop: the top of a wall is close on the ground plan but a long way round.
         private static void UpdateGait(IMonoAgent agent, Data data)
         {
             if (data.Mover == null) return;
@@ -70,7 +71,8 @@ namespace Combat.AI.Goap
                 d.y = 0f;
                 left = d.magnitude;
             }
-            if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
+            if (data.Mover.CrossingAhead) data.Running = true;
+            else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
             if (Mathf.Approximately(factor, data.Factor)) return;

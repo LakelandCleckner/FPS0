@@ -306,8 +306,13 @@ namespace Combat.Runs.EditorTools
 
         private static void SetKind(EntryMarker entry, EntryKind kind)
         {
+            // Start point: a climb's lip just behind the marker, a drop-in's ledge spot up and behind it
+            var start = new GameObject("Start").transform;
+            start.SetParent(entry.transform, false);
+            start.localPosition = kind == EntryKind.Climb ? new Vector3(0f, 0f, -0.8f) : new Vector3(0f, 4f, -2f);
             var so = new SerializedObject(entry);
             so.FindProperty("kind").enumValueIndex = (int)kind;
+            so.FindProperty("start").objectReferenceValue = start;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -401,7 +406,11 @@ namespace Combat.Runs.EditorTools
             if (NavMesh.CalculateTriangulation().vertices.Length == 0) { Add(MessageType.Error, "No NavMesh. Bake it first.", null); return; }
             foreach (var c in m.Starts) OnNavMesh(c.transform.position, c.gameObject, "Player start");
             foreach (var c in m.SpawnPoints) OnNavMesh(c.transform.position, c.gameObject, "Spawn point");
-            foreach (var c in m.Entries) OnNavMesh(c.transform.position, c.gameObject, "Entry");
+            foreach (var c in m.Entries)
+            {
+                OnNavMesh(c.transform.position, c.gameObject, "Entry");
+                if (c.Start == null) Add(MessageType.Warning, $"Entry {c.name} has no start point; it acts as a plain spawn point.", c.gameObject);
+            }
             foreach (var c in m.BossPoints) OnNavMesh(c.transform.position, c.gameObject, "Boss point");
             foreach (var c in m.Respawns) OnNavMesh(c.transform.position, c.gameObject, "Respawn point");
             foreach (var d in m.Doors)
