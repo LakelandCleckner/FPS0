@@ -85,7 +85,17 @@ namespace Combat.AI
         public bool Stunned => Time.time < stunUntil;
         public Vector3 LookPoint => lookTransform != null ? lookTransform.position : lookPoint;
         public bool Facing => faceOwner != null;
-        public Vector3 Velocity => nav != null ? nav.velocity : Vector3.zero;
+        // Set by EnemyTraversal while it moves the body across a link or an entry: hands off the agent
+        public bool Traversing { get; set; }
+        // How fast EnemyTraversal is walking the body, so the legs move with it (the agent itself stands still)
+        public Vector3 TraversalVelocity { get; set; }
+        // Set by EnemyTraversal from the first climb, jump or fall clip to the last: the hands can't hold a gun.
+        // Off while it only walks up to the wall or away from it.
+        public bool HandsBusy { get; set; }
+        // The way to the current destination climbs or drops over a link, or it is on one now
+        public bool CrossingAhead => Traversing || (nav != null && nav.isActiveAndEnabled
+                                                    && (nav.isOnOffMeshLink || (nav.hasPath && nav.nextOffMeshLinkData.valid)));
+        public Vector3 Velocity => Traversing ? TraversalVelocity : nav != null ? nav.velocity : Vector3.zero;
 
         public float BaseMoveSpeed => Stat(movementKeys != null ? movementKeys.moveSpeed : null, baseMoveSpeed);
         public float ChaseFactor => Stat(movementKeys != null ? movementKeys.chaseSpeedMultiplier : null, chaseSpeedMultiplier);
@@ -137,6 +147,9 @@ namespace Combat.AI
             stunUntil = 0f;
             pushUntil = 0f;
             stunHeld = false;
+            Traversing = false;
+            TraversalVelocity = Vector3.zero;
+            HandsBusy = false;
             currentTarget = null;
             shouldMove = false;
             lastAppliedSpeed = -1f;
@@ -240,7 +253,7 @@ namespace Combat.AI
             dodgePoint = point;
             dodgeSpeed = speed;
             dodgeUntil = Time.time + maxTime;
-            if (nav.isActiveAndEnabled && nav.isOnNavMesh) nav.SetDestination(point);
+            if (NavFree) nav.SetDestination(point);
         }
 
         // Shoves the body by this offset over the given time; stuns it for that long
@@ -267,10 +280,24 @@ namespace Combat.AI
             return d.sqrMagnitude <= tolerance * tolerance;
         }
 
+        // Where it wants to go right now, also while something else is moving it. False when it is staying put.
+        public bool TryGetGoal(out Vector3 goal)
+        {
+            goal = transform.position;
+            if (pointOwner != null) goal = steerPoint;
+            else if (shouldMove && currentTarget != null) goal = currentTarget.Position;
+            else return false;
+            return true;
+        }
+
         public void Halt()
         {
-            if (nav.isActiveAndEnabled && nav.isOnNavMesh) nav.ResetPath();
+            if (NavFree) nav.ResetPath();
         }
+
+        // The agent can take new orders: not mid-crossing (a new path or a reset there drops it off the link,
+        // and the agent snaps the body back to the link's start)
+        private bool NavFree => nav.isActiveAndEnabled && nav.isOnNavMesh && !Traversing;
 
         // ---- GOAP agent target events ----
 
@@ -286,13 +313,13 @@ namespace Combat.AI
         {
             currentTarget = t;
             shouldMove = t is TransformTarget || !inRange;
-            if (shouldMove && nav.isActiveAndEnabled && nav.isOnNavMesh) nav.SetDestination(currentTarget.Position);
+            if (shouldMove && NavFree) nav.SetDestination(currentTarget.Position);
         }
 
         private void HandleTargetNotInRange(ITarget _)
         {
             shouldMove = true;
-            if (currentTarget != null && nav.isActiveAndEnabled && nav.isOnNavMesh) nav.SetDestination(currentTarget.Position);
+            if (currentTarget != null && NavFree) nav.SetDestination(currentTarget.Position);
         }
 
         private void HandleTargetLost()
@@ -323,6 +350,12 @@ namespace Combat.AI
             if (agent.IsPaused)
             {
                 nav.isStopped = true;
+                return;
+            }
+
+            if (Traversing)
+            {
+                if (nav.isActiveAndEnabled && nav.isOnNavMesh) nav.isStopped = true;
                 return;
             }
 
@@ -410,7 +443,7 @@ namespace Combat.AI
         private void LateUpdate()
         {
             using var marker = AIProfiling.Mover.Auto();
-            if (faceOwner == null || lookOwner == null || agent.IsPaused || Stunned) return;
+            if (faceOwner == null || lookOwner == null || agent.IsPaused || Stunned || Traversing) return;
             if (melee != null && melee.IsSwinging) return;
             Vector3 to = LookPoint - transform.position;
             to.y = 0f;

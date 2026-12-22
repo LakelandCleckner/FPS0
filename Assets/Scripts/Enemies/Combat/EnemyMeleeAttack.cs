@@ -134,6 +134,7 @@ namespace Combat.Enemies
         private Vector3 lungeTarget;
         private float lunged;
         private EnemyDefinitionApplier definition;
+        private Combat.AI.EnemyMover mover;
         private DamageTypeSO activeDamageType;
         private readonly List<IHitEffect> extraEffects = new List<IHitEffect>();
 
@@ -155,6 +156,7 @@ namespace Combat.Enemies
             if (animator == null) animator = GetComponentInChildren<Animator>();
             if (navAgent == null) navAgent = GetComponent<NavMeshAgent>();
             definition = GetComponent<EnemyDefinitionApplier>();
+            mover = GetComponent<Combat.AI.EnemyMover>();
             activeDamageType = damageType;
 
             attackingHash = Animator.StringToHash(attackingBool);
@@ -188,6 +190,8 @@ namespace Combat.Enemies
         {
             if (IsSwinging || IsCoolingDown || player == null || moves.Count == 0) return false;
             if (combatantStats != null && combatantStats.IsDying) return false;
+            // Range ignores height, so a climbing enemy would swing at a player on the ledge above
+            if (mover != null && mover.Traversing) return false;
 
             Vector3 to = player.position - transform.position;
             to.y = 0f;
