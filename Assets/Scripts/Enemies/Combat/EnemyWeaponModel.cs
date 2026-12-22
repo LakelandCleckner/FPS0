@@ -8,6 +8,7 @@ using Combat.Weapons;
 namespace Combat.Enemies
 {
     // Holds a weapon's world model by its TP grip, same as the player body: barrel onto the animated left hand for long guns, aimed through the spine.
+    // Goes on the back while EnemyTraversal moves the body, so both hands are free for the climb.
     [DefaultExecutionOrder(120)]
     [RequireComponent(typeof(Animator))]
     public class EnemyWeaponModel : MonoBehaviour
@@ -39,6 +40,14 @@ namespace Combat.Enemies
         [Tooltip("Seconds to roll the gun in or out.")]
         [SerializeField, Min(0.01f)] private float tiltTime = 0.15f;
 
+        [Header("On the back (climbs and drops)")]
+        [Tooltip("Seconds to move the gun between the hand and the back.")]
+        [SerializeField, Min(0.01f)] private float stowTime = 0.25f;
+        [Tooltip("Where the middle of the gun sits, from the upper chest: right, up, forward (m). More negative forward = further off the back.")]
+        [SerializeField] private Vector3 backOffset = new Vector3(0f, 0f, -0.25f);
+        [Tooltip("Lean of the barrel from straight up, toward the left shoulder (degrees).")]
+        [SerializeField, Range(-180f, 180f)] private float backAngle = 35f;
+
         public WeaponSO Weapon => weapon;
         public GunModel Gun { get; private set; }
         public Transform Muzzle => Gun != null ? Gun.Muzzle : null;
@@ -47,6 +56,7 @@ namespace Combat.Enemies
         private EnemyRangedAttack ranged;
         private CombatantStats stats;
         private EnemyPerception perception;
+        private EnemyMover mover;
         private readonly Transform[] spine = new Transform[3];
         private float aimWeight;
         private Transform rightHand, leftUpper, leftLower, leftHand, leftMiddle;
@@ -56,6 +66,7 @@ namespace Combat.Enemies
         private Vector3 baseLocalPos;
         private Quaternion baseLocalRot;
         private float supportWeight;
+        private float stow; // 0 = in the hand, 1 = on the back
         private bool spawned;
 
         private void Awake() => EnsureModel();
@@ -70,6 +81,7 @@ namespace Combat.Enemies
             if (ranged != null) ranged.Fired -= HandleFired;
             kickClock = -1f;
             tilt = 0f;
+            stow = 0f;
         }
 
         private void HandleFired() => kickClock = 0f;
@@ -84,6 +96,7 @@ namespace Combat.Enemies
             ranged = GetComponentInParent<EnemyRangedAttack>();
             stats = GetComponentInParent<CombatantStats>();
             perception = GetComponentInParent<EnemyPerception>();
+            mover = GetComponentInParent<EnemyMover>();
             if (animator == null || !animator.isHuman) return null;
 
             rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -109,11 +122,24 @@ namespace Combat.Enemies
         private void LateUpdate()
         {
             if (Gun == null) return;
-            if (stats != null && stats.IsDying) { supportWeight = aimWeight = 0f; return; }
+            if (stats != null && stats.IsDying)
+            {
+                supportWeight = aimWeight = 0f;
+                // Killed on the wall: the gun stays on the back instead of trailing the hand
+                if (stow > 0f)
+                {
+                    Gun.transform.localPosition = baseLocalPos;
+                    Gun.transform.localRotation = baseLocalRot;
+                    MoveToBack();
+                }
+                return;
+            }
 
             float dt = Time.deltaTime;
-            supportWeight = Mathf.MoveTowards(supportWeight, animator.enabled ? 1f : 0f, dt / supportBlend);
-            bool reloading = ranged != null && ranged.IsReloading;
+            bool crossing = mover != null && mover.Traversing;
+            stow = Mathf.MoveTowards(stow, crossing ? 1f : 0f, dt / stowTime);
+            supportWeight = Mathf.MoveTowards(supportWeight, animator.enabled && !crossing ? 1f : 0f, dt / supportBlend);
+            bool reloading = !crossing && ranged != null && ranged.IsReloading;
             tilt = Mathf.MoveTowards(tilt, reloading ? 1f : 0f, dt / tiltTime);
 
             var root = Gun.transform;
@@ -142,6 +168,34 @@ namespace Combat.Enemies
             Vector3 palm = support != null ? support.position : root.TransformPoint(glueLocalPos);
             Quaternion palmRot = support != null ? support.rotation : root.rotation * glueLocalRot;
             ThirdPersonWeapon.PlaceLeftHand(leftUpper, leftLower, leftHand, leftMiddle, palm, palmRot, supportWeight);
+
+            if (stow > 0f) MoveToBack();
+        }
+
+        // Moves the gun from its place in the hand toward the back: flat against it, barrel up, middle of the gun on backOffset.
+        // Reads the upper chest's axes as right, up and forward, which holds for Mixamo bodies.
+        private void MoveToBack()
+        {
+            var chest = spine[2] != null ? spine[2] : spine[1] != null ? spine[1] : spine[0];
+            if (chest == null) return;
+
+            var root = Gun.transform;
+            Vector3 handPos = root.position;
+            Quaternion handRot = root.rotation;
+
+            Quaternion lean = chest.rotation * Quaternion.AngleAxis(backAngle, Vector3.forward);
+            // The gun's own top (its Y axis) turns to the side, so it lies flat
+            root.rotation = Quaternion.LookRotation(lean * Vector3.up, lean * Vector3.right)
+                            * Quaternion.Inverse(Quaternion.LookRotation(Gun.TpAimAxis, Vector3.up));
+            Vector3 grip = Gun.TpGrip != null ? Gun.TpGrip.position : root.position;
+            Vector3 middle = Gun.Muzzle != null ? (grip + Gun.Muzzle.position) * 0.5f : grip;
+            Vector3 backPos = root.position + chest.position + chest.rotation * backOffset - middle;
+            Quaternion backRot = root.rotation;
+
+            // Swings out past the right side on the way, not through the body
+            float t = Mathf.SmoothStep(0f, 1f, stow);
+            Vector3 swing = chest.right * (Mathf.Sin(t * Mathf.PI) * 0.25f);
+            root.SetPositionAndRotation(Vector3.Lerp(handPos, backPos, t) + swing, Quaternion.Slerp(handRot, backRot, t));
         }
 
         // Upper body pitches up on each shot and settles back
@@ -163,7 +217,7 @@ namespace Combat.Enemies
         private void UpdateAim()
         {
             var phase = ranged != null ? ranged.CurrentPhase : EnemyRangedAttack.Phase.Lowered;
-            bool raised = animator.enabled && (ranged == null || !ranged.Staggered)
+            bool raised = animator.enabled && stow <= 0f && (ranged == null || !ranged.Staggered)
                           && (phase == EnemyRangedAttack.Phase.Raising || phase == EnemyRangedAttack.Phase.Ready
                               || phase == EnemyRangedAttack.Phase.Bursting);
             bool hasPoint = perception != null && (perception.HasTarget || perception.HasLastKnown);

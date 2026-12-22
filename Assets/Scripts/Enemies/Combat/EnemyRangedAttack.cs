@@ -107,6 +107,7 @@ namespace Combat.Enemies
 
         private EnemyPerception perception;
         private EnemyBrain brain;
+        private EnemyMover mover;
         private EnemyDefinitionApplier definition;
         private EnemyBehaviourProfileSO profile;
         private IDelivery hitscanDelivery;
@@ -160,6 +161,7 @@ namespace Combat.Enemies
             if (animator == null) animator = GetComponentInChildren<Animator>();
             perception = GetComponent<EnemyPerception>();
             brain = GetComponent<EnemyBrain>();
+            mover = GetComponent<EnemyMover>();
             definition = GetComponent<EnemyDefinitionApplier>();
             var weaponModel = GetComponentInChildren<EnemyWeaponModel>();
             if (weaponModel != null && weaponModel.EnsureModel() != null && weaponModel.Muzzle != null) muzzle = weaponModel.Muzzle;
@@ -209,7 +211,7 @@ namespace Combat.Enemies
 
         public bool StartReload()
         {
-            if (IsReloading || MagazineSize <= 0) return false;
+            if (IsReloading || Crossing || MagazineSize <= 0) return false;
             if (CurrentPhase == Phase.Bursting) EndBurst();
             CurrentPhase = Phase.Reloading;
             reloadUntil = Time.time + ReloadTime;
@@ -226,9 +228,14 @@ namespace Combat.Enemies
 
         // ---- frame ----
 
+        // Climbing, dropping or walking a link: the gun is on the back
+        private bool Crossing => mover != null && mover.Traversing;
+
         private void Update()
         {
             if (combatantStats != null && combatantStats.IsDying) { Disengage(); SetAiming(false); return; }
+
+            if (Crossing) { LowerForCrossing(); return; }
 
             float now = Time.time;
             bool visible = perception != null && perception.HasTarget && perception.TargetVisible;
@@ -250,6 +257,16 @@ namespace Combat.Enemies
 
             CurrentPhase = now - raisedAt < Windup ? Phase.Raising : Phase.Ready;
             if (CurrentPhase == Phase.Ready && CanStartBurst(now, visible)) StartBurst(now);
+        }
+
+        // No shooting or reloading on the way; a cut-short reload starts again afterwards, and so does the aim
+        private void LowerForCrossing()
+        {
+            SetAiming(false);
+            if (CurrentPhase == Phase.Bursting) EndBurst();
+            CurrentPhase = Phase.Lowered;
+            settle = 0f;
+            wasVisible = false;
         }
 
         private void UpdateSight(bool visible, float now)
