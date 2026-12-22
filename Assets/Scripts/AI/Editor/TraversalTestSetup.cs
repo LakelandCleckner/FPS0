@@ -10,11 +10,15 @@ namespace Combat.AI.EditorTools
     // such as EncounterTest). Drop platforms 2, 4 and 8 m tall with one-way drop links and an enemy on each top;
     // two-way walls 4, 6 and 8 m tall to the west with three enemies on each (4 and 8 m climb down, 6 m drops);
     // climb blocks 1.5 and 2.5 m tall with up-links in front and a ramp behind for the player, enemies below them.
-    // Zombies only: they chase into melee, so they have to take the links (riflemen just shoot from where they stand).
+    // Those are zombies: they chase into melee, so they take the links by themselves.
+    // Shooter walls 2.5, 4 and 6 m tall to the east with a rifleman and a pistoler on each. Shooters stop and shoot from
+    // where they stand, so TraversalTestCourse keeps sending them to the other end of their wall (4 m climbs down, the rest drop).
     // Moves the Player-tagged object onto the course. Don't save the scene; delete this file, TraversalTestCourse.cs and the course after.
     public static class TraversalTestSetup
     {
         private const string Zombie = "Assets/Prefabs/Enemies/EnemyRoot_ZombieAlien_Base.prefab";
+        private const string Rifleman = "Assets/Prefabs/Enemies/EnemyRoot_Rifleman_Base.prefab";
+        private const string Pistoler = "Assets/Prefabs/Enemies/EnemyRoot_Pistoler_Base.prefab";
         private static readonly Vector3 Origin = new Vector3(1000f, 0f, 1000f);
         private const float Size = 6f;
         // Link ends must sit on the baked NavMesh, which stops about an agent radius short of edges and walls
@@ -87,11 +91,45 @@ namespace Combat.AI.EditorTools
                     enemies.Add(Enemy(enemyRoot, Zombie, new Vector3(front - 1.5f, h, z + j * 1.4f), 90f));
             }
 
+            // Shooter walls: east of the start, front face west toward it, ramp down the back for the player.
+            // Within pistol range of the start (22 m), except the low one, where they only walk and climb
+            var shooters = new System.Collections.Generic.List<(GameObject enemy, Vector3 top, Vector3 bottom, bool startsOnTop)>();
+            float[] shooterHeights = { 4f, 6f, 2.5f }, shooterZ = { 2f, -8f, -18f };
+            for (int i = 0; i < shooterHeights.Length; i++)
+            {
+                float h = shooterHeights[i], z = shooterZ[i], front = 22f - Size / 2f, back = 22f + Size / 2f;
+                Box(root, $"Shooter Wall {h} m", new Vector3(22f, h / 2f, z), new Vector3(Size, h, Size), Quaternion.identity);
+                float run = h * 2.5f;
+                float len = Mathf.Sqrt(h * h + run * run), angle = Mathf.Atan2(h, run) * Mathf.Rad2Deg;
+                Box(root, $"Shooter Ramp {h} m", new Vector3(back + run / 2f, h / 2f - 0.2f, z), new Vector3(len, 0.4f, 3f), Quaternion.Euler(0f, 0f, -angle));
+                var link = Link(root, $"Shooter Link {h} m", new Vector3(front - LinkOut, 0f, z), new Vector3(front + LinkIn, h, z));
+                link.gameObject.AddComponent<TraversalLink>()
+                    .Set(TraversalDirection.Both, h == 4f ? GoingDownMove.ClimbDown : GoingDownMove.Drop);
+                Vector3 top = new Vector3(22f, h, z), bottom = new Vector3(front - 4f, 0f, z);
+                var rifleman = Enemy(enemyRoot, Rifleman, top, 270f);
+                var pistoler = Enemy(enemyRoot, Pistoler, bottom, 270f);
+                enemies.Add(rifleman);
+                enemies.Add(pistoler);
+                shooters.Add((rifleman, top, bottom, true));
+                shooters.Add((pistoler, top, bottom, false));
+            }
+
             var so = new SerializedObject(course);
             so.FindProperty("surface").objectReferenceValue = surface;
             var list = so.FindProperty("enemies");
             list.arraySize = enemies.Count;
             for (int i = 0; i < enemies.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = enemies[i];
+            var shooterList = so.FindProperty("shooters");
+            shooterList.arraySize = shooters.Count;
+            for (int i = 0; i < shooters.Count; i++)
+            {
+                var entry = shooterList.GetArrayElementAtIndex(i);
+                entry.FindPropertyRelative("enemy").objectReferenceValue = shooters[i].enemy;
+                entry.FindPropertyRelative("top").vector3Value = shooters[i].top;
+                entry.FindPropertyRelative("bottom").vector3Value = shooters[i].bottom;
+                entry.FindPropertyRelative("onTop").boolValue = shooters[i].startsOnTop;
+            }
+            so.FindProperty("zoneSize").floatValue = Size;
             so.ApplyModifiedPropertiesWithoutUndo();
             surface.BuildNavMesh();
 
