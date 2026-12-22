@@ -228,7 +228,7 @@ namespace Combat.Enemies
 
         // ---- frame ----
 
-        // Climbing, dropping or walking a link: the gun is on the back
+        // Climbing, dropping or walking a link: the gun is down or on the back
         private bool Crossing => mover != null && mover.Traversing;
 
         private void Update()

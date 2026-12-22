@@ -89,6 +89,12 @@ namespace Combat.AI
         public bool Traversing { get; set; }
         // How fast EnemyTraversal is walking the body, so the legs move with it (the agent itself stands still)
         public Vector3 TraversalVelocity { get; set; }
+        // Set by EnemyTraversal from the first climb, jump or fall clip to the last: the hands can't hold a gun.
+        // Off while it only walks up to the wall or away from it.
+        public bool HandsBusy { get; set; }
+        // The way to the current destination climbs or drops over a link, or it is on one now
+        public bool CrossingAhead => Traversing || (nav != null && nav.isActiveAndEnabled
+                                                    && (nav.isOnOffMeshLink || (nav.hasPath && nav.nextOffMeshLinkData.valid)));
         public Vector3 Velocity => Traversing ? TraversalVelocity : nav != null ? nav.velocity : Vector3.zero;
 
         public float BaseMoveSpeed => Stat(movementKeys != null ? movementKeys.moveSpeed : null, baseMoveSpeed);
@@ -143,6 +149,7 @@ namespace Combat.AI
             stunHeld = false;
             Traversing = false;
             TraversalVelocity = Vector3.zero;
+            HandsBusy = false;
             currentTarget = null;
             shouldMove = false;
             lastAppliedSpeed = -1f;

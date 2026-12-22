@@ -8,7 +8,7 @@ using Combat.Weapons;
 namespace Combat.Enemies
 {
     // Holds a weapon's world model by its TP grip, same as the player body: barrel onto the animated left hand for long guns, aimed through the spine.
-    // Goes on the back while EnemyTraversal moves the body, so both hands are free for the climb.
+    // Goes on the back while EnemyTraversal needs both hands (climbs, jumps and falls), and back in them right after.
     [DefaultExecutionOrder(120)]
     [RequireComponent(typeof(Animator))]
     public class EnemyWeaponModel : MonoBehaviour
@@ -136,10 +136,10 @@ namespace Combat.Enemies
             }
 
             float dt = Time.deltaTime;
-            bool crossing = mover != null && mover.Traversing;
-            stow = Mathf.MoveTowards(stow, crossing ? 1f : 0f, dt / stowTime);
-            supportWeight = Mathf.MoveTowards(supportWeight, animator.enabled && !crossing ? 1f : 0f, dt / supportBlend);
-            bool reloading = !crossing && ranged != null && ranged.IsReloading;
+            bool handsBusy = mover != null && mover.HandsBusy;
+            stow = Mathf.MoveTowards(stow, handsBusy ? 1f : 0f, dt / stowTime);
+            supportWeight = Mathf.MoveTowards(supportWeight, animator.enabled && !handsBusy ? 1f : 0f, dt / supportBlend);
+            bool reloading = !handsBusy && ranged != null && ranged.IsReloading;
             tilt = Mathf.MoveTowards(tilt, reloading ? 1f : 0f, dt / tiltTime);
 
             var root = Gun.transform;

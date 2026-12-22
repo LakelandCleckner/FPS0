@@ -15,7 +15,8 @@ namespace Combat.AI
     // Drop: step off the edge (root motion), fly an arc to the bottom in the fall pose, land, hand back to the agent.
     // Tall drops hang from the lip and let go instead of stepping off. Up-links: jump up, grab the edge, pull up
     // (a quick braced pull-up for low ledges, a free-hang climb for taller ones). Tall up-links climb the wall in
-    // repeating cycles, then go over the top. A TraversalLink set to Climb Down does the same in reverse.
+    // repeating cycles, then go over the top; with Jump Onto Wall on, they run at the wall and jump onto it first.
+    // A TraversalLink set to Climb Down does the same in reverse.
     // On the wall part of a two-way link it turns back when its target is better reached from the end it came from:
     // it climbs back, or (going back down) may let go and fall.
     // Climb entry: pull up over a lip into view.
@@ -79,6 +80,8 @@ namespace Combat.AI
         [SerializeField, Min(0f)] private float wallClimbGap = 0.3f;
         [Tooltip("How far past the lip it stands after going over the top, and before backing over the edge (m).")]
         [SerializeField, Min(0f)] private float wallTopInset = 1f;
+        [Tooltip("Runs at the wall and jumps onto it instead of starting the climb from the ground.")]
+        [SerializeField] private bool jumpOntoWall = false;
 
         [Header("Turning back on a wall climb (two-way links only)")]
         [Tooltip("Shortest time between two changes of direction, so the target can't make it jitter (s).")]
@@ -121,6 +124,7 @@ namespace Combat.AI
         private static readonly int JumpUpHash = Animator.StringToHash("Base Layer.Traverse.Jump Up");
         private static readonly int WallUpHash = Animator.StringToHash("Base Layer.Traverse.Wall Climb Up");
         private static readonly int WallDownHash = Animator.StringToHash("Base Layer.Traverse.Wall Climb Down");
+        private static readonly int OntoWallHash = Animator.StringToHash("Base Layer.Traverse.Jump Onto Wall");
         private static readonly int OverTopHash = Animator.StringToHash("Base Layer.Traverse.Climb Over Top");
         private static readonly int OverEdgeHash = Animator.StringToHash("Base Layer.Traverse.Climb Over Edge");
         private static readonly int JumpSpeedHash = Animator.StringToHash("TraverseJumpSpeed");
@@ -176,6 +180,24 @@ namespace Combat.AI
                          0.97f, 0.99f, 1.01f, 1.02f, 1.02f, 1.01f, 1f },
         };
 
+        // The run-up jump of Climbing(1), from its last running step to both hands and feet on the wall. At even steps:
+        // how far the body is from where it ends, toward the wall and to its left (m), and its height as a share of the rise
+        private const float OntoWallLength = 1.15f; // s
+        private static readonly float[] OntoWallIn =
+            { -1.05f, -0.90f, -0.72f, -0.58f, -0.48f, -0.38f, -0.27f, -0.18f, -0.12f, -0.07f, -0.04f, 0f, 0f, -0.02f, -0.06f, -0.07f,
+              -0.05f, -0.03f, -0.02f, -0.02f, -0.02f, -0.02f, -0.01f, 0f };
+        private static readonly float[] OntoWallLeft =
+            { 0.25f, 0.25f, 0.23f, 0.24f, 0.27f, 0.28f, 0.29f, 0.31f, 0.30f, 0.28f, 0.25f, 0.22f, 0.18f, 0.13f, 0.08f, 0.04f,
+              0.01f, -0.02f, -0.03f, -0.03f, -0.03f, -0.03f, -0.01f, 0f };
+        private static readonly float[] OntoWallUp =
+            { 0f, 0f, 0f, -0.05f, -0.06f, 0.03f, 0.19f, 0.31f, 0.39f, 0.46f, 0.53f, 0.57f, 0.61f, 0.67f, 0.73f, 0.79f,
+              0.85f, 0.88f, 0.91f, 0.93f, 0.95f, 0.97f, 0.99f, 1f };
+        // Where the climb cycle's pose is closest to the end of that jump, and how the body sits in the jump clip compared
+        // to there: closer to the wall, and lower above the root (m)
+        private const float OntoWallMeets = 0.75f, OntoWallCloser = 0.13f, OntoWallLower = 0.13f;
+        // Leans toward one more, shorter cycle after the jump, so the jump isn't stretched much past its real height (m)
+        private const float OntoWallExtra = 0.25f;
+
         // One cycle of Climbing Up Wall; Climbing Down Wall is the same motion reversed
         private const float CycleRise = 1.21f;   // m
         private const float CycleLength = 2f;    // s
@@ -198,6 +220,9 @@ namespace Combat.AI
         private Coroutine running;
         private int resumeHash;
         private float[] layerWeights;
+        private bool handsBusy;
+        private float layerFade = 1f; // 1 = the other layers at their usual weight, 0 = off for the clips
+        private float arrivalPace;    // speed it came to the link with (m/s)
         private bool holdFacing;
         private Quaternion facing;
         private float startedAt;
@@ -245,10 +270,38 @@ namespace Combat.AI
                 running = StartCoroutine(CrossLink());
             else if (running != null && Time.time - startedAt > timeLimit) GiveUp();
 
-            // Melee arms and hit reactions set their layer weights every frame; keep them off over the clips
-            // (this runs after them: late execution order)
-            if (running != null && hasStates && animator != null)
-                for (int i = 1; i < animator.layerCount; i++) animator.SetLayerWeight(i, 0f);
+            FadeLayers();
+        }
+
+        // Weapon hold, melee arms and hit reactions fade out for the clips and back in after them. They set their weights
+        // every frame, so this does too (it runs after them: late execution order).
+        private void FadeLayers()
+        {
+            if (!handsBusy && layerFade >= 1f) return;
+            if (animator == null || !animator.isActiveAndEnabled || layerWeights == null) return;
+            float time = Mathf.Max(0.01f, handsBusy ? blendIn : blendOut);
+            layerFade = Mathf.MoveTowards(layerFade, handsBusy ? 0f : 1f, Time.deltaTime / time);
+            for (int i = 1; i < animator.layerCount && i < layerWeights.Length; i++)
+                animator.SetLayerWeight(i, layerWeights[i] * layerFade);
+        }
+
+        // From here the clips need both hands: the gun goes on the back and the other layers fade out
+        private void TakeHands()
+        {
+            if (!hasStates || handsBusy) return;
+            handsBusy = true;
+            if (mover != null) mover.HandsBusy = true;
+            // Still fading back in from the last crossing: the weights saved then are the real ones
+            if (layerFade < 1f) return;
+            int n = animator.layerCount;
+            if (layerWeights == null || layerWeights.Length != n) layerWeights = new float[n];
+            for (int i = 1; i < n; i++) layerWeights[i] = animator.GetLayerWeight(i);
+        }
+
+        private void FreeHands()
+        {
+            handsBusy = false;
+            if (mover != null) mover.HandsBusy = false;
         }
 
         // Other systems turn the enemy toward its target every frame; hold the traversal's facing over them
@@ -458,6 +511,7 @@ namespace Combat.AI
             Begin();
             facing = face;
             holdFacing = true;
+            TakeHands();
             if (hasStates) yield return OverLedge(ClimbUpHash, FreehangClimb, end, false, 0f);
             else yield return Walk(root, end);
             transform.position = end;
@@ -497,6 +551,7 @@ namespace Combat.AI
             }
             if (hasStates)
             {
+                TakeHands();
                 Play(JumpUpHash, blendIn);
                 yield return Until(JumpUpHash, grabAt);
                 bool low = rise <= lowClimbMax;
@@ -555,15 +610,35 @@ namespace Combat.AI
             Vector3 ledge = lip + into * Mathf.Min(wallTopInset, FlatDistance(lip, top));
             Vector3 foot = lip - into * wallClimbGap;
             foot.y = bottom.y;
+            int whole = WholeCycles(climb);
+            bool jumpOn = !down && climb > 0f && whole > 0 && jumpOntoWall && animator.HasState(0, OntoWallHash);
+            Vector3 runUp = foot;
+            if (jumpOn)
+            {
+                whole = WholeCycles(climb + OntoWallExtra * BodyScale);
+                runUp = OntoWallEnd(foot, climb, whole, into) + OntoWallOffset(0f, into);
+                runUp.y = foot.y;
+                // No room to run: starts from the ground
+                if (Vector3.Dot(runUp - transform.position, into) < 0f)
+                {
+                    jumpOn = false;
+                    runUp = foot;
+                    whole = WholeCycles(climb);
+                }
+            }
 
             if (!turnAsked)
             {
-                yield return Walk(transform.position, down ? ledge : foot);
-                yield return Turn(Quaternion.LookRotation(into));
+                if (jumpOn) yield return Turn(Quaternion.LookRotation(into));
+                yield return Walk(transform.position, down ? ledge : runUp, false, jumpOn);
+                if (!jumpOn) yield return Turn(Quaternion.LookRotation(into));
             }
+            else jumpOn = false;
             if (climb > 0f && WantsTurn()) TurnRound(); // before it even started: just walks back
             else
             {
+                TakeHands();
+                if (jumpOn) yield return JumpOntoWall(foot, climb, whole, into);
                 if (goingDown)
                 {
                     part = ClimbPart.OverEdge;
@@ -571,7 +646,7 @@ namespace Combat.AI
                     if (climb > 0f) low += Sway(CycleMeetsTop, into);
                     yield return OverLedge(OverEdgeHash, ClimbingToTop, low, true, blendIn);
                 }
-                if (climb > 0f) yield return WallCycles(foot, climb, into);
+                if (climb > 0f) yield return WallCycles(foot, climb, whole, into, jumpOn ? OntoWallMeets : 0f);
                 part = ClimbPart.Leaving;
                 if (letGo)
                 {
@@ -596,29 +671,74 @@ namespace Combat.AI
             yield return Walk(transform.position, goingDown ? bottom : top, true, true);
         }
 
+        // Off the last running step onto the wall, ending in the climb cycle's pose. The body follows the clip's measured path,
+        // its height stretched to end where the cycles take over.
+        private IEnumerator JumpOntoWall(Vector3 foot, float climb, int whole, Vector3 into)
+        {
+            Vector3 end = OntoWallEnd(foot, climb, whole, into);
+            float time = OntoWallLength / jumpSpeed;
+            SetRootMotion(false);
+            animator.SetFloat(EdgeTimeHash, 0f);
+            Play(OntoWallHash, 0.1f);
+            for (float t = 0f; t < time; t += Time.deltaTime)
+            {
+                float at = t / time;
+                animator.SetFloat(EdgeTimeHash, at);
+                Vector3 p = end + OntoWallOffset(at, into);
+                p.y = Mathf.LerpUnclamped(foot.y, end.y, Along(OntoWallUp, at));
+                transform.position = p;
+                yield return null;
+            }
+            animator.SetFloat(EdgeTimeHash, 1f);
+            transform.position = end;
+            SetWalk(Vector3.zero);
+        }
+
+        // Root position at the end of the jump: the cycle's, corrected for how the body sits in the jump clip
+        private Vector3 OntoWallEnd(Vector3 foot, float climb, int whole, Vector3 into)
+            => OnWall(foot, climb, whole, OntoWallMeets, into) + (into * OntoWallCloser + Vector3.up * OntoWallLower) * BodyScale;
+
+        private Vector3 OntoWallOffset(float at, Vector3 into)
+            => (into * Along(OntoWallIn, at) + Vector3.Cross(into, Vector3.up) * Along(OntoWallLeft, at)) * BodyScale;
+
+        private int WholeCycles(float climb)
+            => Mathf.Max(0, Mathf.RoundToInt(climb / (CycleRise * BodyScale) - Along(CycleUp, CycleMeetsTop)));
+
+        // Where the body is this many cycles up a climb of this height
+        private Vector3 OnWall(Vector3 foot, float climb, int whole, float at, Vector3 into)
+        {
+            int n = Mathf.Min((int)at, whole);
+            float phase = at - n;
+            return foot + Sway(phase, into)
+                   + Vector3.up * (climb * (n + Along(CycleUp, phase)) / (whole + Along(CycleUp, CycleMeetsTop)));
+        }
+
         // Climbs the wall in the number of cycles that best fits this height, each stretched a little so they cover it
         // exactly. Runs on its own clock like OverLedge, and turning back just runs that clock the other way: down is the
         // same motion as up, from its end to its start. Ends at the top or bottom of the cycles, or where it lets go.
-        private IEnumerator WallCycles(Vector3 foot, float climb, Vector3 into)
+        // From: how many cycles up a climb up starts.
+        private IEnumerator WallCycles(Vector3 foot, float climb, int whole, Vector3 into, float from)
         {
-            float last = Along(CycleUp, CycleMeetsTop);
-            int whole = Mathf.Max(0, Mathf.RoundToInt(climb / (CycleRise * BodyScale) - last));
             float cycles = whole + CycleMeetsTop;
-            float at = goingDown ? cycles : 0f;
+            float at = goingDown ? cycles : from;
             float pace = goingDown ? -1f : 1f;
             bool downClip = goingDown; // kept when it turns: both clips are the same motion
 
             part = ClimbPart.Wall;
             nextTurnCheck = Mathf.Max(nextTurnCheck, Time.time + TurnCheckEvery);
             SetRootMotion(false);
-            animator.SetFloat(WallTimeHash, downClip ? 1f - CycleMeetsTop : 0f);
-            Play(downClip ? WallDownHash : WallUpHash, 0.15f);
+            animator.SetFloat(WallTimeHash, downClip ? 1f - CycleMeetsTop : from);
+            const float blend = 0.15f;
+            Play(downClip ? WallDownHash : WallUpHash, blend);
+            // Arriving from the jump, the body sits differently on its root: shift over as the poses blend
+            Vector3 shift = from > 0f ? transform.position - OnWall(foot, climb, whole, at, into) : Vector3.zero;
+            float shiftLeft = 1f;
             while (true)
             {
-                int n = Mathf.Min((int)at, whole);
-                float phase = at - n;
+                float phase = at - Mathf.Min((int)at, whole);
                 animator.SetFloat(WallTimeHash, downClip ? 1f - phase : phase);
-                transform.position = foot + Sway(phase, into) + Vector3.up * (climb * (n + Along(CycleUp, phase)) / (whole + last));
+                transform.position = OnWall(foot, climb, whole, at, into) + shift * shiftLeft;
+                shiftLeft = Mathf.MoveTowards(shiftLeft, 0f, Time.deltaTime / blend);
                 if (goingDown ? at <= 0f : at >= cycles) yield break;
                 yield return null;
 
@@ -789,6 +909,7 @@ namespace Combat.AI
 
             if (hasStates)
             {
+                TakeHands();
                 SetRootMotion(true);
                 if (drop >= hangDropHeight)
                 {
@@ -845,7 +966,8 @@ namespace Combat.AI
         // getting up. Carry on: ends at speed, for the agent to take over.
         private IEnumerator Walk(Vector3 from, Vector3 to, bool fromRest = false, bool carryOn = false)
         {
-            float speed = Mathf.Max(1f, nav.speed);
+            // At least the pace it arrived with: its orders can change to a slow walk half way across
+            float speed = Mathf.Max(1f, nav.speed, arrivalPace);
             float distance = Vector3.Distance(from, to);
             Vector3 dir = distance > 0.001f ? (to - from) / distance : Vector3.zero;
             float ramp = fromRest ? Mathf.Max(0.01f, blendOut) : 0f;
@@ -904,6 +1026,7 @@ namespace Combat.AI
             startedAt = Time.time;
             timeLimit = crossingTimeout;
             holdFacing = false;
+            arrivalPace = nav.speed;
             // The agent writes its own position onto the body every frame, which would undo the root motion and
             // the arc: take position away from it for the crossing (given back, at the link end, when done)
             if (nav.enabled && nav.updatePosition)
@@ -920,14 +1043,6 @@ namespace Combat.AI
             // Straight from one crossing into the next, the last clip is still blending out: keep what it was going back to
             int state = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
             if (!IsTraverseState(state)) resumeHash = state;
-            // Upper-body and other layers off: they'd hold a weapon pose through the climb
-            int n = animator.layerCount;
-            if (layerWeights == null || layerWeights.Length != n) layerWeights = new float[n];
-            for (int i = 1; i < n; i++)
-            {
-                layerWeights[i] = animator.GetLayerWeight(i);
-                animator.SetLayerWeight(i, 0f);
-            }
         }
 
         // The controller has the parameters the clips run on. Says so once when it doesn't, instead of on every frame.
@@ -998,15 +1113,21 @@ namespace Combat.AI
         private void RestoreAnimator(bool blend)
         {
             SetRootMotion(false);
+            FreeHands();
             if (!hasStates || animator == null || !animator.isActiveAndEnabled) return;
-            for (int i = 1; i < animator.layerCount && layerWeights != null && i < layerWeights.Length; i++)
-                animator.SetLayerWeight(i, layerWeights[i]);
+            // Cut short: straight back to their usual weight instead of fading
+            if (!blend && layerFade < 1f && layerWeights != null)
+            {
+                layerFade = 1f;
+                for (int i = 1; i < animator.layerCount && i < layerWeights.Length; i++) animator.SetLayerWeight(i, layerWeights[i]);
+            }
             Resume(blend ? blendOut : 0f);
         }
 
-        // Back to the state it was in before the crossing, unless it is already there
+        // Back to the state it was in before the crossing, unless it is already there. The hands are free again.
         private void Resume(float blend)
         {
+            FreeHands();
             if (!hasStates || resumeHash == 0 || !animator.HasState(0, resumeHash)) return;
             var next = animator.GetNextAnimatorStateInfo(0);
             if (blend > 0f && (animator.IsInTransition(0) ? next : animator.GetCurrentAnimatorStateInfo(0)).fullPathHash == resumeHash) return;
@@ -1080,7 +1201,7 @@ namespace Combat.AI
 
         private static bool IsTraverseState(int h)
             => h == StepOffHash || h == FallHash || h == LandHash || h == HardLandHash || h == HangDropHash || h == ClimbUpHash
-               || h == ClimbLowHash || h == JumpUpHash || h == WallUpHash || h == WallDownHash || h == OverTopHash || h == OverEdgeHash;
+               || h == ClimbLowHash || h == JumpUpHash || h == WallUpHash || h == WallDownHash || h == OverTopHash || h == OverEdgeHash || h == OntoWallHash;
 
         private static Quaternion Flat(Vector3 dir, Quaternion fallback)
         {
