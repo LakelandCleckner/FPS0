@@ -7,7 +7,7 @@ using Combat.AI;
 
 namespace Combat.Runs
 {
-    // Map runs: loads a map from the run settings' pool into this scene when a run starts, puts the player at its start,
+    // Map runs: loads a map from the run settings' pool into this scene when a run starts, puts the player at one of its starts (picked at random),
     // and unloads it when the run ends. A death respawns at the nearest safe respawn point.
     [RequireComponent(typeof(RunManager))]
     public class RunMaps : MonoBehaviour, IRunSpace
@@ -36,6 +36,8 @@ namespace Combat.Runs
 
         private RunManager run;
         private RunMap current;
+        // The start picked for this run; also where a death comes back when no respawn point is safe.
+        private PlayerStartMarker start;
         private Transform player;
         private Vector3 hubPosition;
         private Quaternion hubRotation;
@@ -81,18 +83,19 @@ namespace Combat.Runs
         {
             if (!scene.IsValid() || !scene.isLoaded) { Debug.LogError($"[RunMaps] Map '{map.Label}' didn't load."); return; }
             var loaded = RunMap.Read(map, scene);
-            var start = loaded.PlayerStart;
-            if (start == null)
+            var picked = loaded.RandomStart();
+            if (picked == null)
             {
                 Debug.LogError($"[RunMaps] Map '{map.Label}' has no player start; unloading it.");
                 SceneLoader.UnloadMap(scene);
                 return;
             }
             current = loaded;
+            start = picked;
             Hide(true);
             ApplyLook(map.look);
             PlayerTeleport.Feet(player, start.transform.position, start.Facing);
-            Debug.Log($"[RunMaps] Loaded {map.Label}: {current.Summary}.");
+            Debug.Log($"[RunMaps] Loaded {map.Label} at {start.name}: {current.Summary}.");
         }
 
         private void HandleEnded(RunManager r)
@@ -109,6 +112,7 @@ namespace Combat.Runs
             Hide(false);
             SceneLoader.UnloadMap(current.Scene);
             current = null;
+            start = null;
             ready = false;
         }
 
@@ -159,7 +163,7 @@ namespace Combat.Runs
             DynamicGI.UpdateEnvironment();
         }
 
-        // Nearest safe respawn point to where the player died; the player start when none is safe.
+        // Nearest safe respawn point to where the player died; this run's player start when none is safe.
         public bool TryGetRespawn(Vector3 from, out Vector3 feet, out Quaternion facing)
         {
             feet = Vector3.zero;
@@ -176,7 +180,7 @@ namespace Combat.Runs
                 best = p;
                 bestDistance = d;
             }
-            if (best == null) best = current.PlayerStart;
+            if (best == null) best = start != null ? start : current.PlayerStart;
             if (best == null) return false;
             feet = best.transform.position;
             facing = best.Facing;
