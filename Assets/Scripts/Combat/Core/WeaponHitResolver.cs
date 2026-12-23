@@ -189,6 +189,13 @@ namespace Combat.Core
                 return;
             }
 
+            // No damage, numbers, statuses or perks on a target that can't be hurt
+            if (ctx.Target is Combat.Stats.CombatantStats stats && stats.Health != null && stats.Health.Invulnerable)
+            {
+                LogSkipped(ctx, "target invulnerable");
+                return;
+            }
+
             // CRIT ROLL  once per hit, BEFORE effects apply. UNIVERSAL: every
             // resolution flowing through here can crit (direct hits, DOT ticks,
             // chains) provided it carries the attacker's stats. Each DOT tick is its

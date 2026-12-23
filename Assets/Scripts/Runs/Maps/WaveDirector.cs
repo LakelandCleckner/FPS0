@@ -20,6 +20,10 @@ namespace Combat.Runs
         private const float ChestHeight = 1.1f;
         private const float FootHeight = 0.3f;
         private const float AreaHeight = 20f;
+        // Kept free under the most alive, so the boss never goes over it
+        private const int BossRoom = 1;
+        // Enemies sent back to their pool per frame when a boss fight starts or ends
+        private const int LeavePerFrame = 8;
 
         private struct Incoming
         {
@@ -67,6 +71,11 @@ namespace Combat.Runs
         private Transform limited;
 
         private readonly int[] ranks = new int[System.Enum.GetValues(typeof(EnemyRank)).Length];
+        // The sealed boss area; no new squads while set
+        private BossPointMarker arena;
+        private Bounds arenaZone;
+        private readonly Queue<EnemyBrain> leaving = new Queue<EnemyBrain>();
+
         private float nextSquad, nextGuide, nextSurvey, resumeAt;
         private bool playerWasDown;
 
@@ -107,6 +116,7 @@ namespace Combat.Runs
         private void OnEnable()
         {
             run.Started += HandleStarted;
+            run.Cleared += HandleCleared;
             run.Ended += HandleEnded;
             EnemyBrain.Killed += HandleKilled;
         }
@@ -114,6 +124,7 @@ namespace Combat.Runs
         private void OnDisable()
         {
             run.Started -= HandleStarted;
+            run.Cleared -= HandleCleared;
             run.Ended -= HandleEnded;
             EnemyBrain.Killed -= HandleKilled;
             LiftLimit();
@@ -138,6 +149,50 @@ namespace Combat.Runs
             map = maps.Current;
         }
 
+        // Everyone leaves once the run is cleared.
+        private void HandleCleared(RunManager r)
+        {
+            if (map != null) SendAway(null);
+        }
+
+        // For the rest of the run: no new squads, enemies outside the boss area leave, the ones inside fight on.
+        public void HoldFor(BossPointMarker point)
+        {
+            if (map == null || point == null) return;
+            arena = point;
+            arenaZone = point.Area(1f);
+            SendAway(point);
+        }
+
+        // Stops squads on their way in and queues enemies outside the area for their pool; no area = everyone.
+        private void SendAway(BossPointMarker keep)
+        {
+            leaving.Clear();
+            foreach (var b in alive)
+                if (b != null && (keep == null || !keep.Contains(b.transform.position))) leaving.Enqueue(b);
+            nextUp = null;
+            Coming = 0;
+            foreach (var a in arrivals)
+            {
+                a.Waiting.Clear();
+                a.Members.RemoveAll(leaving.Contains);
+                Finish(a);
+            }
+            arrivals.Clear();
+        }
+
+        private void LetLeave()
+        {
+            for (int i = 0; i < LeavePerFrame && leaving.Count > 0; i++)
+            {
+                var b = leaving.Dequeue();
+                // Killed while waiting to leave
+                if (!alive.Remove(b)) continue;
+                turns.Remove(b);
+                if (b != null && b.isActiveAndEnabled && b.TryGetComponent<EnemyPoolAdapter>(out var adapter)) adapter.Release();
+            }
+        }
+
         private void HandleEnded(RunManager r)
         {
             if (map != null) Clear();
@@ -159,6 +214,8 @@ namespace Combat.Runs
             arrivals.Clear();
             Coming = 0;
             nextUp = null;
+            arena = null;
+            leaving.Clear();
             readyAt.Clear();
             turns.Clear();
             LiftLimit();
@@ -184,13 +241,14 @@ namespace Combat.Runs
         {
             if (map == null || Settings == null) return;
             Prune();
+            LetLeave();
             SpawnNext();
             if (!run.InRun || PlayerDown()) return;
 
             Vector3 feet = AITargets.FeetOf(AITargets.Player);
             Guide(feet);
             if (Time.time >= nextSurvey) Survey(feet);
-            if (!Paused && Time.time >= nextSquad) TrySendSquad(feet);
+            if (!Paused && arena == null && Time.time >= nextSquad) TrySendSquad(feet);
         }
 
         // Dead, or back for less than the respawn grace.
@@ -231,12 +289,14 @@ namespace Combat.Runs
         // Keeps a gunner fighting from around the player instead of around its squad.
         private void MoveArea(EnemyBrain b, Vector3 feet)
         {
-            float follow = Settings.gunnerAreaFollow;
-            if (b.HasCombatZone && (b.CombatZone.center - feet).sqrMagnitude < follow * follow) return;
+            // The whole boss area during the boss fight
+            var area = arena != null ? arenaZone : new Bounds(feet, new Vector3(Settings.gunnerArea, AreaHeight, Settings.gunnerArea));
+            float follow = arena != null ? 0.1f : Settings.gunnerAreaFollow;
+            if (b.HasCombatZone && (b.CombatZone.center - area.center).sqrMagnitude < follow * follow) return;
             // A new area drops its firing point and cover: not mid-burst or halfway over a link
             if (b.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
             if (b.TryGetComponent<EnemyMover>(out var mover) && mover.Traversing) return;
-            b.SetCombatZone(new Bounds(feet, new Vector3(Settings.gunnerArea, AreaHeight, Settings.gunnerArea)));
+            b.SetCombatZone(area);
         }
 
         // Counts who is near and who has a gun, and keeps the shooting limit.
@@ -290,16 +350,16 @@ namespace Combat.Runs
             if (TryPickWay(feet, out var way)) Send(nextUp, way, feet);
         }
 
-        private bool HasRoom(WaveSettingsSO.SquadEntry e) => alive.Count + Coming + e.Size <= Settings.maxAlive;
+        private bool HasRoom(WaveSettingsSO.SquadEntry e) => alive.Count + Coming + e.Size <= Settings.maxAlive - BossRoom;
 
         // Sends a squad in from any usable spot without waiting for the alive target, for testing. No entry = the next squad.
         public bool SendNow(WaveSettingsSO.SquadEntry entry = null)
-            => map != null && Settings != null && TryPickWay(AITargets.FeetOf(AITargets.Player), out var way) && SendAt(way, entry);
+            => map != null && Settings != null && arena == null && TryPickWay(AITargets.FeetOf(AITargets.Player), out var way) && SendAt(way, entry);
 
         // Sends a squad in here whatever the distance and view, for testing. False when the way is in use or the map is full.
         public bool SendAt(SpawnWay way, WaveSettingsSO.SquadEntry entry = null)
         {
-            if (map == null || Settings == null || !run.InRun || way.At == null || InUse(way)) return false;
+            if (map == null || Settings == null || !run.InRun || arena != null || way.At == null || InUse(way)) return false;
             entry ??= nextUp ?? Settings.Pick(MixTier, Target, mapSquads);
             if (entry == null || entry.Size == 0 || !HasRoom(entry)) return false;
             Send(entry, way, AITargets.FeetOf(AITargets.Player));

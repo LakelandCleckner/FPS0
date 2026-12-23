@@ -34,6 +34,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8fa0625f1cf517c419a1a444cfe9843d, type: 2}
   - {fileID: 11400000, guid: f150ad1e4b4544ca86c39732f5aa8fc4, type: 2}
   - {fileID: 11400000, guid: 3027274360ff4b568578412019dacbe0, type: 2}
+  bossWall: {fileID: 2100000, guid: 2dd10054f91f402aa35358f82d94a432, type: 2}
   deathPenalty: 30
   bossDeathPenalty: 60
   respawnDelay: 1.5

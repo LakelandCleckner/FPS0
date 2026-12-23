@@ -43,6 +43,9 @@ namespace Combat.AI
         [Tooltip("Danger: seconds after taking damage.")]
         public float DangerTime = 1f;
 
+        // Notices nothing while set (a boss waiting for its fight); cleared when reused
+        public bool Asleep { get; set; }
+
         // Target state
         public Transform Target { get; private set; }
         public bool HasTarget { get; private set; }
@@ -108,6 +111,7 @@ namespace Combat.AI
 
         public void OnSpawn()
         {
+            Asleep = false;
             lastContactTime = float.NegativeInfinity;
             lastHealth = -1f;
             LastDamagedTime = float.NegativeInfinity;
@@ -140,6 +144,8 @@ namespace Combat.AI
             }
 
             if (Target != t) { Target = t; previousTargetPosition = AITargets.FeetOf(t); previousSampleTime = Time.time; }
+
+            if (Asleep) return;
 
             if (Time.time >= nextPerception)
             {
@@ -272,7 +278,7 @@ namespace Combat.AI
         // A squadmate's contact: engage toward it; never overrides our own sight
         public void ShareContact(Vector3 position)
         {
-            if (Target == null || !AITargets.PlayerAlive || TargetVisible) return;
+            if (Asleep || Target == null || !AITargets.PlayerAlive || TargetVisible) return;
             lastContactTime = Time.time;
             lastSeenPosition = position;
             Set(true, false);
@@ -284,13 +290,13 @@ namespace Combat.AI
             bool damaged = lastHealth >= 0f && current < lastHealth - 0.001f && current > 0f;
             lastHealth = current;
             if (damaged) LastDamagedTime = Time.time;
-            if (damaged && Target != null && AITargets.PlayerAlive) MarkContact(TargetFeet);
+            if (damaged && !Asleep && Target != null && AITargets.PlayerAlive) MarkContact(TargetFeet);
         }
 
         // Gunfire within hearing range: engage and turn toward it
         public void HearNoise(Vector3 position, Transform source)
         {
-            if (Target == null || !AITargets.PlayerAlive) return;
+            if (Asleep || Target == null || !AITargets.PlayerAlive) return;
             Vector3 d = position - transform.position;
             if (d.sqrMagnitude > HearingRadius * HearingRadius) return;
             MarkContact(position);

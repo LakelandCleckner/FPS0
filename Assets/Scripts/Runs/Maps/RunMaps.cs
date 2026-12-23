@@ -24,6 +24,8 @@ namespace Combat.Runs
         [SerializeField] private LayerMask sightBlockers = ~0;
 
         private const float EyeHeight = 1.6f;
+        // Least distance from the player to the reward chest (m)
+        private const float RewardGap = 3f;
 
         private struct SavedLook
         {
@@ -35,6 +37,7 @@ namespace Combat.Runs
         }
 
         private RunManager run;
+        private MapBoss boss;
         private RunMap current;
         // The start picked for this run; also where a death comes back when no respawn point is safe.
         private PlayerStartMarker start;
@@ -48,13 +51,14 @@ namespace Combat.Runs
 
         public RunMap Current => current;
         public bool Ready => ready;
-        // Boss points come with the boss branch
-        public EnemyBrain Boss => null;
+        public EnemyBrain Boss => boss != null ? boss.Boss : null;
 
         private void Awake()
         {
             run = GetComponent<RunManager>();
             if (GetComponent<WaveDirector>() == null) gameObject.AddComponent<WaveDirector>();
+            boss = GetComponent<MapBoss>();
+            if (boss == null) boss = gameObject.AddComponent<MapBoss>();
         }
 
         private void OnEnable() => run.Ended += HandleEnded;
@@ -168,12 +172,13 @@ namespace Combat.Runs
             DynamicGI.UpdateEnvironment();
         }
 
-        // Nearest safe respawn point to where the player died; this run's player start when none is safe.
+        // Inside the boss area once it has sealed; else the nearest safe respawn point to where the player died, or this run's start when none is safe.
         public bool TryGetRespawn(Vector3 from, out Vector3 feet, out Quaternion facing)
         {
             feet = Vector3.zero;
             facing = Quaternion.identity;
             if (current == null) return false;
+            if (boss.Fought && boss.TryGetSpotInside(out feet, out facing)) return true;
 
             MapMarker best = null;
             float bestDistance = float.MaxValue;
@@ -216,7 +221,7 @@ namespace Combat.Runs
             return hit.collider.GetComponentInParent<EnemyBrain>() != null || hit.collider.GetComponentInParent<PlayerMovement>() != null;
         }
 
-        // Until boss points exist: the chest and exit go on the ground in front of the player, inside the map scene.
+        // At the boss point with the exit on the far side from the player; in front of the player when they aren't in the boss area.
         public bool TryGetRewardSpot(float exitInset, float chestGap, out Transform parent, out Vector3 chest, out Vector3 exit)
         {
             parent = null;
@@ -225,7 +230,15 @@ namespace Combat.Runs
             Vector3 f = player.forward;
             f.y = 0f;
             if (f.sqrMagnitude < 0.0001f) f = Vector3.forward;
-            Vector3 at = player.position + f.normalized * 3f;
+            Vector3 feet = AITargets.FeetOf(player);
+            Vector3 at = player.position + f.normalized * RewardGap;
+            if (boss.Point != null && boss.Point.Contains(feet))
+            {
+                Vector3 to = boss.Point.transform.position - feet;
+                to.y = 0f;
+                // Standing on the point: the spot in front of them will do
+                if (to.magnitude >= RewardGap) { at = boss.Point.transform.position; f = to; }
+            }
             if (NavMesh.SamplePosition(at, out var hit, 3f, NavMesh.AllAreas)) at = hit.position;
 
             var holder = new GameObject("Run Rewards");
@@ -237,7 +250,6 @@ namespace Combat.Runs
             return true;
         }
 
-        // Boss points come with the boss branch
-        public bool SkipToBoss() => false;
+        public bool SkipToBoss() => boss != null && boss.Skip(player);
     }
 }

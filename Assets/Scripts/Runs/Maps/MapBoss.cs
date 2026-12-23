@@ -1,0 +1,245 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using Combat.AI;
+using Combat.Spawning;
+using Combat.Status;
+
+namespace Combat.Runs
+{
+    // The boss of a map run: a full bar puts it at a random boss point, where it can't be hurt or alerted until the player walks in.
+    // Its area then seals and the fight starts; killing it clears the run. RunMaps adds it.
+    [RequireComponent(typeof(RunMaps))]
+    public class MapBoss : MonoBehaviour
+    {
+        // How far inside the area the player is before it seals (m)
+        private const float SealDepth = 3f;
+        // Enemies pick spots this far inside the walls (m)
+        private const float ZoneInset = 1f;
+        private const float SpotInset = 4f;
+        private const float SpotReach = 2f;
+        private const int SpotSteps = 5;
+        // An enemy this close makes a respawn spot a last choice (m)
+        private const float Crowded = 8f;
+        private const float SnapReach = 5f;
+        private const float HuntInterval = 1f;
+
+        private RunManager run;
+        private RunMaps maps;
+        private WaveDirector director;
+        private BossSeal seal;
+        private EnemyBrain boss;
+        private Vector3 spot;
+        private float nextHunt;
+        private NavMeshPath path;
+
+        public EnemyBrain Boss => boss;
+        // The boss point picked for this run, once the bar is full
+        public BossPointMarker Point { get; private set; }
+        // The area has sealed this run; stays true after the boss is dead
+        public bool Fought { get; private set; }
+
+        private bool Mine => ReferenceEquals(run.Space, maps) && maps.Current != null;
+
+        private void Awake()
+        {
+            run = GetComponent<RunManager>();
+            maps = GetComponent<RunMaps>();
+            path = new NavMeshPath();
+        }
+
+        private void OnEnable()
+        {
+            run.Started += HandleStarted;
+            run.ProgressFilled += HandleFilled;
+            run.Died += HandleDied;
+            run.Cleared += HandleCleared;
+            run.Ended += HandleEnded;
+            EnemyBrain.Killed += HandleKilled;
+        }
+
+        private void OnDisable()
+        {
+            run.Started -= HandleStarted;
+            run.ProgressFilled -= HandleFilled;
+            run.Died -= HandleDied;
+            run.Cleared -= HandleCleared;
+            run.Ended -= HandleEnded;
+            EnemyBrain.Killed -= HandleKilled;
+        }
+
+        private void HandleStarted(RunManager r) => Clear();
+        private void HandleEnded(RunManager r) => Clear();
+
+        private void HandleFilled(RunManager r)
+        {
+            if (!Mine || boss != null) return;
+            Point = PickPoint();
+            if (Point == null) { Debug.LogError($"[MapBoss] {maps.Current.Map.Label} has no boss point, so this run can't be cleared."); return; }
+            Spawn();
+        }
+
+        // Any boss point the player isn't standing in; their own only when there is no other.
+        private BossPointMarker PickPoint()
+        {
+            Vector3 feet = AITargets.FeetOf(AITargets.Player);
+            var open = new List<BossPointMarker>();
+            BossPointMarker own = null;
+            foreach (var p in maps.Current.BossPoints)
+            {
+                if (p == null || !p.isActiveAndEnabled) continue;
+                if (p.Contains(feet)) own = p;
+                else open.Add(p);
+            }
+            return open.Count > 0 ? open[Random.Range(0, open.Count)] : own;
+        }
+
+        private void Spawn()
+        {
+            var def = run.Settings.PickBoss();
+            var spawner = FindFirstObjectByType<EnemySpawner>();
+            if (!def.IsSet || spawner == null) { Debug.LogError("[MapBoss] No boss to spawn: set bosses on the run settings and keep an EnemySpawner in the scene."); return; }
+            spot = Point.transform.position;
+            if (NavMesh.SamplePosition(spot, out var hit, SnapReach, NavMesh.AllAreas)) spot = hit.position;
+            else Debug.LogWarning($"[MapBoss] {Point.name} is not on the NavMesh; the boss may not move.", Point);
+
+            var handle = spawner.Spawn(def, spot, Point.Facing);
+            boss = handle != null ? handle.GameObject.GetComponent<EnemyBrain>() : null;
+            if (boss == null) return;
+            boss.SetCombatZone(Point.Area(ZoneInset));
+            Rest(true);
+            Debug.Log($"[MapBoss] {boss.name} is at {Point.name}.");
+        }
+
+        // Resting: unaware of the player and can't be hurt.
+        private void Rest(bool rest)
+        {
+            if (boss.Perception != null) boss.Perception.Asleep = rest;
+            if (boss.TryGetComponent<CombatantHealth>(out var h)) h.Invulnerable = rest;
+        }
+
+        private void Update()
+        {
+            if (boss == null || Point == null || !run.InRun || !AITargets.PlayerAlive) return;
+            Vector3 feet = AITargets.FeetOf(AITargets.Player);
+            if (!Fought)
+            {
+                if (Point.Contains(feet, SealDepth)) Begin(feet);
+                return;
+            }
+            // Finds the player again after a death or behind cover
+            if (Time.time < nextHunt || boss.Perception == null) return;
+            nextHunt = Time.time + HuntInterval;
+            boss.Perception.ShareContact(feet);
+        }
+
+        private void Begin(Vector3 feet)
+        {
+            Fought = true;
+            seal = BossSeal.Create(maps.Current.Scene, Point, run.Settings.bossWall);
+            if (director == null) director = GetComponent<WaveDirector>();
+            if (director != null) director.HoldFor(Point);
+            Rest(false);
+            if (boss.TryGetComponent<StatusReceiver>(out var status)) status.ClearStatuses();
+            if (boss.Perception != null) boss.Perception.ShareContact(feet);
+            nextHunt = Time.time + HuntInterval;
+            run.BeginBoss();
+        }
+
+        // A death at the boss heals it to full.
+        private void HandleDied(RunManager r)
+        {
+            if (boss == null || r.Current != RunManager.State.Boss) return;
+            if (boss.TryGetComponent<CombatantHealth>(out var h)) h.Heal(h.MaxHealth);
+        }
+
+        private void HandleKilled(EnemyBrain b)
+        {
+            if (b == null || b != boss) return;
+            boss = null;
+            // Killed by a tool before the fight
+            if (run.Current == RunManager.State.Running) run.BeginBoss();
+            if (run.Current == RunManager.State.Boss) run.ClearRun();
+        }
+
+        private void HandleCleared(RunManager r)
+        {
+            RemoveSeal();
+            Release();
+        }
+
+        private void Clear()
+        {
+            RemoveSeal();
+            Release();
+            Point = null;
+            Fought = false;
+        }
+
+        private void RemoveSeal()
+        {
+            if (seal != null) Destroy(seal.gameObject);
+            seal = null;
+        }
+
+        // Sends a living boss back to its pool.
+        private void Release()
+        {
+            if (boss == null) return;
+            var b = boss;
+            boss = null;
+            if (b.isActiveAndEnabled && b.TryGetComponent<EnemyPoolAdapter>(out var adapter)) adapter.Release();
+        }
+
+        // A spot inside the area as far from the boss as it gets, away from other enemies when there is one.
+        public bool TryGetSpotInside(out Vector3 feet, out Quaternion facing)
+        {
+            feet = Vector3.zero;
+            facing = Quaternion.identity;
+            if (Point == null) return false;
+            Vector3 from = boss != null ? boss.transform.position : spot;
+            Vector3 half = Point.AreaSize * 0.5f - new Vector3(SpotInset, 0f, SpotInset);
+            float best = float.MinValue;
+            for (int i = 0; i < SpotSteps; i++)
+                for (int j = 0; j < SpotSteps; j++)
+                {
+                    var local = new Vector3(Mathf.Lerp(-half.x, half.x, i / (SpotSteps - 1f)), 0f, Mathf.Lerp(-half.z, half.z, j / (SpotSteps - 1f)));
+                    Vector3 p = Point.transform.position + Point.Facing * local;
+                    if (!NavMesh.SamplePosition(p, out var hit, SpotReach, NavMesh.AllAreas) || !Point.Contains(hit.position, SealDepth)) continue;
+                    // Rules out roofs and closed-off corners
+                    if (!NavMesh.CalculatePath(spot, hit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                    float score = Vector3.Distance(hit.position, from) - (HasEnemyNear(hit.position) ? 1000f : 0f);
+                    if (score <= best) continue;
+                    best = score;
+                    feet = hit.position;
+                }
+            if (best == float.MinValue) return false;
+            Vector3 look = from - feet;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(look);
+            return true;
+        }
+
+        private static bool HasEnemyNear(Vector3 p)
+        {
+            foreach (var b in EnemyBrain.Active)
+                if (b != null && (b.transform.position - p).sqrMagnitude < Crowded * Crowded) return true;
+            return false;
+        }
+
+        // Fills the bar and puts the player just inside the boss area, which starts the fight.
+        public bool Skip(Transform player)
+        {
+            if (!Mine || run.Current != RunManager.State.Running) return false;
+            if (!run.ProgressFull) run.AddProgress(run.ProgressTarget);
+            if (boss == null) return false;
+            if (!TryGetSpotInside(out var feet, out var facing))
+            {
+                Debug.LogWarning($"[MapBoss] No open spot inside {Point.name} to put the player.", Point);
+                return false;
+            }
+            PlayerTeleport.Feet(player, feet, facing);
+            return true;
+        }
+    }
+}

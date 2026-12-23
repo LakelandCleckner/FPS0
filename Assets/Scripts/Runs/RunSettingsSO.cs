@@ -51,6 +51,8 @@ namespace Combat.Runs
         public EnemyModifierSO bossTier;
         [Tooltip("Archetypes the boss is picked from.")]
         public List<EnemyArchetypeSO> bosses = new List<EnemyArchetypeSO>();
+        [Tooltip("Look of the wall that closes a map's boss area.")]
+        public Material bossWall;
 
         [Header("Death")]
         [Tooltip("Seconds lost on death before the boss.")]
