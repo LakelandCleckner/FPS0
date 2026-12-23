@@ -292,6 +292,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f180e6b563fdc0f40911591308fd53fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  logCrossings: 0
   hardLandHeight: 4
   hangDropHeight: 100
   minDrop: 0.5

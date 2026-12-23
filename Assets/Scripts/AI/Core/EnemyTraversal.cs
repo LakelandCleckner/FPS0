@@ -104,7 +104,7 @@ namespace Combat.AI
 
         [Header("Debug")]
         [Tooltip("Log each link crossing and whether the Traverse states were found.")]
-        [SerializeField] private bool logCrossings = true;
+        [SerializeField] private bool logCrossings = false;
 
         [Header("Blends")]
         [SerializeField, Min(0f)] private float blendIn = 0.15f;

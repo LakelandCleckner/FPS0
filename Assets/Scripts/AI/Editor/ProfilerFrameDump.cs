@@ -34,7 +34,7 @@ namespace Combat.AI.EditorTools
         private struct FrameInfo
         {
             public int Frame, PhysicsSteps;
-            public double GameMs, TotalMs, PhysicsMs, CollectMs, GcKb;
+            public double GameMs, TotalMs, PhysicsMs, CollectMs, GcKb, ParticleMs;
         }
 
         private class Stat
@@ -170,16 +170,19 @@ namespace Combat.AI.EditorTools
             var sb = new StringBuilder();
             sb.AppendLine("FPS0 profiler spike dump");
             Header(sb);
-            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it.");
+            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it. Geom = particle geometry on the main thread.");
             sb.AppendLine();
             sb.AppendLine("Every frame");
-            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8}");
+            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8} {"Geom",8}");
+            var geometryMs = new Dictionary<int, double>();
             foreach (var f in frames)
             {
                 string note = picked.TryGetValue(f.Frame, out string label) ? "  " + label : "";
-                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00}{note}");
+                geometryMs[f.Frame] = f.ParticleMs;
+                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00} {f.ParticleMs,8:0.00}{note}");
             }
             sb.AppendLine();
+            ParticleSampler.Write(sb, frames[0].Frame, frames[frames.Count - 1].Frame, geometryMs);
             foreach (var kv in picked)
             {
                 sb.AppendLine("==================================================");
@@ -203,6 +206,7 @@ namespace Combat.AI.EditorTools
                 int alloc = view.GetMarkerId("GC.Alloc");
                 int incremental = view.GetMarkerId("GarbageCollector.CollectIncremental");
                 int collect = view.GetMarkerId("GC.Collect");
+                int geometry = view.GetMarkerId("ParticleSystem.ScheduleGeometryJobs");
                 // Last sample inside the current PlayerLoop and collection, so nested ones aren't counted twice
                 int playerEnd = -1, collectEnd = -1;
                 for (int i = 0; i < view.sampleCount; i++)
@@ -219,6 +223,7 @@ namespace Combat.AI.EditorTools
                         info.PhysicsMs += view.GetSampleTimeMs(i);
                         info.PhysicsSteps++;
                     }
+                    else if (id == geometry) info.ParticleMs += view.GetSampleTimeMs(i);
                     else if ((id == incremental || id == collect) && i > collectEnd)
                     {
                         info.CollectMs += view.GetSampleTimeMs(i);
