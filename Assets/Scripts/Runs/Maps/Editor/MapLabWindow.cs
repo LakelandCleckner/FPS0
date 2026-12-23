@@ -40,6 +40,10 @@ namespace Combat.Runs.EditorTools
         private bool validated;
         private bool entriesOpen = true;
         private readonly List<SpawnWay> entryWays = new List<SpawnWay>();
+        [SerializeField] private WaveMixPreview mix = new WaveMixPreview();
+        [SerializeField] private WaveSpotView spots = new WaveSpotView();
+        // Empty = the next squad in line
+        private EnemySquadSO squadToSend;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
         private static void Open() => GetWindow<MapLabWindow>("Map Lab");
@@ -49,19 +53,40 @@ namespace Combat.Runs.EditorTools
             Refresh();
             EditorSceneManager.sceneOpened += HandleSceneChange;
             EditorSceneManager.sceneClosed += HandleSceneClosed;
+            SceneView.duringSceneGui += HandleSceneGUI;
         }
 
         private void OnDisable()
         {
             EditorSceneManager.sceneOpened -= HandleSceneChange;
             EditorSceneManager.sceneClosed -= HandleSceneClosed;
+            SceneView.duringSceneGui -= HandleSceneGUI;
             if (mapEditor != null) DestroyImmediate(mapEditor);
         }
 
         private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; Repaint(); }
         private void HandleSceneClosed(Scene s) { validated = false; Repaint(); }
         private void OnFocus() => Refresh();
-        private void OnInspectorUpdate() { if (Application.isPlaying) Repaint(); }
+        private void OnInspectorUpdate()
+        {
+            if (!Application.isPlaying) return;
+            Repaint();
+            if (spots.Show && RunningDirector() != null) SceneView.RepaintAll();
+        }
+
+        private void HandleSceneGUI(SceneView view)
+        {
+            var director = spots.Show ? RunningDirector() : null;
+            if (director != null) spots.DrawScene(director);
+        }
+
+        // The wave director while a map run is going, else null.
+        private static WaveDirector RunningDirector()
+        {
+            var run = Application.isPlaying ? RunManager.Active : null;
+            var director = run != null ? run.GetComponent<WaveDirector>() : null;
+            return director != null && director.Active && run.Settings.waves != null ? director : null;
+        }
 
         private void Refresh()
         {
@@ -489,16 +514,22 @@ namespace Combat.Runs.EditorTools
                     settings.waves = waves;
                     EditorUtility.SetDirty(settings);
                 }
-                if (waves != null) ShootingLimit(waves);
+                if (waves != null)
+                {
+                    ShootingLimit(waves);
+                    mix.Draw(waves, selected);
+                }
             }
 
-            var run = Application.isPlaying ? RunManager.Active : null;
-            var director = run != null ? run.GetComponent<WaveDirector>() : null;
-            if (director == null || !director.Active || run.Settings.waves == null)
+            var director = RunningDirector();
+            if (director == null)
             {
                 EditorGUILayout.HelpBox("Start a run on a map to see its waves.", MessageType.None);
                 return;
             }
+            var run = RunManager.Active;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("This run", EditorStyles.boldLabel);
             director.Paused = EditorGUILayout.Toggle(new GUIContent("Hold back new squads", "Enemies already out keep fighting."), director.Paused);
             director.TestTier = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("Enemy mix as at tier",
                 "Squads, ranks and the alive target as at this tier; health and damage stay at the run's tier. 0 = the run's tier."), director.TestTier));
@@ -508,16 +539,39 @@ namespace Combat.Runs.EditorTools
             EditorGUILayout.LabelField("Alive in all", $"{director.Alive} / {run.Settings.waves.maxAlive}, {director.Far} far behind");
             int limit = run.Settings.waves.gunnersShooting;
             EditorGUILayout.LabelField("Gunners", $"{director.Gunners}, {director.Shooting}{(limit > 0 ? " / " + limit : "")} shooting");
-            EditorGUILayout.LabelField("Squads sent", director.SquadsSent > 0 ? $"{director.SquadsSent}, last at {director.LastSpot}" : "none yet");
+            EditorGUILayout.LabelField("Squads sent", director.SquadsSent > 0 ? $"{director.SquadsSent}, last {director.LastSquad} at {director.LastSpot}" : "none yet");
             EditorGUILayout.LabelField("Next squad", director.NextUp != "" ? director.NextUp + ", waiting for room" : "not picked yet");
-            var c = director.LastCheck;
-            EditorGUILayout.LabelField("Spots, last look", $"{c.Usable} usable, {c.Seen} in view, {c.Recent} just used, {c.TooClose} too close, {c.TooFar} too far");
+            spots.DrawCounts(director);
+            var send = SquadPicker(director);
             entriesOpen = EditorGUILayout.Foldout(entriesOpen, "Send a squad through an entry or door", true);
-            if (entriesOpen) EntriesList(director);
+            if (entriesOpen) EntriesList(director, send);
+        }
+
+        // Picks the squad the send buttons use, any tier's. Null = the next in line.
+        private WaveSettingsSO.SquadEntry SquadPicker(WaveDirector director)
+        {
+            var entries = new List<WaveSettingsSO.SquadEntry> { null };
+            var labels = new List<string> { "Next in line" };
+            int at = 0;
+            foreach (var e in director.Mix)
+            {
+                if (e.Size == 0 || entries.Exists(o => o != null && o.squad == e.squad)) continue;
+                if (e.squad == squadToSend) at = entries.Count;
+                entries.Add(e);
+                labels.Add($"{e.squad.Label} ({e.Size})");
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                at = EditorGUILayout.Popup("Squad to send", at, labels.ToArray());
+                squadToSend = entries[at]?.squad;
+                if (GUILayout.Button(new GUIContent("Send", "From a random usable spot. Doesn't wait for the alive target, only for the cap."), GUILayout.Width(50)) && !director.SendNow(entries[at]))
+                    Debug.Log("[Map Lab] No squad sent: no usable spot, the map is full or the run isn't going.");
+            }
+            return entries[at];
         }
 
         // Every entry and door that can be played, nearest first. Distance and view don't matter here.
-        private void EntriesList(WaveDirector director)
+        private void EntriesList(WaveDirector director, WaveSettingsSO.SquadEntry send)
         {
             entryWays.Clear();
             int plain = 0;
@@ -536,7 +590,7 @@ namespace Combat.Runs.EditorTools
                     EditorGUILayout.LabelField(w.At.name, $"{Vector3.Distance(w.At.position, feet):F0} m");
                     if (GUILayout.Button("Show", GUILayout.Width(50))) Focus(w.At.gameObject);
                     using (new EditorGUI.DisabledScope(director.InUse(w)))
-                        if (GUILayout.Button("Send", GUILayout.Width(50)) && !director.SendAt(w))
+                        if (GUILayout.Button("Send", GUILayout.Width(50)) && !director.SendAt(w, send))
                             Debug.Log("[Map Lab] No squad sent: the map is full or the run isn't going.");
                 }
             }

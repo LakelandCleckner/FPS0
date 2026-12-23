@@ -41,11 +41,8 @@ namespace Combat.Runs
             public readonly List<EnemyBrain> Members = new List<EnemyBrain>();
         }
 
-        // Why spots were passed over the last time the director looked for one.
-        public struct SpotCheck
-        {
-            public int Usable, TooClose, TooFar, Recent, Seen;
-        }
+        // Whether a squad can come in at a spot now, or why not.
+        public enum SpotState { Usable, Seen, Recent, TooClose, TooFar, Off }
 
         private RunManager run;
         private RunMaps maps;
@@ -93,8 +90,10 @@ namespace Combat.Runs
         public IReadOnlyList<SpawnWay> Ways => map != null ? map.Ways : null;
         public int Target => Settings != null ? Settings.AliveTarget(MixTier) : 0;
         public int SquadsSent { get; private set; }
+        public string LastSquad { get; private set; } = "";
         public string LastSpot { get; private set; } = "";
-        public SpotCheck LastCheck { get; private set; }
+        // Every squad in this run's mix, at any tier
+        public IEnumerable<WaveSettingsSO.SquadEntry> Mix => Settings.Mix(mapSquads);
 
         private WaveSettingsSO Settings => run.Settings != null ? run.Settings.waves : null;
 
@@ -170,8 +169,7 @@ namespace Combat.Runs
             playerWasDown = false;
             Paused = false;
             SquadsSent = 0;
-            LastSpot = "";
-            LastCheck = default;
+            LastSquad = LastSpot = "";
 
             scratch.Clear();
             scratch.AddRange(alive);
@@ -294,11 +292,15 @@ namespace Combat.Runs
 
         private bool HasRoom(WaveSettingsSO.SquadEntry e) => alive.Count + Coming + e.Size <= Settings.maxAlive;
 
-        // Sends the next squad in here whatever the distance and view, for testing. False when the way is in use or the map is full.
-        public bool SendAt(SpawnWay way)
+        // Sends a squad in from any usable spot without waiting for the alive target, for testing. No entry = the next squad.
+        public bool SendNow(WaveSettingsSO.SquadEntry entry = null)
+            => map != null && Settings != null && TryPickWay(AITargets.FeetOf(AITargets.Player), out var way) && SendAt(way, entry);
+
+        // Sends a squad in here whatever the distance and view, for testing. False when the way is in use or the map is full.
+        public bool SendAt(SpawnWay way, WaveSettingsSO.SquadEntry entry = null)
         {
             if (map == null || Settings == null || !run.InRun || way.At == null || InUse(way)) return false;
-            var entry = nextUp ?? Settings.Pick(MixTier, Target, mapSquads);
+            entry ??= nextUp ?? Settings.Pick(MixTier, Target, mapSquads);
             if (entry == null || entry.Size == 0 || !HasRoom(entry)) return false;
             Send(entry, way, AITargets.FeetOf(AITargets.Player));
             return true;
@@ -325,8 +327,10 @@ namespace Combat.Runs
             }
             Coming += a.Waiting.Count;
             arrivals.Add(a);
-            nextUp = null;
+            // A squad sent by hand doesn't cost the waiting one its turn
+            if (entry == nextUp) nextUp = null;
             nextSquad = Time.time + Settings.squadInterval;
+            LastSquad = squad.Label;
             LastSpot = way.At.name;
             SquadsSent++;
         }
@@ -402,29 +406,26 @@ namespace Combat.Runs
         // A random way in, in range, that wasn't just used and starts where the player can't see.
         private bool TryPickWay(Vector3 feet, out SpawnWay way)
         {
-            var check = new SpotCheck();
             usable.Clear();
             usableEntries.Clear();
-            float min = Settings.minDistance * Settings.minDistance;
-            float max = Settings.maxDistance * Settings.maxDistance;
             foreach (var w in map.Ways)
-            {
-                if (w.At == null || !w.At.gameObject.activeInHierarchy) continue;
-                float d = (w.At.position - feet).sqrMagnitude;
-                if (d < min) check.TooClose++;
-                else if (d > max) check.TooFar++;
-                else if (InUse(w) || (readyAt.TryGetValue(w.At, out float ready) && Time.time < ready)) check.Recent++;
-                else if (Seen(w.From)) check.Seen++;
-                else (w.IsEntry ? usableEntries : usable).Add(w);
-            }
-            check.Usable = usable.Count + usableEntries.Count;
-            LastCheck = check;
+                if (Check(w, feet) == SpotState.Usable) (w.IsEntry ? usableEntries : usable).Add(w);
             way = default;
-            if (check.Usable == 0) return false;
+            if (usable.Count + usableEntries.Count == 0) return false;
             bool enter = usableEntries.Count > 0 && (usable.Count == 0 || Random.value < Settings.entryChance);
             var from = enter ? usableEntries : usable;
             way = from[Random.Range(0, from.Count)];
             return true;
+        }
+
+        public SpotState Check(SpawnWay w, Vector3 feet)
+        {
+            if (w.At == null || !w.At.gameObject.activeInHierarchy) return SpotState.Off;
+            float d = (w.At.position - feet).sqrMagnitude;
+            if (d < Settings.minDistance * Settings.minDistance) return SpotState.TooClose;
+            if (d > Settings.maxDistance * Settings.maxDistance) return SpotState.TooFar;
+            if (InUse(w) || (readyAt.TryGetValue(w.At, out float ready) && Time.time < ready)) return SpotState.Recent;
+            return Seen(w.From) ? SpotState.Seen : SpotState.Usable;
         }
 
         // A clear line from the player's view to a body standing here, whichever way the player is looking.
