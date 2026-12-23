@@ -7,7 +7,6 @@ using Combat.AI;
 public class EnemyBehaviourProfileEditor : Editor
 {
     private static readonly string[] Flags = { "melee", "kamikaze", "shieldCover", "ranged", "search", "idle" };
-    private static readonly string[] Melee = { "holdDistance", "holdCircleSpeed" };
     private static readonly string[] Kamikaze = { "kamikazeTriggerRange", "kamikazeSpeedFactor" };
     private static readonly string[] Cover = { "coverSearchRadius", "coverMinTargetDistance", "retreatDistance" };
     private static readonly string[] Ranged =
@@ -38,7 +37,6 @@ public class EnemyBehaviourProfileEditor : Editor
         var p = (EnemyBehaviourProfileSO)target;
 
         Draw(Flags);
-        if (p.melee) Draw(Melee);
         if (p.kamikaze) Draw(Kamikaze);
         if (p.shieldCover) Draw(Cover);
         Draw(new[] { "dodge" });

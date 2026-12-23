@@ -12,7 +12,6 @@ namespace Combat.AI.Goap
             AddLocalWorldSensor<HasTarget>((agent, refs) => refs.GetCachedComponent<EnemyPerception>().HasTarget);
             AddLocalWorldSensor<TargetVisible>((agent, refs) => refs.GetCachedComponent<EnemyPerception>().TargetVisible);
             AddLocalWorldSensor<HasLastKnown>((agent, refs) => refs.GetCachedComponent<EnemyPerception>().HasLastKnown);
-            AddLocalWorldSensor<HasAttackToken>((agent, refs) => refs.GetCachedComponent<EnemyBrain>().HasToken);
             AddLocalWorldSensor<ShieldDown>((agent, refs) => refs.GetCachedComponent<EnemyBrain>().ShieldDown);
             AddLocalWorldSensor<TargetKilled>((agent, refs) => false);
             AddLocalWorldSensor<ShieldRecovered>((agent, refs) => false);

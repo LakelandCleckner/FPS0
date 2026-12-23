@@ -64,6 +64,10 @@ public class PlayerMovement : MonoBehaviour
 
         if (combatantStats == null)
             combatantStats = GetComponent<CombatantStats>();
+
+        // The controller would be shoved out of any enemy that walks into it; BlockByBodies stops the player instead
+        int blocker = LayerMask.NameToLayer(Combat.Core.PhysicsLayers.BodyBlocker);
+        if (blocker >= 0) Physics.IgnoreLayerCollision(gameObject.layer, blocker, true);
     }
 
     private void Start()
@@ -205,7 +209,51 @@ public class PlayerMovement : MonoBehaviour
         HandleJump();
         HandleGravity();
 
-        characterController.Move(currentMovement * Time.deltaTime);
+        characterController.Move(BlockByBodies(currentMovement * Time.deltaTime));
+    }
+
+    private static readonly Collider[] bodies = new Collider[32];
+    private const int BlockPasses = 3;
+
+    // Takes out the part of a step that goes into an enemy. Only ever shortens or turns the step, so enemies can't move the player.
+    private Vector3 BlockByBodies(Vector3 step)
+    {
+        Vector3 flat = new Vector3(step.x, 0f, step.z);
+        if (flat.sqrMagnitude < 1e-10f) return step;
+
+        Vector3 centre = transform.TransformPoint(characterController.center);
+        float reach = characterController.radius + characterController.skinWidth;
+        float halfHeight = characterController.height * 0.5f;
+        Vector3 half = Vector3.up * Mathf.Max(0f, halfHeight - characterController.radius);
+        int n = Physics.OverlapCapsuleNonAlloc(centre - half, centre + half, reach + flat.magnitude, bodies,
+                                               Combat.Core.PhysicsLayers.BlockerMask, QueryTriggerInteraction.Ignore);
+        if (n == 0) return step;
+
+        for (int pass = 0; pass < BlockPasses; pass++)
+        {
+            bool clear = true;
+            for (int i = 0; i < n; i++)
+            {
+                Bounds b = bodies[i].bounds;
+                if (b.max.y < centre.y - halfHeight || b.min.y > centre.y + halfHeight) continue;
+
+                Vector3 at = new Vector3(centre.x, b.center.y, centre.z);
+                Vector3 away = at - bodies[i].ClosestPoint(at);
+                away.y = 0f;
+                float gap = away.magnitude;
+                if (gap < 0.001f) { away = at - b.center; away.y = 0f; gap = 0f; }
+                if (away.sqrMagnitude < 1e-6f) continue;
+                away.Normalize();
+
+                float tooFar = -Vector3.Dot(flat, away) - Mathf.Max(0f, gap - reach);
+                if (tooFar <= 0.0001f) continue;
+                flat += away * tooFar;
+                clear = false;
+            }
+            if (clear) return new Vector3(flat.x, step.y, flat.z);
+        }
+        // Wedged between bodies
+        return new Vector3(0f, step.y, 0f);
     }
 
     private void HandleJump()

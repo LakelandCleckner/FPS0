@@ -33,25 +33,16 @@ namespace Combat.AI.Goap
         }
     }
 
-    // Circle at a distance until a token frees up, then close in and swing.
+    // Rush straight in and swing. Everyone attacks at once.
     public class MeleeCapability : CapabilityFactoryBase
     {
         public override ICapabilityConfig Create()
         {
             var b = new CapabilityBuilder("Melee");
 
-            b.AddAction<WaitForTokenAction>()
-                .SetTarget<CombatTarget>()
-                .AddCondition<HasTarget>(Comparison.GreaterThanOrEqual, 1)
-                .AddCondition<HasAttackToken>(Comparison.SmallerThanOrEqual, 0)
-                .AddEffect<HasAttackToken>(EffectType.Increase)
-                .SetBaseCost(1)
-                .SetValidateConditions(false);
-
             b.AddAction<MeleeAttackAction>()
                 .SetTarget<CombatTarget>()
                 .AddCondition<HasTarget>(Comparison.GreaterThanOrEqual, 1)
-                .AddCondition<HasAttackToken>(Comparison.GreaterThanOrEqual, 1)
                 .AddEffect<TargetKilled>(EffectType.Increase)
                 .SetBaseCost(1)
                 .SetValidateConditions(false);
@@ -127,7 +118,7 @@ namespace Combat.AI.Goap
         }
     }
 
-    // Rush the target and self-detonate. No token needed.
+    // Rush the target and self-detonate.
     public class KamikazeCapability : CapabilityFactoryBase
     {
         public override ICapabilityConfig Create()

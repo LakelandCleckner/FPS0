@@ -12,8 +12,6 @@ namespace Combat.AI.Goap
     // A last known position is waiting to be searched.
     public class HasLastKnown : WorldKeyBase { }
     // Goal keys: always 0, actions raise them.
-    // Holds one of the target's melee attack tokens.
-    public class HasAttackToken : WorldKeyBase { }
     // Shield broke and hasn't recharged.
     public class ShieldDown : WorldKeyBase { }
     public class TargetKilled : WorldKeyBase { }
