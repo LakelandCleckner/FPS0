@@ -14,33 +14,68 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   squads:
   - squad: {fileID: 11400000, guid: a51af39c22d97cc9fc9e5e1b5467c7d3, type: 2}
-    weight: 40
+    weight: 30
     fromTier: 1
     toTier: 0
     rollRanks: 1
   - squad: {fileID: 11400000, guid: b11179e6c78c5ec3d1a1a72f56bcc134, type: 2}
-    weight: 25
-    fromTier: 1
-    toTier: 0
-    rollRanks: 1
-  - squad: {fileID: 11400000, guid: 67ef39bd2a86374e98b3bc5ea1cc0037, type: 2}
     weight: 20
     fromTier: 1
     toTier: 0
     rollRanks: 1
-  - squad: {fileID: 11400000, guid: 9dc05a291aa082846b501a1f8efe6fe0, type: 2}
-    weight: 10
-    fromTier: 5
+  - squad: {fileID: 11400000, guid: 67ef39bd2a86374e98b3bc5ea1cc0037, type: 2}
+    weight: 18
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: b0c7ce89e5e6c8717d24ab9559ffc1d0, type: 2}
+    weight: 12
+    fromTier: 2
     toTier: 0
     rollRanks: 0
-  - squad: {fileID: 11400000, guid: 22aed1795eddc33488d553b1b607eebd, type: 2}
-    weight: 5
+  - squad: {fileID: 11400000, guid: 4cc2a875d0e9b92a8c68b319715286f6, type: 2}
+    weight: 10
+    fromTier: 4
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 3314a80de9c5ec27bfa4b1d2b0bfe949, type: 2}
+    weight: 8
+    fromTier: 6
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 0782464aea0b06142b7b9095386716f3, type: 2}
+    weight: 12
+    fromTier: 8
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 26886f028486537dd53bcdc5d1f1df9f, type: 2}
+    weight: 8
     fromTier: 10
     toTier: 0
     rollRanks: 0
-  - squad: {fileID: 11400000, guid: d3582b596a8a1e84e8016dfacd09beea, type: 2}
+  - squad: {fileID: 11400000, guid: 180bf8a13e283eb2a9110e990a3a8cd8, type: 2}
+    weight: 8
+    fromTier: 13
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: f9394174b92fee2d45e8100da61808e4, type: 2}
+    weight: 10
+    fromTier: 16
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: ff42aac1a4791191d1fd21cbd7fead49, type: 2}
     weight: 5
-    fromTier: 15
+    fromTier: 20
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: a20cdeff41228d4a53fb769789700424, type: 2}
+    weight: 3
+    fromTier: 25
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 802e03093242bd1b31727502fadc81cf, type: 2}
+    weight: 5
+    fromTier: 30
     toTier: 0
     rollRanks: 0
   mapSquadWeight: 10
