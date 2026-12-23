@@ -12,10 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eb99f8d8da3879b0432411aa4042db5b, type: 3}
   m_Name: WaveSettings
   m_EditorClassIdentifier: 
-  squad: {fileID: 11400000, guid: a51af39c22d97cc9fc9e5e1b5467c7d3, type: 2}
+  squads:
+  - squad: {fileID: 11400000, guid: a51af39c22d97cc9fc9e5e1b5467c7d3, type: 2}
+    weight: 40
+  - squad: {fileID: 11400000, guid: 67ef39bd2a86374e98b3bc5ea1cc0037, type: 2}
+    weight: 20
   aliveAtTierOne: 50
   aliveGrowthPerTier: 0.03
   maxAlive: 75
+  nearDistance: 90
   squadInterval: 0.5
   minDistance: 25
   maxDistance: 70
@@ -23,3 +28,7 @@ MonoBehaviour:
   huntPlayer: 1
   huntInterval: 1
   respawnGrace: 3
+  gunnersShooting: 6
+  gunnerTurn: 4
+  gunnerArea: 30
+  gunnerAreaFollow: 8

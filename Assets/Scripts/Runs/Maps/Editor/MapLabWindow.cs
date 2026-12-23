@@ -486,20 +486,35 @@ namespace Combat.Runs.EditorTools
                     settings.waves = waves;
                     EditorUtility.SetDirty(settings);
                 }
+                if (waves != null) ShootingLimit(waves);
             }
 
             var run = Application.isPlaying ? RunManager.Active : null;
             var director = run != null ? run.GetComponent<WaveDirector>() : null;
-            if (director == null || !director.Active)
+            if (director == null || !director.Active || run.Settings.waves == null)
             {
                 EditorGUILayout.HelpBox("Start a run on a map to see its waves.", MessageType.None);
                 return;
             }
             director.Paused = EditorGUILayout.Toggle(new GUIContent("Hold back new squads", "Enemies already out keep fighting."), director.Paused);
-            EditorGUILayout.LabelField("Alive", $"{director.Alive} / {director.Target}" + (director.Coming > 0 ? $", {director.Coming} coming in" : ""));
+            EditorGUILayout.LabelField("Alive near you", $"{director.Near} / {director.Target}" + (director.Coming > 0 ? $", {director.Coming} coming in" : ""));
+            EditorGUILayout.LabelField("Alive in all", $"{director.Alive} / {run.Settings.waves.maxAlive}, {director.Far} far behind");
+            int limit = run.Settings.waves.gunnersShooting;
+            EditorGUILayout.LabelField("Gunners", $"{director.Gunners}, {director.Shooting}{(limit > 0 ? " / " + limit : "")} shooting");
             EditorGUILayout.LabelField("Squads sent", director.SquadsSent > 0 ? $"{director.SquadsSent}, last at {director.LastSpot}" : "none yet");
+            EditorGUILayout.LabelField("Next squad", director.NextUp != "" ? director.NextUp + ", waiting for room" : "not picked yet");
             var c = director.LastCheck;
             EditorGUILayout.LabelField("Spots, last look", $"{c.Usable} usable, {c.Seen} in view, {c.Recent} just used, {c.TooClose} too close, {c.TooFar} too far");
+        }
+
+        // Works while playing; saved on the wave settings.
+        private static void ShootingLimit(WaveSettingsSO waves)
+        {
+            int limit = EditorGUILayout.IntSlider(new GUIContent("Gunners shooting at once", "0 = no limit."), waves.gunnersShooting, 0, 30);
+            if (limit == waves.gunnersShooting) return;
+            Undo.RecordObject(waves, "Gunners shooting at once");
+            waves.gunnersShooting = limit;
+            EditorUtility.SetDirty(waves);
         }
 
         // ------------------------------------------------------------------ test enemies
