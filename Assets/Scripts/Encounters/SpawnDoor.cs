@@ -18,12 +18,17 @@ namespace Combat.Encounters
         [Tooltip("Moving door leaf; slides by Open Height to open (negative = down into the floor). Optional.")]
         [SerializeField] private Transform door;
         [SerializeField] private float openHeight = 3.5f;
+        [Tooltip("How much of the leaf's height is left once open, for a shutter with little wall above it. 1 = keeps its size. The leaf's pivot must be at its bottom.")]
+        [SerializeField, Range(0.05f, 1f)] private float openScale = 1f;
         [SerializeField] private float doorSpeed = 5f;
         [Tooltip("Seconds between members coming through.")]
         [SerializeField] private float fileInterval = 0.5f;
         [Tooltip("Longest a member walks toward the entry point once inside the room before it's left to fight (s).")]
         [SerializeField] private float entryTimeout = 8f;
         [SerializeField] private float closeDelay = 1.5f;
+        [Tooltip("How deep the spawn room is behind the door, and half its width (m). On maps the door stays open while anyone is in it.")]
+        [SerializeField] private float roomDepth = 6f;
+        [SerializeField] private float roomHalfWidth = 4f;
 
         // Time for the leaf to move before the first member appears (s)
         public const float OpenLead = 0.4f;
@@ -32,10 +37,11 @@ namespace Combat.Encounters
         private const float SpawnSpacing = 0.7f;
         // A member counts as through once this far into the room from the door
         private const float ClearOfDoor = 2f;
-        // How deep and wide the spawn room is taken to be when checking for the player (m)
-        private const float RoomDepth = 6f, RoomHalfWidth = 4f, RoomHeight = 3f;
+        private const float RoomHeight = 3f;
+        // Someone this close in front still counts as inside, so the leaf never shuts on them
+        private const float Doorstep = 0.5f;
 
-        private Vector3 closedPos;
+        private Vector3 closedPos, closedScale;
         private NavMeshObstacle blocker;
         private bool open;
         private int walking;
@@ -52,13 +58,14 @@ namespace Combat.Encounters
             entryPoint = entry;
             door = doorLeaf;
             openHeight = leafTravel;
-            if (door != null) closedPos = door.localPosition;
+            if (door != null) { closedPos = door.localPosition; closedScale = door.localScale; }
         }
 
         private void Awake()
         {
             if (door == null) return;
             closedPos = door.localPosition;
+            closedScale = door.localScale;
             blocker = door.GetComponent<NavMeshObstacle>();
             if (blocker == null) blocker = door.gameObject.AddComponent<NavMeshObstacle>();
             blocker.shape = NavMeshObstacleShape.Box;
@@ -74,6 +81,11 @@ namespace Combat.Encounters
             if (door == null) return;
             Vector3 target = closedPos + (open ? Vector3.up * openHeight : Vector3.zero);
             door.localPosition = Vector3.MoveTowards(door.localPosition, target, doorSpeed * Time.deltaTime);
+            if (openScale < 1f && openHeight != 0f)
+            {
+                float opened = Mathf.Clamp01((door.localPosition.y - closedPos.y) / openHeight);
+                door.localScale = Vector3.Scale(closedScale, new Vector3(1f, Mathf.Lerp(1f, openScale, opened), 1f));
+            }
             // Carve only once fully shut; opening frees the doorway straight away
             if (blocker != null) blocker.enabled = !open && (door.localPosition - closedPos).sqrMagnitude < 0.0001f;
         }
@@ -87,23 +99,30 @@ namespace Combat.Encounters
         // Walks a member the caller spawned at SpawnSpot(k) out past the door.
         public void BringIn(EnemyBrain b, int k) => StartCoroutine(WalkIn(b, EntrySpot(k), PastDoor));
 
-        // Closes once every member is out, and never on a player inside.
+        // Closes once every member is out, and never with the player or an enemy still in the room.
         public void CloseBehind() => StartCoroutine(CloseRoutine());
 
         private IEnumerator CloseRoutine()
         {
             yield return new WaitForSeconds(closeDelay);
-            while (walking > 0 || PlayerInside()) yield return null;
+            while (walking > 0 || Occupied()) yield return null;
             open = false;
         }
 
         private bool PastDoor(Vector3 p) => Vector3.Dot(p - transform.position, Facing() * Vector3.forward) >= ClearOfDoor;
 
-        private bool PlayerInside()
+        private bool Occupied()
         {
-            if (AITargets.Player == null) return false;
-            Vector3 p = Quaternion.Inverse(Facing()) * (AITargets.FeetOf(AITargets.Player) - transform.position);
-            return p.z < 1f && p.z > -RoomDepth && Mathf.Abs(p.x) < RoomHalfWidth && Mathf.Abs(p.y) < RoomHeight;
+            if (AITargets.Player != null && Inside(AITargets.FeetOf(AITargets.Player))) return true;
+            foreach (var b in EnemyBrain.Active)
+                if (b != null && Inside(b.transform.position)) return true;
+            return false;
+        }
+
+        private bool Inside(Vector3 feet)
+        {
+            Vector3 p = Quaternion.Inverse(Facing()) * (feet - transform.position);
+            return p.z < Doorstep && p.z > -roomDepth && Mathf.Abs(p.x) < roomHalfWidth && Mathf.Abs(p.y) < RoomHeight;
         }
 
         // ---- rooms ----
