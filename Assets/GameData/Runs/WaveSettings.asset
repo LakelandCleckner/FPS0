@@ -25,6 +25,8 @@ MonoBehaviour:
   minDistance: 25
   maxDistance: 70
   spotCooldown: 6
+  entryChance: 0.4
+  entryInterval: 1
   huntPlayer: 1
   huntInterval: 1
   respawnGrace: 3

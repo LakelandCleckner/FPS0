@@ -16,6 +16,8 @@ namespace Combat.Runs
         public readonly List<SpawnDoor> Doors = new List<SpawnDoor>();
         public readonly List<BossPointMarker> BossPoints = new List<BossPointMarker>();
         public readonly List<RespawnPointMarker> Respawns = new List<RespawnPointMarker>();
+        // Every way in for a squad: spawn points, entries and doors
+        public readonly List<SpawnWay> Ways = new List<SpawnWay>();
 
         private RunMap(MapSO map, Scene scene)
         {
@@ -37,6 +39,9 @@ namespace Combat.Runs
                 m.BossPoints.AddRange(root.GetComponentsInChildren<BossPointMarker>(includeInactive));
                 m.Respawns.AddRange(root.GetComponentsInChildren<RespawnPointMarker>(includeInactive));
             }
+            foreach (var s in m.SpawnPoints) m.Ways.Add(new SpawnWay(s.transform));
+            foreach (var e in m.Entries) m.Ways.Add(new SpawnWay(e));
+            foreach (var d in m.Doors) m.Ways.Add(new SpawnWay(d));
             return m;
         }
 
@@ -57,7 +62,7 @@ namespace Combat.Runs
             return null;
         }
 
-        // Spawn points and entries together; entries act as spawn points until their animations exist.
+        // Spawn points and entries together, for placing test enemies.
         public int SpawnSpotCount => SpawnPoints.Count + Entries.Count;
 
         public Transform SpawnSpot(int i)

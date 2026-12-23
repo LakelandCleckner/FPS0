@@ -46,6 +46,12 @@ namespace Combat.Runs
         [Tooltip("Seconds before the same spot is used again.")]
         [Min(0f)] public float spotCooldown = 6f;
 
+        [Header("Entries and doors")]
+        [Tooltip("Chance a squad climbs, drops in or comes through a door instead of using a spawn point, when both are free. 0-1.")]
+        [Range(0f, 1f)] public float entryChance = 0.4f;
+        [Tooltip("Seconds between enemies at a climb or drop-in entry. Doors have their own.")]
+        [Min(0.1f)] public float entryInterval = 1f;
+
         [Header("Behaviour")]
         [Tooltip("Every squad knows where the player is from the moment it spawns. Off: they have to see or hear the player.")]
         public bool huntPlayer = true;

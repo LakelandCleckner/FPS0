@@ -10,7 +10,7 @@ namespace Combat.Encounters
 {
     // A door enemies come in through: opens, spawns a squad behind it out of sight, walks them in one by one
     // to the entry point, then closes once they're all out in the room. While closed the leaf carves the NavMesh,
-    // so nothing can path back into the spawn room.
+    // so nothing can path back into the spawn room. On maps the wave director spawns the squad and passes each member in.
     public class SpawnDoor : MonoBehaviour
     {
         [SerializeField] private Transform spawnPoint;
@@ -25,12 +25,15 @@ namespace Combat.Encounters
         [SerializeField] private float entryTimeout = 8f;
         [SerializeField] private float closeDelay = 1.5f;
 
-        private const float OpenLead = 0.4f;
+        // Time for the leaf to move before the first member appears (s)
+        public const float OpenLead = 0.4f;
         private const float EntryArrive = 0.8f;
         private const float EntrySpacing = 1.6f;
         private const float SpawnSpacing = 0.7f;
         // A member counts as through once this far into the room from the door
         private const float ClearOfDoor = 2f;
+        // How deep and wide the spawn room is taken to be when checking for the player (m)
+        private const float RoomDepth = 6f, RoomHalfWidth = 4f, RoomHeight = 3f;
 
         private Vector3 closedPos;
         private NavMeshObstacle blocker;
@@ -39,6 +42,8 @@ namespace Combat.Encounters
 
         public Transform SpawnPoint => spawnPoint;
         public Transform EntryPoint => entryPoint;
+        public float FileInterval => fileInterval;
+        public bool Busy => open;
 
         // Set up by the room generator
         public void Configure(Transform spawn, Transform entry, Transform doorLeaf, float leafTravel)
@@ -75,6 +80,34 @@ namespace Combat.Encounters
 
         public void Close() { StopAllCoroutines(); open = false; walking = 0; }
 
+        // ---- map runs ----
+
+        public void Open() => open = true;
+
+        // Walks a member the caller spawned at SpawnSpot(k) out past the door.
+        public void BringIn(EnemyBrain b, int k) => StartCoroutine(WalkIn(b, EntrySpot(k), PastDoor));
+
+        // Closes once every member is out, and never on a player inside.
+        public void CloseBehind() => StartCoroutine(CloseRoutine());
+
+        private IEnumerator CloseRoutine()
+        {
+            yield return new WaitForSeconds(closeDelay);
+            while (walking > 0 || PlayerInside()) yield return null;
+            open = false;
+        }
+
+        private bool PastDoor(Vector3 p) => Vector3.Dot(p - transform.position, Facing() * Vector3.forward) >= ClearOfDoor;
+
+        private bool PlayerInside()
+        {
+            if (AITargets.Player == null) return false;
+            Vector3 p = Quaternion.Inverse(Facing()) * (AITargets.FeetOf(AITargets.Player) - transform.position);
+            return p.z < 1f && p.z > -RoomDepth && Mathf.Abs(p.x) < RoomHalfWidth && Mathf.Abs(p.y) < RoomHeight;
+        }
+
+        // ---- rooms ----
+
         public void Deploy(EnemySquadSO squad, EnemySpawner spawner, Encounter encounter, Action done)
             => StartCoroutine(DeployRoutine(squad, spawner, encounter, done));
 
@@ -101,7 +134,7 @@ namespace Combat.Encounters
                         brains.Add(b);
                         if (m.leader && leader == null) leader = b;
                         encounter.Register(b);
-                        StartCoroutine(WalkIn(b, EntrySpot(k), encounter));
+                        StartCoroutine(WalkIn(b, EntrySpot(k), p => Through(p, encounter)));
                     }
                     k++;
                     yield return new WaitForSeconds(fileInterval);
@@ -118,7 +151,7 @@ namespace Combat.Encounters
 
         // Steer to the entry point; never let go before the member is out in the room. Once through, stops at the
         // entry point, on sight of the target, or when out of time.
-        private IEnumerator WalkIn(EnemyBrain b, Vector3 spot, Encounter encounter)
+        private IEnumerator WalkIn(EnemyBrain b, Vector3 spot, Func<Vector3, bool> through)
         {
             walking++;
             var mover = b.GetComponent<EnemyMover>();
@@ -127,7 +160,7 @@ namespace Combat.Encounters
             float until = Time.time + entryTimeout;
             while (mover != null && b != null && b.isActiveAndEnabled)
             {
-                if (Through(b.transform.position, encounter)
+                if (through(b.transform.position)
                     && (mover.AtPoint(spot, EntryArrive) || Time.time >= until || (perception != null && perception.TargetVisible)))
                     break;
                 yield return null;
@@ -143,7 +176,8 @@ namespace Combat.Encounters
             return encounter.Contains(p) && off.sqrMagnitude >= ClearOfDoor * ClearOfDoor;
         }
 
-        private Quaternion Facing()
+        // From the spawn point out into the room or map
+        public Quaternion Facing()
         {
             if (spawnPoint == null || entryPoint == null) return transform.rotation;
             Vector3 d = entryPoint.position - spawnPoint.position;
@@ -152,7 +186,7 @@ namespace Combat.Encounters
         }
 
         // Two abreast behind the door
-        private Vector3 SpawnSpot(int k)
+        public Vector3 SpawnSpot(int k)
         {
             Transform t = spawnPoint != null ? spawnPoint : transform;
             Vector3 p = t.position + t.right * ((k % 2) * 2 - 1) * SpawnSpacing * 0.5f;

@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
+using Combat.AI;
 using Combat.Encounters;
 using Combat.Stats.EditorTools;
 
@@ -37,6 +38,8 @@ namespace Combat.Runs.EditorTools
         private int runTier = 1;
         private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, wavesOpen = true, enemiesOpen = true;
         private bool validated;
+        private bool entriesOpen = true;
+        private readonly List<SpawnWay> entryWays = new List<SpawnWay>();
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
         private static void Open() => GetWindow<MapLabWindow>("Map Lab");
@@ -505,6 +508,35 @@ namespace Combat.Runs.EditorTools
             EditorGUILayout.LabelField("Next squad", director.NextUp != "" ? director.NextUp + ", waiting for room" : "not picked yet");
             var c = director.LastCheck;
             EditorGUILayout.LabelField("Spots, last look", $"{c.Usable} usable, {c.Seen} in view, {c.Recent} just used, {c.TooClose} too close, {c.TooFar} too far");
+            entriesOpen = EditorGUILayout.Foldout(entriesOpen, "Send a squad through an entry or door", true);
+            if (entriesOpen) EntriesList(director);
+        }
+
+        // Every entry and door that can be played, nearest first. Distance and view don't matter here.
+        private void EntriesList(WaveDirector director)
+        {
+            entryWays.Clear();
+            int plain = 0;
+            foreach (var w in director.Ways)
+            {
+                if (w.At == null) continue;
+                if (w.IsEntry) entryWays.Add(w);
+                else if (w.At.TryGetComponent<EntryMarker>(out _)) plain++;
+            }
+            Vector3 feet = AITargets.FeetOf(AITargets.Player);
+            entryWays.Sort((a, b) => (a.At.position - feet).sqrMagnitude.CompareTo((b.At.position - feet).sqrMagnitude));
+            foreach (var w in entryWays)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField(w.At.name, $"{Vector3.Distance(w.At.position, feet):F0} m");
+                    if (GUILayout.Button("Show", GUILayout.Width(50))) Focus(w.At.gameObject);
+                    using (new EditorGUI.DisabledScope(director.InUse(w)))
+                        if (GUILayout.Button("Send", GUILayout.Width(50)) && !director.SendAt(w))
+                            Debug.Log("[Map Lab] No squad sent: the map is full or the run isn't going.");
+                }
+            }
+            if (plain > 0) GUILayout.Label($"{plain} more have no start point, so they are plain spawn points.", EditorStyles.miniLabel);
         }
 
         // Works while playing; saved on the wave settings.

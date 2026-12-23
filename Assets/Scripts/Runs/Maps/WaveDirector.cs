@@ -2,12 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using Combat.AI;
+using Combat.Encounters;
 using Combat.Enemies;
 using Combat.Spawning;
 
 namespace Combat.Runs
 {
-    // Keeps a map run full of enemies: sends squads in from hidden spots near the player and refills as they die.
+    // Keeps a map run full of enemies: sends squads in from hidden spots, entries and doors near the player and refills as they die.
     // RunMaps adds it; the numbers come from the run settings' wave settings.
     [RequireComponent(typeof(RunMaps))]
     public class WaveDirector : MonoBehaviour
@@ -26,6 +27,20 @@ namespace Combat.Runs
             public bool Leader;
         }
 
+        // A squad on its way in, one enemy at a time
+        private class Arrival
+        {
+            public EnemySquadSO Squad;
+            public SpawnWay Way;
+            public Vector3 Position;
+            public Quaternion Facing;
+            public float NextAt;
+            public int Sent;
+            public EnemyBrain Leader;
+            public readonly Queue<Incoming> Waiting = new Queue<Incoming>();
+            public readonly List<EnemyBrain> Members = new List<EnemyBrain>();
+        }
+
         // Why spots were passed over the last time the director looked for one.
         public struct SpotCheck
         {
@@ -41,17 +56,12 @@ namespace Combat.Runs
         private readonly HashSet<EnemyBrain> alive = new HashSet<EnemyBrain>();
         private readonly List<EnemyBrain> scratch = new List<EnemyBrain>();
         private readonly Dictionary<Transform, float> readyAt = new Dictionary<Transform, float>();
-        private readonly List<Transform> usable = new List<Transform>();
+        private readonly List<SpawnWay> usable = new List<SpawnWay>();
+        private readonly List<SpawnWay> usableEntries = new List<SpawnWay>();
 
-        // The squad coming in now, one enemy per frame
-        private readonly Queue<Incoming> incoming = new Queue<Incoming>();
-        private readonly List<EnemyBrain> members = new List<EnemyBrain>();
-        private EnemyBrain leader;
-        private EnemySquadSO incomingSquad;
+        private readonly List<Arrival> arrivals = new List<Arrival>();
         // Picked and waiting for room
         private EnemySquadSO nextUp;
-        private Vector3 spotPosition;
-        private Quaternion spotFacing;
 
         // When each shooting gunner's turn began
         private readonly Dictionary<EnemyBrain, float> turns = new Dictionary<EnemyBrain, float>();
@@ -71,7 +81,9 @@ namespace Combat.Runs
         public int Gunners { get; private set; }
         public int Shooting => AttackTokens.InUse(AITargets.Player, AttackKind.Ranged);
         public string NextUp => nextUp != null ? nextUp.Label : "";
-        public int Coming => incoming.Count;
+        // Sent but not out yet
+        public int Coming { get; private set; }
+        public IReadOnlyList<SpawnWay> Ways => map != null ? map.Ways : null;
         public int Target => Settings != null ? Settings.AliveTarget(run.RunTier) : 0;
         public int SquadsSent { get; private set; }
         public string LastSpot { get; private set; } = "";
@@ -112,7 +124,7 @@ namespace Combat.Runs
             }
             if (spawner == null) spawner = FindFirstObjectByType<EnemySpawner>();
             if (spawner == null) { Debug.LogError("[WaveDirector] No EnemySpawner in the scene."); return; }
-            if (maps.Current.SpawnSpotCount == 0) { Debug.LogWarning($"[WaveDirector] {maps.Current.Map.Label} has no spawn points."); return; }
+            if (maps.Current.Ways.Count == 0) { Debug.LogWarning($"[WaveDirector] {maps.Current.Map.Label} has no spawn points, entries or doors."); return; }
             foreach (var e in Settings.squads)
                 if (e.Size > Target)
                     Debug.LogWarning($"[WaveDirector] {e.squad.Label} has more enemies than may be alive at once ({Target}), so it never comes.");
@@ -134,10 +146,11 @@ namespace Combat.Runs
         private void Clear()
         {
             bool wasActive = map != null;
+            if (wasActive)
+                foreach (var d in map.Doors) if (d != null) d.Close();
             map = null;
-            incoming.Clear();
-            members.Clear();
-            leader = null;
+            arrivals.Clear();
+            Coming = 0;
             nextUp = null;
             readyAt.Clear();
             turns.Clear();
@@ -163,13 +176,13 @@ namespace Combat.Runs
         {
             if (map == null || Settings == null) return;
             Prune();
-            if (incoming.Count > 0) SpawnNext();
+            SpawnNext();
             if (!run.InRun || PlayerDown()) return;
 
             Vector3 feet = AITargets.FeetOf(AITargets.Player);
             Guide(feet);
             if (Time.time >= nextSurvey) Survey(feet);
-            if (!Paused && incoming.Count == 0 && Time.time >= nextSquad) TrySendSquad(feet);
+            if (!Paused && Time.time >= nextSquad) TrySendSquad(feet);
         }
 
         // Dead, or back for less than the respawn grace.
@@ -263,84 +276,143 @@ namespace Combat.Runs
             // Picked before there is room, so small squads don't take every gap
             if (nextUp == null || nextUp.TotalCount > Target) nextUp = Settings.Pick(Target);
             var squad = nextUp;
-            if (squad == null || Near + squad.TotalCount > Target || alive.Count + squad.TotalCount > Settings.maxAlive) return;
+            if (squad == null || Near + Coming + squad.TotalCount > Target || !HasRoom(squad)) return;
             nextSquad = Time.time + RetryDelay;
-            if (!TryPickSpot(feet, out var spot)) return;
+            if (TryPickWay(feet, out var way)) Send(squad, way, feet);
+        }
 
-            readyAt[spot] = Time.time + Settings.spotCooldown;
-            spotPosition = NavMesh.SamplePosition(spot.position, out var hit, SnapReach, NavMesh.AllAreas) ? hit.position : spot.position;
-            Vector3 face = feet - spotPosition;
+        private bool HasRoom(EnemySquadSO squad) => alive.Count + Coming + squad.TotalCount <= Settings.maxAlive;
+
+        // Sends the next squad in here whatever the distance and view, for testing. False when the way is in use or the map is full.
+        public bool SendAt(SpawnWay way)
+        {
+            if (map == null || Settings == null || !run.InRun || way.At == null || InUse(way)) return false;
+            var squad = nextUp != null ? nextUp : Settings.Pick(Target);
+            if (squad == null || !HasRoom(squad)) return false;
+            Send(squad, way, AITargets.FeetOf(AITargets.Player));
+            return true;
+        }
+
+        private void Send(EnemySquadSO squad, SpawnWay way, Vector3 feet)
+        {
+            var a = new Arrival { Squad = squad, Way = way, NextAt = Time.time };
+            Vector3 at = way.At.position;
+            a.Position = NavMesh.SamplePosition(at, out var hit, SnapReach, NavMesh.AllAreas) ? hit.position : at;
+            Vector3 face = feet - a.Position;
             face.y = 0f;
-            spotFacing = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : spot.rotation;
-
-            incomingSquad = squad;
-            nextUp = null;
-            members.Clear();
-            leader = null;
+            a.Facing = face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : way.At.rotation;
             foreach (var m in squad.members)
             {
                 if (!m.IsSet) continue;
-                for (int i = 0; i < Mathf.Max(1, m.count); i++) incoming.Enqueue(new Incoming { Def = m.Def, Leader = m.leader });
+                for (int i = 0; i < Mathf.Max(1, m.count); i++) a.Waiting.Enqueue(new Incoming { Def = m.Def, Leader = m.leader });
             }
-            LastSpot = spot.name;
+            if (way.Door != null)
+            {
+                way.Door.Open();
+                a.NextAt += SpawnDoor.OpenLead;
+            }
+            Coming += a.Waiting.Count;
+            arrivals.Add(a);
+            nextUp = null;
+            nextSquad = Time.time + Settings.squadInterval;
+            LastSpot = way.At.name;
             SquadsSent++;
         }
 
+        // At most one enemy a frame, whichever squad is ready for its next one first.
         private void SpawnNext()
         {
-            var next = incoming.Dequeue();
-            var h = spawner.Spawn(next.Def, Scatter(), spotFacing);
+            for (int i = 0; i < arrivals.Count; i++)
+            {
+                var a = arrivals[i];
+                if (Time.time < a.NextAt) continue;
+                BringIn(a);
+                if (a.Waiting.Count > 0) return;
+                arrivals.RemoveAt(i);
+                Finish(a);
+                return;
+            }
+        }
+
+        private void BringIn(Arrival a)
+        {
+            var next = a.Waiting.Dequeue();
+            Coming--;
+            var door = a.Way.Door;
+            var entry = a.Way.Entry;
+            Vector3 at = door != null ? door.SpawnSpot(a.Sent) : entry != null ? a.Position : Scatter(a);
+            var h = spawner.Spawn(next.Def, at, door != null ? door.Facing() : a.Facing);
             if (h != null && h.GameObject.TryGetComponent<EnemyBrain>(out var b))
             {
                 alive.Add(b);
                 Near++;
-                members.Add(b);
-                if (next.Leader && leader == null) leader = b;
+                a.Members.Add(b);
+                if (next.Leader && a.Leader == null) a.Leader = b;
+                if (door != null) door.BringIn(b, a.Sent);
+                else if (entry != null && b.TryGetComponent<EnemyTraversal>(out var traversal)) traversal.PlayEntry(entry);
             }
-            if (incoming.Count > 0) return;
+            a.Sent++;
+            if (door != null) a.NextAt = Time.time + door.FileInterval;
+            else if (entry != null) a.NextAt = Time.time + Settings.entryInterval;
+        }
 
+        // Everyone is out: they fight as a squad from here.
+        private void Finish(Arrival a)
+        {
             // Some may have died on the way in
-            members.RemoveAll(m => !alive.Contains(m));
-            if (leader != null && !alive.Contains(leader)) leader = null;
-            EnemySquad.Form(members, leader, incomingSquad.Label);
-            members.Clear();
-            nextSquad = Time.time + Settings.squadInterval;
+            a.Members.RemoveAll(m => !alive.Contains(m));
+            if (a.Leader != null && !alive.Contains(a.Leader)) a.Leader = null;
+            EnemySquad.Form(a.Members, a.Leader, a.Squad.Label);
+            if (a.Way.At != null) readyAt[a.Way.At] = Time.time + Settings.spotCooldown;
+            if (a.Way.Door != null) a.Way.Door.CloseBehind();
         }
 
         // Around the spot without crossing a wall or an edge; the spot itself when that place is in view.
-        private Vector3 Scatter()
+        private Vector3 Scatter(Arrival a)
         {
-            Vector2 c = Random.insideUnitCircle * incomingSquad.spread;
-            Vector3 p = spotPosition + new Vector3(c.x, 0f, c.y);
-            if (NavMesh.Raycast(spotPosition, p, out var hit, NavMesh.AllAreas)) p = hit.position;
-            if (!NavMesh.SamplePosition(p, out var on, SnapReach, NavMesh.AllAreas)) return spotPosition;
-            return Seen(on.position) ? spotPosition : on.position;
+            Vector2 c = Random.insideUnitCircle * a.Squad.spread;
+            Vector3 p = a.Position + new Vector3(c.x, 0f, c.y);
+            if (NavMesh.Raycast(a.Position, p, out var hit, NavMesh.AllAreas)) p = hit.position;
+            if (!NavMesh.SamplePosition(p, out var on, SnapReach, NavMesh.AllAreas)) return a.Position;
+            return Seen(on.position) ? a.Position : on.position;
         }
 
-        // ---- spots ----
+        // ---- ways in ----
 
-        // A random spot in range that the player can't see and that wasn't just used.
-        private bool TryPickSpot(Vector3 feet, out Transform spot)
+        // A squad is still coming through here.
+        public bool InUse(SpawnWay way)
+        {
+            if (way.Door != null && way.Door.Busy) return true;
+            foreach (var a in arrivals) if (a.Way.At == way.At) return true;
+            return false;
+        }
+
+        // A random way in, in range, that wasn't just used and starts where the player can't see.
+        private bool TryPickWay(Vector3 feet, out SpawnWay way)
         {
             var check = new SpotCheck();
             usable.Clear();
+            usableEntries.Clear();
             float min = Settings.minDistance * Settings.minDistance;
             float max = Settings.maxDistance * Settings.maxDistance;
-            for (int i = 0; i < map.SpawnSpotCount; i++)
+            foreach (var w in map.Ways)
             {
-                var t = map.SpawnSpot(i);
-                if (t == null || !t.gameObject.activeInHierarchy) continue;
-                float d = (t.position - feet).sqrMagnitude;
+                if (w.At == null || !w.At.gameObject.activeInHierarchy) continue;
+                float d = (w.At.position - feet).sqrMagnitude;
                 if (d < min) check.TooClose++;
                 else if (d > max) check.TooFar++;
-                else if (readyAt.TryGetValue(t, out float ready) && Time.time < ready) check.Recent++;
-                else if (Seen(t.position)) check.Seen++;
-                else usable.Add(t);
+                else if (InUse(w) || (readyAt.TryGetValue(w.At, out float ready) && Time.time < ready)) check.Recent++;
+                else if (Seen(w.From)) check.Seen++;
+                else (w.IsEntry ? usableEntries : usable).Add(w);
             }
-            check.Usable = usable.Count;
+            check.Usable = usable.Count + usableEntries.Count;
             LastCheck = check;
-            spot = usable.Count > 0 ? usable[Random.Range(0, usable.Count)] : null;
-            return spot != null;
+            way = default;
+            if (check.Usable == 0) return false;
+            bool enter = usableEntries.Count > 0 && (usable.Count == 0 || Random.value < Settings.entryChance);
+            var from = enter ? usableEntries : usable;
+            way = from[Random.Range(0, from.Count)];
+            return true;
         }
 
         // A clear line from the player's view to a body standing here, whichever way the player is looking.
