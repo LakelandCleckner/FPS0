@@ -15,8 +15,46 @@ MonoBehaviour:
   squads:
   - squad: {fileID: 11400000, guid: a51af39c22d97cc9fc9e5e1b5467c7d3, type: 2}
     weight: 40
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: b11179e6c78c5ec3d1a1a72f56bcc134, type: 2}
+    weight: 25
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
   - squad: {fileID: 11400000, guid: 67ef39bd2a86374e98b3bc5ea1cc0037, type: 2}
     weight: 20
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: 9dc05a291aa082846b501a1f8efe6fe0, type: 2}
+    weight: 10
+    fromTier: 5
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 22aed1795eddc33488d553b1b607eebd, type: 2}
+    weight: 5
+    fromTier: 10
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: d3582b596a8a1e84e8016dfacd09beea, type: 2}
+    weight: 5
+    fromTier: 15
+    toTier: 0
+    rollRanks: 0
+  mapSquadWeight: 10
+  rankRolls:
+  - layer: {fileID: 11400000, guid: f7c6e0a8416d4a0f9f0f54d0ac6a460b, type: 2}
+    atTierOne: 0.1
+    atFullTier: 0.25
+  - layer: {fileID: 11400000, guid: f74683459f84ba346b133a6c66549780, type: 2}
+    atTierOne: 0.02
+    atFullTier: 0.1
+  - layer: {fileID: 11400000, guid: 042c8777afbb4081976e85611a672c48, type: 2}
+    atTierOne: 0.005
+    atFullTier: 0.02
+  fullRankTier: 30
   aliveAtTierOne: 50
   aliveGrowthPerTier: 0.03
   maxAlive: 75

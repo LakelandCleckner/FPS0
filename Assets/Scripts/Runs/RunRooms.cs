@@ -220,7 +220,7 @@ namespace Combat.Runs
         public bool SkipToBoss()
         {
             if (run.Current != RunManager.State.Running || run.Settings == null) return false;
-            if (!run.ProgressFull) run.AddProgress(run.Settings.progressTarget);
+            if (!run.ProgressFull) run.AddProgress(run.ProgressTarget);
             if (bossRoom == null || bossRoom.Data == null) return false;
             TeleportFeet(EntranceFeet(bossRoom.Data) + Vector3.forward * sealDepth, Quaternion.identity);
             return true;

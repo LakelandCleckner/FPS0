@@ -100,7 +100,7 @@ namespace Combat.UI
             fill.anchorMax = a;
             progressLabel.text = run.Current == RunManager.State.Boss
                 ? "Boss"
-                : $"{Mathf.FloorToInt(run.Progress)} / {Mathf.CeilToInt(run.Settings != null ? run.Settings.progressTarget : 0f)}";
+                : $"{Mathf.FloorToInt(run.Progress)} / {Mathf.CeilToInt(run.ProgressTarget)}";
         }
 
         private static string Clock(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";

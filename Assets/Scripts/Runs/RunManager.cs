@@ -45,8 +45,10 @@ namespace Combat.Runs
         public bool InRun => Current == State.Running || Current == State.Boss;
         // Cleared, with the player still in the boss room until they take the exit.
         public bool AwaitingExit { get; private set; }
-        public bool ProgressFull => settings != null && Progress >= settings.progressTarget;
-        public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / settings.progressTarget) : 0f;
+        // Maps have their own target
+        public float ProgressTarget => settings == null ? 0f : Space is RunMaps ? settings.mapProgressTarget : settings.progressTarget;
+        public bool ProgressFull => settings != null && Progress >= ProgressTarget;
+        public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / ProgressTarget) : 0f;
 
         public event Action<RunManager> Started;
         // The bar is full; the boss portal can open.
@@ -163,7 +165,7 @@ namespace Combat.Runs
         {
             if (Current != State.Running || amount <= 0f) return;
             bool wasFull = ProgressFull;
-            Progress = Mathf.Min(Progress + amount, settings.progressTarget);
+            Progress = Mathf.Min(Progress + amount, ProgressTarget);
             if (!wasFull && ProgressFull) ProgressFilled?.Invoke(this);
         }
 
@@ -236,7 +238,7 @@ namespace Combat.Runs
         private void StartNextTier() { ReturnToIdle(); StartRun(HighestCleared + 1); }
 
         [ContextMenu("Fill progress")]
-        private void FillProgress() { if (settings != null) AddProgress(settings.progressTarget); }
+        private void FillProgress() { if (settings != null) AddProgress(ProgressTarget); }
 
         [ContextMenu("Clear run")]
         private void ForceClear() => ClearRun();

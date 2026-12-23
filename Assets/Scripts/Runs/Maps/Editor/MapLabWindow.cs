@@ -500,6 +500,10 @@ namespace Combat.Runs.EditorTools
                 return;
             }
             director.Paused = EditorGUILayout.Toggle(new GUIContent("Hold back new squads", "Enemies already out keep fighting."), director.Paused);
+            director.TestTier = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("Enemy mix as at tier",
+                "Squads, ranks and the alive target as at this tier; health and damage stay at the run's tier. 0 = the run's tier."), director.TestTier));
+            var ranks = director.Ranks;
+            EditorGUILayout.LabelField("Ranks", $"{ranks[0]} Minor, {ranks[1]} Major, {ranks[2]} Elite, {ranks[3]} Miniboss");
             EditorGUILayout.LabelField("Alive near you", $"{director.Near} / {director.Target}" + (director.Coming > 0 ? $", {director.Coming} coming in" : ""));
             EditorGUILayout.LabelField("Alive in all", $"{director.Alive} / {run.Settings.waves.maxAlive}, {director.Far} far behind");
             int limit = run.Settings.waves.gunnersShooting;

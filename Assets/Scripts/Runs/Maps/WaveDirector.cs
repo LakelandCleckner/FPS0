@@ -61,13 +61,15 @@ namespace Combat.Runs
 
         private readonly List<Arrival> arrivals = new List<Arrival>();
         // Picked and waiting for room
-        private EnemySquadSO nextUp;
+        private WaveSettingsSO.SquadEntry nextUp;
+        private List<WaveSettingsSO.SquadEntry> mapSquads;
 
         // When each shooting gunner's turn began
         private readonly Dictionary<EnemyBrain, float> turns = new Dictionary<EnemyBrain, float>();
         // The player whose shooting limit was changed
         private Transform limited;
 
+        private readonly int[] ranks = new int[System.Enum.GetValues(typeof(EnemyRank)).Length];
         private float nextSquad, nextGuide, nextSurvey, resumeAt;
         private bool playerWasDown;
 
@@ -79,12 +81,17 @@ namespace Combat.Runs
         public int Near { get; private set; }
         public int Far => Mathf.Max(0, alive.Count - Near);
         public int Gunners { get; private set; }
+        // Alive by rank, Minor first
+        public IReadOnlyList<int> Ranks => ranks;
+        // Mixes squads, ranks and the alive target as at this tier, for testing. 0 = the run's own tier.
+        public int TestTier { get; set; }
+        public int MixTier => TestTier > 0 ? TestTier : run.RunTier;
         public int Shooting => AttackTokens.InUse(AITargets.Player, AttackKind.Ranged);
-        public string NextUp => nextUp != null ? nextUp.Label : "";
+        public string NextUp => nextUp != null && nextUp.squad != null ? nextUp.squad.Label : "";
         // Sent but not out yet
         public int Coming { get; private set; }
         public IReadOnlyList<SpawnWay> Ways => map != null ? map.Ways : null;
-        public int Target => Settings != null ? Settings.AliveTarget(run.RunTier) : 0;
+        public int Target => Settings != null ? Settings.AliveTarget(MixTier) : 0;
         public int SquadsSent { get; private set; }
         public string LastSpot { get; private set; } = "";
         public SpotCheck LastCheck { get; private set; }
@@ -117,16 +124,17 @@ namespace Combat.Runs
         {
             if (!ReferenceEquals(r.Space, maps) || maps.Current == null) return;
             Clear();
-            if (Settings == null || Settings.Pick(int.MaxValue) == null)
+            mapSquads = Settings != null ? Settings.MapEntries(maps.Current.Map.squads) : null;
+            if (Settings == null || Settings.Pick(MixTier, int.MaxValue, mapSquads) == null)
             {
-                Debug.LogWarning("[WaveDirector] No squad to send: set wave settings with a squad on the run settings.");
+                Debug.LogWarning("[WaveDirector] No squad to send: set wave settings with a squad for this tier on the run settings.");
                 return;
             }
             if (spawner == null) spawner = FindFirstObjectByType<EnemySpawner>();
             if (spawner == null) { Debug.LogError("[WaveDirector] No EnemySpawner in the scene."); return; }
             if (maps.Current.Ways.Count == 0) { Debug.LogWarning($"[WaveDirector] {maps.Current.Map.Label} has no spawn points, entries or doors."); return; }
-            foreach (var e in Settings.squads)
-                if (e.Size > Target)
+            foreach (var e in Settings.Mix(mapSquads))
+                if (e.ComesAt(MixTier) && e.Size > Target)
                     Debug.LogWarning($"[WaveDirector] {e.squad.Label} has more enemies than may be alive at once ({Target}), so it never comes.");
             map = maps.Current;
         }
@@ -156,6 +164,8 @@ namespace Combat.Runs
             turns.Clear();
             LiftLimit();
             Near = Gunners = 0;
+            System.Array.Clear(ranks, 0, ranks.Length);
+            TestTier = 0;
             nextSquad = nextGuide = nextSurvey = resumeAt = 0f;
             playerWasDown = false;
             Paused = false;
@@ -241,10 +251,12 @@ namespace Combat.Runs
             bool full = limit > 0 && Shooting >= limit;
 
             int near = 0, gunners = 0;
+            System.Array.Clear(ranks, 0, ranks.Length);
             float reach = Settings.nearDistance * Settings.nearDistance;
             foreach (var b in alive)
             {
                 if ((b.transform.position - feet).sqrMagnitude <= reach) near++;
+                ranks[(int)b.Rank]++;
                 if (!b.IsRangedProfile) continue;
                 gunners++;
                 TakeTurns(b, full);
@@ -274,27 +286,27 @@ namespace Combat.Runs
         private void TrySendSquad(Vector3 feet)
         {
             // Picked before there is room, so small squads don't take every gap
-            if (nextUp == null || nextUp.TotalCount > Target) nextUp = Settings.Pick(Target);
-            var squad = nextUp;
-            if (squad == null || Near + Coming + squad.TotalCount > Target || !HasRoom(squad)) return;
+            if (nextUp == null || !nextUp.ComesAt(MixTier) || nextUp.Size > Target) nextUp = Settings.Pick(MixTier, Target, mapSquads);
+            if (nextUp == null || Near + Coming + nextUp.Size > Target || !HasRoom(nextUp)) return;
             nextSquad = Time.time + RetryDelay;
-            if (TryPickWay(feet, out var way)) Send(squad, way, feet);
+            if (TryPickWay(feet, out var way)) Send(nextUp, way, feet);
         }
 
-        private bool HasRoom(EnemySquadSO squad) => alive.Count + Coming + squad.TotalCount <= Settings.maxAlive;
+        private bool HasRoom(WaveSettingsSO.SquadEntry e) => alive.Count + Coming + e.Size <= Settings.maxAlive;
 
         // Sends the next squad in here whatever the distance and view, for testing. False when the way is in use or the map is full.
         public bool SendAt(SpawnWay way)
         {
             if (map == null || Settings == null || !run.InRun || way.At == null || InUse(way)) return false;
-            var squad = nextUp != null ? nextUp : Settings.Pick(Target);
-            if (squad == null || !HasRoom(squad)) return false;
-            Send(squad, way, AITargets.FeetOf(AITargets.Player));
+            var entry = nextUp ?? Settings.Pick(MixTier, Target, mapSquads);
+            if (entry == null || entry.Size == 0 || !HasRoom(entry)) return false;
+            Send(entry, way, AITargets.FeetOf(AITargets.Player));
             return true;
         }
 
-        private void Send(EnemySquadSO squad, SpawnWay way, Vector3 feet)
+        private void Send(WaveSettingsSO.SquadEntry entry, SpawnWay way, Vector3 feet)
         {
+            var squad = entry.squad;
             var a = new Arrival { Squad = squad, Way = way, NextAt = Time.time };
             Vector3 at = way.At.position;
             a.Position = NavMesh.SamplePosition(at, out var hit, SnapReach, NavMesh.AllAreas) ? hit.position : at;
@@ -304,7 +316,7 @@ namespace Combat.Runs
             foreach (var m in squad.members)
             {
                 if (!m.IsSet) continue;
-                for (int i = 0; i < Mathf.Max(1, m.count); i++) a.Waiting.Enqueue(new Incoming { Def = m.Def, Leader = m.leader });
+                for (int i = 0; i < Mathf.Max(1, m.count); i++) a.Waiting.Enqueue(new Incoming { Def = entry.rollRanks ? Settings.RollRank(m.Def, MixTier) : m.Def, Leader = m.leader });
             }
             if (way.Door != null)
             {

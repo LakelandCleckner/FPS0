@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   timeLimit: 600
   progressTarget: 150
+  mapProgressTarget: 300
   progressByRank:
   - 1
   - 3
