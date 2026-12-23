@@ -1,9 +1,10 @@
 using System.Collections.Generic;
-using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Combat.Core;
+using Combat.Effects;
+using Combat.Effects.EditorTools;
 
 namespace Combat.Enemies.EditorTools
 {
@@ -12,7 +13,6 @@ namespace Combat.Enemies.EditorTools
     {
         private const int Version = 3;
         private const string RimShader = "FPS0/ShieldRim";
-        private const string BubbleShader = "FPS0/ShieldBubble";
         private const string PixDir = "Assets/Imports/Kits/PixPlays/ElementalShields/";
         private const string SpikePath = "Assets/Imports/Kits/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
         private const string OutDir = "Assets/Prefabs/VFX/Shields";
@@ -161,7 +161,7 @@ namespace Combat.Enemies.EditorTools
             if (info == null) info = go.AddComponent<ShieldShell>();
             if (parts.Count > 0) MeasureOrbit(parts, info);
             // A converted bubble keeps the size measured from its particles
-            else if (go.GetComponentInChildren<ShieldBubble>(true) == null) Measure(go, info);
+            else if (go.GetComponentInChildren<MeshVfx>(true) == null) Measure(go, info);
             info.uniformFit = b.Uniform;
             info.fixedParts = parts.ToArray();
             if (fresh) info.partSize = b.PartSize;
@@ -406,203 +406,26 @@ namespace Combat.Enemies.EditorTools
 
         // ------------------------------------------------------------------ bubbles
 
-        private static bool IsBubbleLayer(ParticleSystem ps)
-        {
-            var r = ps.GetComponent<ParticleSystemRenderer>();
-            return ps.customData.enabled && r != null && r.renderMode == ParticleSystemRenderMode.Mesh && r.mesh != null
-                && r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Disolve_With_UV_r");
-        }
-
         private static bool HasBubbleLayers(GameObject go)
         {
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
-                if (IsBubbleLayer(ps)) return true;
+                if (MeshVfxBuilder.CanConvert(ps)) return true;
             return false;
         }
 
-        // Mesh particle layers become one static mesh each; the shader works out every copy's age, size and fade.
+        // Mesh particle layers become one static mesh each
         private static void Bubbles(GameObject go)
         {
-            var shader = Shader.Find(BubbleShader);
-            if (shader == null) { Debug.LogWarning(Tag + "Shader " + BubbleShader + " not found"); return; }
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
             {
-                if (!IsBubbleLayer(ps)) continue;
-                var main = ps.main;
-                var old = ps.GetComponent<ParticleSystemRenderer>();
-                int slots = Mathf.Max(1, Mathf.RoundToInt(ps.emission.rateOverTime.constant * main.startLifetime.constant));
-                int bursts = 0;
-                for (int i = 0; i < ps.emission.burstCount; i++) bursts += Mathf.RoundToInt(ps.emission.GetBurst(i).count.constant);
-                var mesh = BubbleMesh(old.mesh, slots, bursts);
-                var mat = BubbleMaterial(shader, ps, old, slots);
-                int order = old.sortingOrder;
-
-                var layer = ps.gameObject;
-                Object.DestroyImmediate(ps);
-                old = layer.GetComponent<ParticleSystemRenderer>();
-                if (old != null) Object.DestroyImmediate(old);
-                layer.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = layer.AddComponent<MeshRenderer>();
-                r.sharedMaterial = mat;
-                r.sortingOrder = order;
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                r.lightProbeUsage = LightProbeUsage.Off;
-                r.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                layer.AddComponent<ShieldBubble>();
+                if (!MeshVfxBuilder.CanConvert(ps)) continue;
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                string file = AssetDatabase.GetAssetPath(r.mesh);
+                string mesh = file.StartsWith("Assets/") ? System.IO.Path.GetFileNameWithoutExtension(file) : r.mesh.name;
+                MeshVfxBuilder.Counts(ps, out int slots, out int bursts);
+                MeshVfxBuilder.Convert(ps, MeshDir + "/ShieldBubble_" + mesh + "_" + slots + "_" + bursts + ".asset",
+                                       MatDir + "/ShieldBubble_" + r.sharedMaterial.name + ".mat", Tag);
             }
-        }
-
-        // Copies of a mesh in one, with each copy's index and burst flag in the second UV.
-        private static Mesh BubbleMesh(Mesh src, int slots, int bursts)
-        {
-            string file = AssetDatabase.GetAssetPath(src);
-            string name = file.StartsWith("Assets/") ? System.IO.Path.GetFileNameWithoutExtension(file) : src.name;
-            string path = MeshDir + "/ShieldBubble_" + name + "_" + slots + "_" + bursts + ".asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh != null) return mesh;
-
-            var verts = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var slotUvs = new List<Vector2>();
-            var tris = new List<int>();
-            float radius = 0f;
-            // Kit meshes are imported without read access
-            using (var data = MeshUtility.AcquireReadOnlyMeshData(src))
-            {
-                var d = data[0];
-                int n = d.vertexCount;
-                using var pos = new NativeArray<Vector3>(n, Allocator.TempJob);
-                using var nor = new NativeArray<Vector3>(n, Allocator.TempJob);
-                using var uv = new NativeArray<Vector2>(n, Allocator.TempJob);
-                d.GetVertices(pos);
-                d.GetNormals(nor);
-                d.GetUVs(0, uv);
-                for (int i = 0; i < n; i++) radius = Mathf.Max(radius, pos[i].magnitude);
-
-                for (int c = 0; c < slots + bursts; c++)
-                {
-                    bool burst = c >= slots;
-                    var slot = new Vector2(burst ? c - slots : c, burst ? 1f : 0f);
-                    int first = verts.Count;
-                    for (int i = 0; i < n; i++)
-                    {
-                        verts.Add(pos[i]);
-                        normals.Add(nor[i]);
-                        uvs.Add(uv[i]);
-                        slotUvs.Add(slot);
-                    }
-                    for (int sub = 0; sub < d.subMeshCount; sub++)
-                    {
-                        using var idx = new NativeArray<int>(d.GetSubMesh(sub).indexCount, Allocator.TempJob);
-                        d.GetIndices(idx, sub);
-                        for (int i = 0; i < idx.Length; i++) tris.Add(first + idx[i]);
-                    }
-                }
-            }
-
-            mesh = new Mesh();
-            if (verts.Count > 65535) mesh.indexFormat = IndexFormat.UInt32;
-            mesh.SetVertices(verts);
-            mesh.SetNormals(normals);
-            mesh.SetUVs(0, uvs);
-            mesh.SetUVs(1, slotUvs);
-            mesh.SetTriangles(tris, 0);
-            // Room for the wobble, size range and drift
-            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (radius * 1.3f + 0.25f) * 2f);
-            AssetDatabase.CreateAsset(mesh, path);
-            Debug.Log(Tag + "Created " + path + " (" + verts.Count + " vertices)");
-            return mesh;
-        }
-
-        // Bubble material with the kit material's look and the particle system's timing.
-        private static Material BubbleMaterial(Shader shader, ParticleSystem ps, ParticleSystemRenderer r, int slots)
-        {
-            var src = r.sharedMaterial;
-            string path = MatDir + "/ShieldBubble_" + src.name + ".mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            bool created = m == null;
-            if (created) m = new Material(shader);
-
-            CopyTexture(src, "_Mask_1", m, "_Mask1");
-            CopyTexture(src, "_Mask_2", m, "_Mask2");
-            CopyTexture(src, "_Disolve_Texture", m, "_DissolveTex");
-            CopyTexture(src, "_Vertex_Offset_Tex", m, "_WobbleTex");
-            m.SetVector("_Mask1Remap", src.GetVector("_Mask1_Remap"));
-            m.SetVector("_Mask2Remap", src.GetVector("_Mask2_Remap"));
-            m.SetVector("_Mask1Move", Move(src, "_Mask1_Scroll", "_Mask_1_Rotate"));
-            m.SetVector("_Mask2Move", Move(src, "_Mask2_Scroll", "_Mask_2_Rotate"));
-            m.SetVector("_DissolveMove", Move(src, "_Disolve_Scroll", "_Disolve_Rotate"));
-            m.SetFloat("_DissolveByTexture", src.GetFloat("_Disolve_Mask") > 0.5f ? 0f : 1f);
-            m.SetFloat("_DissolveSmooth", src.GetFloat("_DisolveSmooth"));
-            m.SetFloat("_ColorOffset", src.GetFloat("_Initial_Color_Offset"));
-            m.SetFloat("_ColorSmooth", src.GetFloat("_Color_Smooth"));
-            m.SetFloat("_AlphaBoost", src.GetFloat("_AlphaBoost"));
-            m.SetFloat("_CustomIsHigh", src.GetFloat("_SwitchColors"));
-            var remap = src.GetVector("_Fresnel_Remap");
-            m.SetVector("_Fresnel", new Vector4(remap.x, remap.y, src.GetFloat("_Power"), src.GetFloat("_UseFresnel")));
-            var wobble = src.GetVector("_Offset_Scroll");
-            // Only the kit shader with a wobble mask samples the wobble by mesh UV
-            m.SetVector("_WobbleMove", new Vector4(wobble.x, wobble.y, src.HasProperty("_Vertex_Offset_Mask") ? 0f : 1f, 0f));
-            m.SetFloat("_WobbleStrength", src.GetFloat("_Offset_Strength"));
-            m.SetFloat("_Cull", src.GetFloat("_Cull"));
-
-            var main = ps.main;
-            var custom = ps.customData;
-            const ParticleSystemCustomData one = ParticleSystemCustomData.Custom1;
-            m.SetFloat("_Life", main.startLifetime.constant);
-            m.SetFloat("_Rate", ps.emission.rateOverTime.constant);
-            m.SetFloat("_Slots", slots);
-            m.SetFloat("_Loop", main.duration);
-            m.SetFloat("_Speed", main.simulationSpeed);
-            m.SetVector("_SizeRange", Range(main.startSize));
-            m.SetVector("_SizeCurve", ps.sizeOverLifetime.enabled ? Curve(ps.sizeOverLifetime.size) : new Vector4(1f, 0f, 1f, 0f));
-            m.SetVector("_ParticleColor", main.startColor.color);
-            m.SetFloat("_ParticleBoost", custom.GetVector(one, 3).constant);
-            m.SetVector("_CustomColor", custom.GetColor(ParticleSystemCustomData.Custom2).color);
-            float dissolve = src.GetFloat("_Disolve");
-            m.SetVector("_DissolveCurve", src.GetFloat("_Disolve_With_UV_r") > 0.5f ? Curve(custom.GetVector(one, 0)) : new Vector4(dissolve, 0f, dissolve, 0f));
-            m.SetVector("_OffsetRange", src.GetFloat("_Disolve_Offset_with_UV_g") > 0.5f ? Range(custom.GetVector(one, 1)) : Vector4.zero);
-            var fade = ps.colorOverLifetime;
-            var keys = fade.enabled ? fade.color.gradient.alphaKeys : null;
-            m.SetFloat("_FadePeak", keys != null && keys.Length == 3 ? keys[1].time : 0f);
-            m.SetFloat("_Spin", ps.rotationOverLifetime.enabled ? ps.rotationOverLifetime.y.constant : 0f);
-            m.SetFloat("_Drift", ps.velocityOverLifetime.enabled ? ps.velocityOverLifetime.y.constant : 0f);
-            m.SetFloat("_OldestOnTop", r.sortMode == ParticleSystemSortMode.OldestInFront ? 1f : 0f);
-
-            if (created) AssetDatabase.CreateAsset(m, path);
-            else EditorUtility.SetDirty(m);
-            Debug.Log(Tag + (created ? "Created " : "Updated ") + path);
-            return m;
-        }
-
-        private static void CopyTexture(Material src, string from, Material m, string to)
-        {
-            m.SetTexture(to, src.GetTexture(from));
-            m.SetTextureScale(to, src.GetTextureScale(from));
-            m.SetTextureOffset(to, src.GetTextureOffset(from));
-        }
-
-        // Scroll in xy, half turn in z
-        private static Vector4 Move(Material src, string scroll, string rotate)
-        {
-            var v = src.GetVector(scroll);
-            return new Vector4(v.x, v.y, Mathf.Approximately(src.GetFloat(rotate), 180f) ? 1f : 0f, 0f);
-        }
-
-        private static Vector4 Range(ParticleSystem.MinMaxCurve c) =>
-            c.mode == ParticleSystemCurveMode.TwoConstants ? new Vector4(c.constantMin, c.constantMax) : new Vector4(c.constant, c.constant);
-
-        // Two-key curve as start value and slope, end value and slope
-        private static Vector4 Curve(ParticleSystem.MinMaxCurve c)
-        {
-            if (c.mode != ParticleSystemCurveMode.Curve) return new Vector4(c.constant, 0f, c.constant, 0f);
-            var k = c.curve.keys;
-            if (k.Length != 2) Debug.LogWarning(Tag + "Bubble curve with " + k.Length + " keys; only the first and last are used");
-            var a = k[0];
-            var b = k[k.Length - 1];
-            return new Vector4(a.value, a.outTangent, b.value, b.inTangent) * c.curveMultiplier;
         }
 
         // ------------------------------------------------------------------ materials

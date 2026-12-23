@@ -1,24 +1,37 @@
 using UnityEngine;
-using Combat.Effects;
 
-namespace Combat.Enemies
+namespace Combat.Effects
 {
-    // One layer of a mesh shield bubble (FPS0/ShieldBubble): restarts its fade when the shell appears and takes the shield's tint.
+    // One mesh layer of an effect (FPS0/MeshVfx): restarts when the effect appears, hides once spent and takes the effect's tint.
     [RequireComponent(typeof(MeshRenderer))]
-    public class ShieldBubble : MonoBehaviour, IVfxTinted
+    public class MeshVfx : MonoBehaviour, IVfxTinted
     {
+        [Tooltip("Seconds until a one-shot layer is spent and stops drawing. 0 = loops.")]
+        [Min(0f)] public float life;
+
         private static readonly int StartTimeId = Shader.PropertyToID("_StartTime");
+        private static readonly int SeedId = Shader.PropertyToID("_Seed");
         private static readonly int ParticleColorId = Shader.PropertyToID("_ParticleColor");
         private static readonly int CustomColorId = Shader.PropertyToID("_CustomColor");
         private static MaterialPropertyBlock block;
 
         private MeshRenderer rend;
+        private float hideAt;
 
         private void OnEnable()
         {
             Read();
             block.SetFloat(StartTimeId, Time.time);
+            block.SetFloat(SeedId, Random.value);
             rend.SetPropertyBlock(block, 0);
+            if (life <= 0f) return;
+            hideAt = Time.time + life;
+            rend.enabled = true;
+        }
+
+        private void Update()
+        {
+            if (life > 0f && rend.enabled && Time.time >= hideAt) rend.enabled = false;
         }
 
         // Vectors, not colours, so HDR values reach the shader unconverted

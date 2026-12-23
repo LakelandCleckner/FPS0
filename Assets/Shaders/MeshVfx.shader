@@ -1,15 +1,15 @@
-Shader "FPS0/ShieldBubble"
+Shader "FPS0/MeshVfx"
 {
     Properties
     {
         _Mask1("Mask 1", 2D) = "white" {}
         _Mask1Remap("Mask 1 Remap (min, max)", Vector) = (0, 1, 0, 0)
-        _Mask1Move("Mask 1 Scroll (xy), Half Turn (z)", Vector) = (0, 0, 0, 0)
+        _Mask1Move("Mask 1 Scroll (xy), Half Turns (z)", Vector) = (0, 0, 0, 0)
         _Mask2("Mask 2", 2D) = "white" {}
         _Mask2Remap("Mask 2 Remap (min, max)", Vector) = (0, 1, 0, 0)
-        _Mask2Move("Mask 2 Scroll (xy), Half Turn (z)", Vector) = (0, 0, 0, 0)
+        _Mask2Move("Mask 2 Scroll (xy), Half Turns (z)", Vector) = (0, 0, 0, 0)
         _DissolveTex("Dissolve Texture", 2D) = "white" {}
-        _DissolveMove("Dissolve Scroll (xy)", Vector) = (0, 0, 0, 0)
+        _DissolveMove("Dissolve Scroll (xy), Half Turns (z)", Vector) = (0, 0, 0, 0)
         [Toggle] _DissolveByTexture("Dissolve By Texture", Float) = 0
         _DissolveSmooth("Dissolve Smooth", Float) = 1
         _DissolveCurve("Dissolve Over Life (value, slope, value, slope)", Vector) = (0, 0, 0, 0)
@@ -17,7 +17,9 @@ Shader "FPS0/ShieldBubble"
         _ParticleColor("Particle Color", Vector) = (1, 1, 1, 1)
         _ParticleBoost("Particle Color Boost", Float) = 1
         _CustomColor("Custom Color", Vector) = (1, 1, 1, 1)
+        [Toggle] _ConvertCustom("Custom Color Is Gamma", Float) = 0
         [Toggle] _CustomIsHigh("Custom Color Where Dense", Float) = 1
+        [Toggle] _ColorByTexture("Color By Dissolve Texture", Float) = 0
         _ColorOffset("Color Offset", Float) = 0
         _ColorSmooth("Color Smooth", Float) = 1
         _AlphaBoost("Alpha Boost", Float) = 1
@@ -32,15 +34,19 @@ Shader "FPS0/ShieldBubble"
         _Slots("Copies At Once", Float) = 12
         _Loop("Burst Interval (s)", Float) = 5
         _Speed("Speed", Float) = 1
+        _Delay("Start Delay (s)", Float) = 0
         _FadePeak("Fade Peak (0 = no fade)", Range(0, 1)) = 0
         _SizeRange("Size (min, max)", Vector) = (1, 1, 0, 0)
         _SizeCurve("Size Over Life (value, slope, value, slope)", Vector) = (1, 0, 1, 0)
         _OffsetRange("UV Offset (min, max)", Vector) = (0, 0, 0, 0)
         _Spin("Spin (rad/s)", Float) = 0
+        _SpinVary("Extra Random Spin (rad/s)", Float) = 0
         _Drift("Local Y Drift (m/s)", Float) = 0
+        _Drag("Drift Drag", Float) = 0
         [Toggle] _OldestOnTop("Oldest On Top", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
         [HideInInspector] _StartTime("Start Time", Float) = 0
+        [HideInInspector] _Seed("Seed", Float) = 0
     }
 
     SubShader
@@ -49,7 +55,7 @@ Shader "FPS0/ShieldBubble"
 
         Pass
         {
-            Name "Bubble"
+            Name "MeshVfx"
             Tags { "LightMode" = "UniversalForward" }
             Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             ZWrite Off
@@ -87,7 +93,9 @@ Shader "FPS0/ShieldBubble"
                 float _DissolveByTexture;
                 float _DissolveSmooth;
                 float _ParticleBoost;
+                float _ConvertCustom;
                 float _CustomIsHigh;
+                float _ColorByTexture;
                 float _ColorOffset;
                 float _ColorSmooth;
                 float _AlphaBoost;
@@ -97,12 +105,16 @@ Shader "FPS0/ShieldBubble"
                 float _Slots;
                 float _Loop;
                 float _Speed;
+                float _Delay;
                 float _FadePeak;
                 float _Spin;
+                float _SpinVary;
                 float _Drift;
+                float _Drag;
                 float _OldestOnTop;
                 float _Cull;
                 float _StartTime;
+                float _Seed;
             CBUFFER_END
 
             struct Attributes
@@ -127,7 +139,7 @@ Shader "FPS0/ShieldBubble"
 
             float Hash(float id, float seed)
             {
-                return frac(sin(fmod(id, 1024.0) * 12.9898 + seed * 78.233 + frac(_StartTime * 0.1237) * 37.719) * 43758.5453);
+                return frac(sin(fmod(id, 1024.0) * 12.9898 + seed * 78.233 + _Seed * 37.719) * 43758.5453);
             }
 
             float Curve(float4 c, float t)
@@ -148,7 +160,10 @@ Shader "FPS0/ShieldBubble"
 
             float2 Scroll(float2 uv, float4 move, float offset)
             {
-                uv = move.z > 0.5 ? 1.0 - uv : uv;
+                float s, c;
+                sincos(move.z * PI, s, c);
+                uv -= 0.5;
+                uv = float2(uv.x * c + uv.y * s, uv.y * c - uv.x * s) + 0.5;
                 return uv + move.xy * ScrollTime() + offset;
             }
 
@@ -157,7 +172,7 @@ Shader "FPS0/ShieldBubble"
                 Varyings o = (Varyings)0;
 
                 float now = _Time.y - _StartTime;
-                now = (now < 0.0 ? _Time.y : now) * _Speed;
+                now = (now < 0.0 ? _Time.y : now) * _Speed - _Delay;
 
                 // Slots are ranked by age, so the draw order never changes
                 float age, id;
@@ -178,7 +193,7 @@ Shader "FPS0/ShieldBubble"
                     alive = true;
                 }
 
-                if (!alive || age >= _Life)
+                if (!alive || now < 0.0 || age >= _Life)
                 {
                     o.positionCS = float4(2.0, 2.0, 2.0, 1.0);
                     return o;
@@ -187,12 +202,13 @@ Shader "FPS0/ShieldBubble"
                 float t = age / _Life;
                 float size = lerp(_SizeRange.x, _SizeRange.y, Hash(id, 1.0)) * Curve(_SizeCurve, t);
                 float s, c;
-                sincos(Hash(id, 2.0) * TWO_PI + _Spin * age, s, c);
+                sincos(Hash(id, 2.0) * TWO_PI + (_Spin + _SpinVary * Hash(id, 4.0)) * age, s, c);
                 float3 p = v.positionOS.xyz * size;
                 float3 n = v.normalOS;
                 p = float3(c * p.x + s * p.z, p.y, c * p.z - s * p.x);
                 n = float3(c * n.x + s * n.z, n.y, c * n.z - s * n.x);
-                p.y += _Drift * age;
+                // Drag grows with speed squared, as in the particle system
+                p.y += _Drag > 0.0 ? sign(_Drift) * log(1.0 + _Drag * abs(_Drift) * age) / _Drag : _Drift * age;
 
                 float3 positionWS = TransformObjectToWorld(p);
                 o.normalWS = TransformObjectToWorldNormal(n);
@@ -233,10 +249,11 @@ Shader "FPS0/ShieldBubble"
                 alpha = saturate(_AlphaBoost * i.copy.z * alpha);
 
                 float edge = dissolve + dissolve * _ColorOffset;
-                float k = Step(edge, edge + edge * _ColorSmooth, mask);
+                float k = Step(edge, edge + edge * _ColorSmooth, _ColorByTexture > 0.5 ? tex : mask);
                 float3 particle = SRGBToLinear(_ParticleColor.rgb) * _ParticleBoost;
-                float3 high = _CustomIsHigh > 0.5 ? _CustomColor.rgb : particle;
-                float3 low = _CustomIsHigh > 0.5 ? particle : _CustomColor.rgb;
+                float3 custom = _ConvertCustom > 0.5 ? SRGBToLinear(_CustomColor.rgb) : _CustomColor.rgb;
+                float3 high = _CustomIsHigh > 0.5 ? custom : particle;
+                float3 low = _CustomIsHigh > 0.5 ? particle : custom;
                 return half4(lerp(low, high, k), alpha);
             }
             ENDHLSL
