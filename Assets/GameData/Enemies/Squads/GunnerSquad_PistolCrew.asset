@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8402abc1c81dbb242947a22c3f752b4b, type: 3}
+  m_Name: GunnerSquad_PistolCrew
+  m_EditorClassIdentifier: 
+  id: pistol_crew
+  displayName: Pistol Crew
+  members:
+  - variant: {fileID: 0}
+    archetype: {fileID: 11400000, guid: f150ad1e4b4544ca86c39732f5aa8fc4, type: 2}
+    extraModifiers:
+    - {fileID: 11400000, guid: f7c6e0a8416d4a0f9f0f54d0ac6a460b, type: 2}
+    count: 1
+    leader: 1
+  - variant: {fileID: 0}
+    archetype: {fileID: 11400000, guid: f150ad1e4b4544ca86c39732f5aa8fc4, type: 2}
+    extraModifiers: []
+    count: 3
+    leader: 0
+  spread: 3

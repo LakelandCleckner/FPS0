@@ -38,7 +38,7 @@ public class CombatantHealth : MonoBehaviour, IPoolable
 
     public bool IsDying { get; private set; }
 
-    // Rejects all damage while set (respawn grace).
+    // Rejects all damage while set (respawn grace, a boss before its fight).
     public bool Invulnerable { get; set; }
 
     // Health stops at 1 and Kill does nothing while set (target dummy).
@@ -134,8 +134,8 @@ public class CombatantHealth : MonoBehaviour, IPoolable
 
     public void OnDespawn()
     {
-        // Nothing needed pre-deactivate for health today. IsDying is cleared on the
-        // next OnSpawn. Kept for the IPoolable contract.
+        // IsDying is cleared on the next OnSpawn.
+        Invulnerable = false;
     }
 
     private void RefreshMax()

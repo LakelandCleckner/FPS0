@@ -14,6 +14,7 @@ namespace Combat.Runs
 
         public static bool HasPending => pending > 0;
         public static bool HasMap => pendingMap != null;
+        public static MapSO PendingMap => pendingMap;
 
         // The next run loads this map instead of a random one from the pool.
         public static void RequestMap(MapSO map) => pendingMap = map;

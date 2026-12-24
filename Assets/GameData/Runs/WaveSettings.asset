@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb99f8d8da3879b0432411aa4042db5b, type: 3}
+  m_Name: WaveSettings
+  m_EditorClassIdentifier: 
+  squads:
+  - squad: {fileID: 11400000, guid: a51af39c22d97cc9fc9e5e1b5467c7d3, type: 2}
+    weight: 30
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: b11179e6c78c5ec3d1a1a72f56bcc134, type: 2}
+    weight: 20
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: 67ef39bd2a86374e98b3bc5ea1cc0037, type: 2}
+    weight: 18
+    fromTier: 1
+    toTier: 0
+    rollRanks: 1
+  - squad: {fileID: 11400000, guid: b0c7ce89e5e6c8717d24ab9559ffc1d0, type: 2}
+    weight: 12
+    fromTier: 2
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 4cc2a875d0e9b92a8c68b319715286f6, type: 2}
+    weight: 10
+    fromTier: 4
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 3314a80de9c5ec27bfa4b1d2b0bfe949, type: 2}
+    weight: 8
+    fromTier: 6
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 0782464aea0b06142b7b9095386716f3, type: 2}
+    weight: 12
+    fromTier: 8
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 26886f028486537dd53bcdc5d1f1df9f, type: 2}
+    weight: 8
+    fromTier: 10
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 180bf8a13e283eb2a9110e990a3a8cd8, type: 2}
+    weight: 8
+    fromTier: 13
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: f9394174b92fee2d45e8100da61808e4, type: 2}
+    weight: 10
+    fromTier: 16
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: ff42aac1a4791191d1fd21cbd7fead49, type: 2}
+    weight: 5
+    fromTier: 20
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: a20cdeff41228d4a53fb769789700424, type: 2}
+    weight: 3
+    fromTier: 25
+    toTier: 0
+    rollRanks: 0
+  - squad: {fileID: 11400000, guid: 802e03093242bd1b31727502fadc81cf, type: 2}
+    weight: 5
+    fromTier: 30
+    toTier: 0
+    rollRanks: 0
+  mapSquadWeight: 10
+  rankRolls:
+  - layer: {fileID: 11400000, guid: f7c6e0a8416d4a0f9f0f54d0ac6a460b, type: 2}
+    atTierOne: 0.1
+    atFullTier: 0.25
+  - layer: {fileID: 11400000, guid: f74683459f84ba346b133a6c66549780, type: 2}
+    atTierOne: 0.02
+    atFullTier: 0.1
+  - layer: {fileID: 11400000, guid: 042c8777afbb4081976e85611a672c48, type: 2}
+    atTierOne: 0.005
+    atFullTier: 0.02
+  fullRankTier: 30
+  aliveAtTierOne: 50
+  aliveGrowthPerTier: 0.03
+  maxAlive: 75
+  nearDistance: 90
+  squadInterval: 0.5
+  minDistance: 25
+  maxDistance: 70
+  spotCooldown: 6
+  entryChance: 0.4
+  entryInterval: 1
+  huntPlayer: 1
+  huntInterval: 1
+  respawnGrace: 3
+  gunnersShooting: 6
+  gunnerTurn: 4
+  gunnerArea: 30
+  gunnerAreaFollow: 8

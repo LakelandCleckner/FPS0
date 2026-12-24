@@ -17,8 +17,10 @@ namespace Combat.Runs
         [Min(1f)] public float timeLimit = 600f;
 
         [Header("Progress")]
-        [Tooltip("Progress needed to open the boss portal.")]
+        [Tooltip("Progress needed to open the boss portal in generated rooms.")]
         [Min(1f)] public float progressTarget = 150f;
+        [Tooltip("Progress needed to open the boss portal on a map.")]
+        [Min(1f)] public float mapProgressTarget = 300f;
         [Tooltip("Progress per kill by rank: Minor, Major, Elite, Miniboss, Boss.")]
         public float[] progressByRank = { 1f, 3f, 5f, 15f, 0f };
 
@@ -27,6 +29,8 @@ namespace Combat.Runs
         public RunSpaceMode mode = RunSpaceMode.Rooms;
         [Tooltip("Maps a run picks from in Maps mode.")]
         public List<MapSO> maps = new List<MapSO>();
+        [Tooltip("How map runs are kept full of enemies.")]
+        public WaveSettingsSO waves;
 
         [Header("Rooms")]
         [Tooltip("Generator settings for run rooms.")]
@@ -47,6 +51,8 @@ namespace Combat.Runs
         public EnemyModifierSO bossTier;
         [Tooltip("Archetypes the boss is picked from.")]
         public List<EnemyArchetypeSO> bosses = new List<EnemyArchetypeSO>();
+        [Tooltip("Look of the wall that closes a map's boss area.")]
+        public Material bossWall;
 
         [Header("Death")]
         [Tooltip("Seconds lost on death before the boss.")]
@@ -110,15 +116,34 @@ namespace Combat.Runs
             return new EnemySpawnDef(null, arch, bossTier != null ? new List<EnemyModifierSO> { bossTier } : null);
         }
 
-        // Max Enemies split over the squad pool (and map squads in Maps mode) by how often each member turns up, plus one of every boss.
+        // The squads of the map asked for, or of every pool map: which one a run gets isn't known yet
+        private List<EnemySquadSO> WarmupMapSquads()
+        {
+            var list = new List<EnemySquadSO>();
+            if (RunLaunch.HasMap) list.AddRange(RunLaunch.PendingMap.squads);
+            else foreach (var map in maps) if (map != null) list.AddRange(map.squads);
+            return list;
+        }
+
+        // On a map, what the wave settings send. In rooms, Max Enemies split over the squad pool by how often each member turns up, plus one of every boss.
         public void AddWarmup(WarmupPlan plan)
         {
-            plan.Expect(maxEnemies);
             plan.AddLootTable(chestLoot);
+            // A tool can ask for a map while the settings are on Rooms
+            if (waves != null && (UsesMaps || RunLaunch.HasMap)) waves.AddWarmup(plan, waves.MapEntries(WarmupMapSquads()));
+            else AddRoomWarmup(plan);
 
+            var layers = bossTier != null ? new List<EnemyModifierSO> { bossTier } : null;
+            foreach (var b in bosses)
+                if (b != null) plan.AddEnemy(new EnemySpawnDef(null, b, layers), 1, corpses: false);
+        }
+
+        private void AddRoomWarmup(WarmupPlan plan)
+        {
+            plan.Expect(maxEnemies);
             // Same filter the room generator picks waves from
             var pool = roomSettings != null ? roomSettings.squadPool.FindAll(q => q != null && q.Cost > 0) : new List<EnemySquadSO>();
-            // Map squads join the split in Maps mode
+            // Maps mode without wave settings: the map squads join the split
             if (UsesMaps)
                 foreach (var map in maps)
                     if (map != null)
@@ -130,10 +155,6 @@ namespace Combat.Runs
                 foreach (var m in squad.members)
                     if (m.IsSet) plan.AddEnemy(m.Def, Mathf.CeilToInt(perEnemy * Mathf.Max(1, m.count)));
             }
-
-            var layers = bossTier != null ? new List<EnemyModifierSO> { bossTier } : null;
-            foreach (var b in bosses)
-                if (b != null) plan.AddEnemy(new EnemySpawnDef(null, b, layers), 1, corpses: false);
         }
 
         public float ProgressFor(EnemyRank rank)

@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ShockHit_WindBlastLines
+  m_Shader: {fileID: 4800000, guid: 4c040699b46c5434581a29e5856114f5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _CUSTOMISHIGH_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _DissolveTex:
+        m_Texture: {fileID: 2800000, guid: 21e2c8771962d674e87474f202698aa1, type: 3}
+        m_Scale: {x: 1, y: 3}
+        m_Offset: {x: 0, y: 0}
+    - _Mask1:
+        m_Texture: {fileID: 2800000, guid: 21e2c8771962d674e87474f202698aa1, type: 3}
+        m_Scale: {x: 0.2, y: 2}
+        m_Offset: {x: 0, y: 0}
+    - _Mask2:
+        m_Texture: {fileID: 2800000, guid: 81696c7b9d90ca947868a686889d7c2e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0.15}
+    - _WobbleTex:
+        m_Texture: {fileID: 2800000, guid: 79b50747e9542ad45a9ee4d1f88a9765, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaBoost: 3
+    - _ColorByTexture: 1
+    - _ColorOffset: 0.76
+    - _ColorSmooth: 0.64
+    - _ConvertCustom: 1
+    - _Cull: 0
+    - _CustomIsHigh: 0
+    - _Delay: 0
+    - _DissolveByTexture: 1
+    - _DissolveSmooth: 1
+    - _Drag: 0
+    - _Drift: 0
+    - _FadePeak: 0
+    - _Life: 0.25
+    - _Loop: 1000000
+    - _OldestOnTop: 0
+    - _ParticleBoost: 1
+    - _Rate: 0
+    - _Seed: 0
+    - _Slots: 0
+    - _Speed: 1
+    - _Spin: 0
+    - _SpinVary: 0
+    - _StartTime: 0
+    - _WobbleStrength: 0
+    m_Colors:
+    - _CustomColor: {r: 0.6981132, g: 0.6981132, b: 0.6981132, a: 0}
+    - _DissolveCurve: {r: 0, g: 0, b: 1, a: 2}
+    - _DissolveMove: {r: 0, g: 0, b: 0.5, a: 0}
+    - _Fresnel: {r: 0, g: 1, b: 5, a: 0}
+    - _Mask1Move: {r: 0, g: 0, b: 0.5, a: 0}
+    - _Mask1Remap: {r: 0, g: 1, b: 0, a: 0}
+    - _Mask2Move: {r: 0, g: 0, b: 1, a: 0}
+    - _Mask2Remap: {r: 0, g: 1, b: 0, a: 0}
+    - _OffsetRange: {r: 0, g: 10, b: 0, a: 0}
+    - _ParticleColor: {r: 1.4980392, g: 1.4980392, b: 1.4980392, a: 1}
+    - _SizeCurve: {r: 0, g: 2, b: 1, a: 0}
+    - _SizeRange: {r: 1.44, g: 1.44, b: 0, a: 0}
+    - _WobbleMove: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

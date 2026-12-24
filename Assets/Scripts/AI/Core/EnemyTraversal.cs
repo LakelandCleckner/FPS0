@@ -19,7 +19,7 @@ namespace Combat.AI
     // A TraversalLink set to Climb Down does the same in reverse.
     // On the wall part of a two-way link it turns back when its target is better reached from the end it came from:
     // it climbs back, or (going back down) may let go and fall.
-    // Climb entry: pull up over a lip into view.
+    // Climb entry: pull up over a lip into view, then drop off the far side when that is lower (a fence).
     // Without the Traverse states the enemy still crosses, sliding along the arc with no clips.
     // Runs late so its facing wins over anything that turns the enemy toward its target during a crossing.
     [DefaultExecutionOrder(1000)]
@@ -104,7 +104,7 @@ namespace Combat.AI
 
         [Header("Debug")]
         [Tooltip("Log each link crossing and whether the Traverse states were found.")]
-        [SerializeField] private bool logCrossings = true;
+        [SerializeField] private bool logCrossings = false;
 
         [Header("Blends")]
         [SerializeField, Min(0f)] private float blendIn = 0.15f;
@@ -314,10 +314,11 @@ namespace Combat.AI
         private void GiveUp()
         {
             Debug.LogWarning($"[EnemyTraversal] {name} crossing took over {timeLimit:F0} s; putting it at the link end.", this);
-            bool link = onLink;
             Vector3 end = linkEnd;
+            // On the NavMesh before an entry gets its agent back
+            transform.position = end;
             Stop();
-            if (link && nav.isActiveAndEnabled)
+            if (nav.isActiveAndEnabled)
             {
                 transform.position = end;
                 if (nav.isOnOffMeshLink) nav.CompleteOffMeshLink();
@@ -333,6 +334,9 @@ namespace Combat.AI
         {
             if (entry == null || entry.Start == null || !isActiveAndEnabled) return false;
             Stop();
+            // Fresh from the pool the animator has no state yet, and it has to know what to go back to
+            if (animator != null && animator.isActiveAndEnabled) animator.Update(0f);
+            linkEnd = entry.transform.position;
             running = StartCoroutine(entry.Kind == EntryKind.Climb
                 ? ClimbEntry(entry.Start.position, entry.transform.position)
                 : DropEntry(entry.Start.position, entry.transform.position));
@@ -512,11 +516,20 @@ namespace Combat.AI
             facing = face;
             holdFacing = true;
             TakeHands();
-            if (hasStates) yield return OverLedge(ClimbUpHash, FreehangClimb, end, false, 0f);
-            else yield return Walk(root, end);
+            float drop = lip.y - end.y;
+            bool over = drop >= minDrop;
+            Vector3 top = over ? lip : end;
+            if (hasStates) yield return OverLedge(ClimbUpHash, FreehangClimb, top, false, 0f);
+            else yield return Walk(root, top);
+            if (over)
+            {
+                if (hasStates) Play(FallHash, blendIn);
+                yield return Fall(end, face);
+            }
             transform.position = end;
             nav.enabled = true;
             nav.Warp(end);
+            if (over) yield return LandAndRecover(drop);
             Finish();
         }
 

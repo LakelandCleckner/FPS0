@@ -25,6 +25,8 @@ namespace Combat.Runs
 
         // A single scene load is under way; it takes any map scene along.
         private static bool traveling;
+        // Map scene left for the scene change to take along
+        private static Scene leaving;
         private static int mapLoads;
         // A map scene is loading next to the current one.
         public static bool LoadingMap => mapLoads > 0;
@@ -76,6 +78,8 @@ namespace Combat.Runs
                 yield return screen.Fade(0f, FadeIn);
                 Busy = false;
                 traveling = false;
+                UnloadMap(leaving);
+                leaving = default;
                 yield break;
             }
 
@@ -89,6 +93,7 @@ namespace Combat.Runs
                 yield return null;
             }
             traveling = false;
+            leaving = default;
             yield return Warm(LoadShare);
         }
 
@@ -166,7 +171,8 @@ namespace Combat.Runs
         // Unloads a map scene; a scene change already under way takes it along instead.
         public static void UnloadMap(Scene scene)
         {
-            if (!scene.IsValid() || !scene.isLoaded || traveling) return;
+            if (!scene.IsValid() || !scene.isLoaded) return;
+            if (traveling) { leaving = scene; return; }
             SceneManager.UnloadSceneAsync(scene);
         }
 
@@ -186,6 +192,7 @@ namespace Combat.Runs
             instance = null;
             Busy = false;
             traveling = false;
+            leaving = default;
             mapLoads = 0;
         }
     }

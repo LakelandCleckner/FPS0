@@ -3,6 +3,8 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Combat.Core;
+using Combat.Effects;
+using Combat.Effects.EditorTools;
 
 namespace Combat.Enemies.EditorTools
 {
@@ -15,6 +17,8 @@ namespace Combat.Enemies.EditorTools
         private const string SpikePath = "Assets/Imports/Kits/PixPlays/Components/Meshes/Objects/spike_mesh.prefab";
         private const string OutDir = "Assets/Prefabs/VFX/Shields";
         private const string MatDir = "Assets/Art/VFX/Shields";
+        // Meshes made from kit meshes stay in the private kits repo
+        private const string MeshDir = "Assets/Imports/Kits/FPS0/EffectMeshes";
         private const string ModDir = "Assets/GameData/Enemies/Modifiers";
         private const string Tag = "[ShieldVfxSetup] ";
 
@@ -22,6 +26,7 @@ namespace Combat.Enemies.EditorTools
         {
             public string Name, Shell, Hit;
             public bool Uniform, Crystal, Rim, IceHit;
+            public bool Bubble;   // particle bubble layers rebuilt as meshes
             public float PartSize = 1f;
             public Color RimColor;
         }
@@ -31,9 +36,9 @@ namespace Combat.Enemies.EditorTools
 
         private static readonly Base Earth = new Base { Name = "Earth", Shell = EarthShell, Hit = EarthHit, Uniform = true, PartSize = 0.5f, Rim = true, RimColor = new Color(1.4f, 0.85f, 0.35f, 1f) };
         private static readonly Base Ice = new Base { Name = "Ice", Shell = EarthShell, Hit = EarthHit, Uniform = true, Crystal = true, IceHit = true, PartSize = 0.1f, Rim = true, RimColor = new Color(0.75f, 1.2f, 1.5f, 1f) };
-        private static readonly Base Fire = new Base { Name = "Fire", Shell = "FireShield/Version_BuiltIn/FireShield.prefab", Hit = "FireShield/Version_BuiltIn/FireShieldHit.prefab" };
+        private static readonly Base Fire = new Base { Name = "Fire", Shell = "FireShield/Version_BuiltIn/FireShield.prefab", Hit = "FireShield/Version_BuiltIn/FireShieldHit.prefab", Bubble = true };
         private static readonly Base Water = new Base { Name = "Water", Shell = "WaterShield/Version_BuiltIn/WaterShield.prefab", Hit = "WaterShield/Version_BuiltIn/WaterShieldlHit.prefab" };
-        private static readonly Base Wind = new Base { Name = "Wind", Shell = "WindShield/Version_BuiltIn/WindShield.prefab", Hit = "WindShield/Version_BuiltIn/WindShieldHit.prefab" };
+        private static readonly Base Wind = new Base { Name = "Wind", Shell = "WindShield/Version_BuiltIn/WindShield.prefab", Hit = "WindShield/Version_BuiltIn/WindShieldHit.prefab", Bubble = true };
 
         private class Entry
         {
@@ -57,6 +62,7 @@ namespace Combat.Enemies.EditorTools
         {
             Folder(OutDir);
             Folder(MatDir);
+            Folder(MeshDir);
             var types = DamageTypes();
             var shells = new Dictionary<Base, GameObject>();
             var hits = new Dictionary<Base, GameObject>();
@@ -93,9 +99,11 @@ namespace Combat.Enemies.EditorTools
             {
                 var info = existing.GetComponent<ShieldShell>();
                 bool stale = shell ? info == null || info.setupVersion < Version : HasBuiltIn(existing);
-                if (!stale) return existing;
+                bool bubbles = shell && b.Bubble && HasBubbleLayers(existing);
+                if (!stale && !bubbles) return existing;
                 var root = PrefabUtility.LoadPrefabContents(outPath);
-                Finish(root, b, shell);
+                if (stale) Finish(root, b, shell);
+                if (bubbles) Bubbles(root);
                 PrefabUtility.SaveAsPrefabAsset(root, outPath);
                 PrefabUtility.UnloadPrefabContents(root);
                 Debug.Log(Tag + "Updated " + outPath);
@@ -122,6 +130,7 @@ namespace Combat.Enemies.EditorTools
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
 
             Finish(go, b, shell);
+            if (shell && b.Bubble) Bubbles(go);
             var saved = PrefabUtility.SaveAsPrefabAsset(go, outPath);
             Object.DestroyImmediate(go);
             Debug.Log(Tag + "Created " + outPath);
@@ -151,7 +160,8 @@ namespace Combat.Enemies.EditorTools
             bool fresh = info == null || info.setupVersion < 2;
             if (info == null) info = go.AddComponent<ShieldShell>();
             if (parts.Count > 0) MeasureOrbit(parts, info);
-            else Measure(go, info);
+            // A converted bubble keeps the size measured from its particles
+            else if (go.GetComponentInChildren<MeshVfx>(true) == null) Measure(go, info);
             info.uniformFit = b.Uniform;
             info.fixedParts = parts.ToArray();
             if (fresh) info.partSize = b.PartSize;
@@ -392,6 +402,30 @@ namespace Combat.Enemies.EditorTools
             AssetDatabase.CreateAsset(m, path);
             Debug.Log(Tag + "Created " + path);
             return m;
+        }
+
+        // ------------------------------------------------------------------ bubbles
+
+        private static bool HasBubbleLayers(GameObject go)
+        {
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+                if (MeshVfxBuilder.CanConvert(ps)) return true;
+            return false;
+        }
+
+        // Mesh particle layers become one static mesh each
+        private static void Bubbles(GameObject go)
+        {
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                if (!MeshVfxBuilder.CanConvert(ps)) continue;
+                var r = ps.GetComponent<ParticleSystemRenderer>();
+                string file = AssetDatabase.GetAssetPath(r.mesh);
+                string mesh = file.StartsWith("Assets/") ? System.IO.Path.GetFileNameWithoutExtension(file) : r.mesh.name;
+                MeshVfxBuilder.Counts(ps, out int slots, out int bursts);
+                MeshVfxBuilder.Convert(ps, MeshDir + "/ShieldBubble_" + mesh + "_" + slots + "_" + bursts + ".asset",
+                                       MatDir + "/ShieldBubble_" + r.sharedMaterial.name + ".mat", Tag);
+            }
         }
 
         // ------------------------------------------------------------------ materials

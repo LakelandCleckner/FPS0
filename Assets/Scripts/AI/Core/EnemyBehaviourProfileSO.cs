@@ -64,9 +64,9 @@ namespace Combat.AI
     public class EnemyBehaviourProfileSO : ScriptableObject
     {
         [Header("Capabilities")]
-        [Tooltip("Close in and swing. Needs an attack token.")]
+        [Tooltip("Rush in and swing.")]
         public bool melee = true;
-        [Tooltip("Sprint at the target and self-detonate in range. Ignores attack tokens.")]
+        [Tooltip("Sprint at the target and self-detonate in range.")]
         public bool kamikaze = false;
         [Tooltip("When its shield breaks, take cover until it recharges.")]
         public bool shieldCover = false;
@@ -76,12 +76,6 @@ namespace Combat.AI
         public bool search = true;
         [Tooltip("Wander when there's nothing to do.")]
         public bool idle = true;
-
-        [Header("Melee")]
-        [Tooltip("Distance kept from the target while waiting for an attack token.")]
-        public float holdDistance = 5f;
-        [Tooltip("Degrees per second spent circling while waiting for a token.")]
-        public float holdCircleSpeed = 12f;
 
         [Header("Kamikaze")]
         public float kamikazeTriggerRange = 2.5f;

@@ -3,14 +3,13 @@ using UnityEngine;
 
 namespace Combat.AI
 {
-    public enum AttackKind { Melee, Ranged }
+    public enum AttackKind { Ranged }
 
-    // Limits how many enemies attack one target at once, per attack kind. A holder keeps its token while engaged and
+    // Limits how many enemies shoot at one target at once; melee has no limit. A holder keeps its token while engaged and
     // gives it back when it dies, despawns, loses the target or breaks off (e.g. to take cover).
     public static class AttackTokens
     {
         public const int Unlimited = -1;
-        public const int DefaultMeleeBudget = 5;
         public const int DefaultRangedBudget = Unlimited;
 
         private class Pool
@@ -21,8 +20,6 @@ namespace Combat.AI
 
         private static readonly Dictionary<(Transform, AttackKind), Pool> pools = new Dictionary<(Transform, AttackKind), Pool>();
 
-        public static void SetBudget(Transform target, int budget) => SetBudget(target, AttackKind.Melee, budget);
-
         // Negative = unlimited
         public static void SetBudget(Transform target, AttackKind kind, int budget)
         {
@@ -30,14 +27,10 @@ namespace Combat.AI
         }
 
         public static int Budget(Transform target, AttackKind kind)
-            => target != null ? Get(target, kind).Budget : Default(kind);
-
-        public static bool Holds(Transform target, object holder) => Holds(target, holder, AttackKind.Melee);
+            => target != null ? Get(target, kind).Budget : DefaultRangedBudget;
 
         public static bool Holds(Transform target, object holder, AttackKind kind)
             => target != null && pools.TryGetValue((target, kind), out var p) && p.Holders.Contains(holder);
-
-        public static bool TryAcquire(Transform target, object holder) => TryAcquire(target, holder, AttackKind.Melee);
 
         public static bool TryAcquire(Transform target, object holder, AttackKind kind)
         {
@@ -48,8 +41,6 @@ namespace Combat.AI
             p.Holders.Add(holder);
             return true;
         }
-
-        public static void Release(Transform target, object holder) => Release(target, holder, AttackKind.Melee);
 
         public static void Release(Transform target, object holder, AttackKind kind)
         {
@@ -62,17 +53,13 @@ namespace Combat.AI
             foreach (var p in pools.Values) p.Holders.Remove(holder);
         }
 
-        public static int InUse(Transform target) => InUse(target, AttackKind.Melee);
-
         public static int InUse(Transform target, AttackKind kind)
             => target != null && pools.TryGetValue((target, kind), out var p) ? p.Holders.Count : 0;
-
-        private static int Default(AttackKind kind) => kind == AttackKind.Melee ? DefaultMeleeBudget : DefaultRangedBudget;
 
         private static Pool Get(Transform target, AttackKind kind)
         {
             if (!pools.TryGetValue((target, kind), out var p))
-                pools[(target, kind)] = p = new Pool { Budget = Default(kind) };
+                pools[(target, kind)] = p = new Pool { Budget = DefaultRangedBudget };
             return p;
         }
     }

@@ -38,6 +38,7 @@ namespace Combat.UI
             Build();
             if (root != null) root.gameObject.SetActive(false);
             if (run == null) return;
+            if (style != null) BossMarker.Create(transform, style, run);
             run.Started += HandleStarted;
             run.ProgressFilled += HandleFilled;
             run.BossStarted += HandleBoss;
@@ -100,7 +101,8 @@ namespace Combat.UI
             fill.anchorMax = a;
             progressLabel.text = run.Current == RunManager.State.Boss
                 ? "Boss"
-                : $"{Mathf.FloorToInt(run.Progress)} / {Mathf.CeilToInt(run.Settings != null ? run.Settings.progressTarget : 0f)}";
+                : OnMap && run.ProgressFull ? "Find the boss"
+                : $"{Mathf.FloorToInt(run.Progress)} / {Mathf.CeilToInt(run.ProgressTarget)}";
         }
 
         private static string Clock(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
@@ -121,7 +123,13 @@ namespace Combat.UI
             Message("Tier " + r.RunTier, "Run started  " + Clock(Mathf.CeilToInt(r.TimeLeft)), Accent);
         }
 
-        private void HandleFilled(RunManager r) => Message("Boss room ahead", "Progress full", Accent);
+        private bool OnMap => run.Space is RunMaps;
+
+        private void HandleFilled(RunManager r)
+        {
+            if (OnMap) Message("The boss is here", "Follow the marker", BossColor);
+            else Message("Boss room ahead", "Progress full", Accent);
+        }
 
         private void HandleBoss(RunManager r)
         {

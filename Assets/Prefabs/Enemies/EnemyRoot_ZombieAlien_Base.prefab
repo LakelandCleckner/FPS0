@@ -1124,7 +1124,7 @@ MonoBehaviour:
   attackIndexInt: AttackIndex
   armsLayerName: Arms
   armsLayerFade: 0.15
-  logHits: 1
+  logHits: 0
 --- !u!114 &8084834533867843646
 MonoBehaviour:
   m_ObjectHideFlags: 0

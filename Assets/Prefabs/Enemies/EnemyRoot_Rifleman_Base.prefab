@@ -521,7 +521,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   defaultProfile: {fileID: 11400000, guid: 0d92f6a27ac858f4ead1b52e2856a699, type: 2}
-  logState: 1
+  logState: 0
 --- !u!114 &651440133605304304
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -735,7 +735,7 @@ MonoBehaviour:
   attackIndexInt: AttackIndex
   armsLayerName: Arms
   armsLayerFade: 0.15
-  logHits: 1
+  logHits: 0
 --- !u!114 &6644941771830329726
 MonoBehaviour:
   m_ObjectHideFlags: 0

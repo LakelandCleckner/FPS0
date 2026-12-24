@@ -34,6 +34,7 @@ namespace Combat.AI
         private CombatantStats stats;
         private EnemyDefinitionApplier definition;
         private EnemyMeleeAttack melee;
+        private CapsuleCollider blocker;
         private static SurroundRing ring => SurroundRing.Active;
 
         private ITarget currentTarget;
@@ -49,13 +50,6 @@ namespace Combat.AI
 
         private object speedOwner;
         private float speedFactor = 1f;
-
-        // Hold mode: keep a distance from the target and circle (waiting for an attack token).
-        private object holdOwner;
-        private float holdDistance;
-        private float holdCircleSpeed;
-        private float holdBearing;
-        private float holdDirection = 1f;
 
         // Look: where the head and aim point (any system may request it); face: turn the body there too
         private object lookOwner;
@@ -108,6 +102,9 @@ namespace Combat.AI
             stats = GetComponent<CombatantStats>();
             definition = GetComponent<EnemyDefinitionApplier>();
             melee = GetComponent<EnemyMeleeAttack>();
+            int blockerLayer = LayerMask.NameToLayer(Combat.Core.PhysicsLayers.BodyBlocker);
+            foreach (var c in GetComponentsInChildren<CapsuleCollider>(true))
+                if (c.gameObject.layer == blockerLayer) { blocker = c; break; }
             nav.stoppingDistance = StoppingDistance;
             defaultPriority = nav.avoidancePriority;
         }
@@ -137,7 +134,6 @@ namespace Combat.AI
         {
             speedOwner = null;
             speedFactor = 1f;
-            holdOwner = null;
             manualRotation = false;
             lookOwner = null;
             lookTransform = null;
@@ -173,21 +169,6 @@ namespace Combat.AI
             if (speedOwner != owner) return;
             speedOwner = null;
             speedFactor = 1f;
-        }
-
-        // Keep this distance from the live target and circle at this many degrees per second.
-        public void Hold(object owner, float distance, float circleSpeed)
-        {
-            holdOwner = owner;
-            holdDistance = distance;
-            holdCircleSpeed = circleSpeed;
-            holdDirection = Random.value < 0.5f ? -1f : 1f;
-            holdBearing = float.NaN;
-        }
-
-        public void ReleaseHold(object owner)
-        {
-            if (holdOwner == owner) holdOwner = null;
         }
 
         // An action turning the agent itself (look-around) takes rotation away from the path.
@@ -443,6 +424,7 @@ namespace Combat.AI
         private void LateUpdate()
         {
             using var marker = AIProfiling.Mover.Auto();
+            KeepOffPlayer();
             if (faceOwner == null || lookOwner == null || agent.IsPaused || Stunned || Traversing) return;
             if (melee != null && melee.IsSwinging) return;
             Vector3 to = LookPoint - transform.position;
@@ -451,12 +433,33 @@ namespace Combat.AI
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), nav.angularSpeed * Time.deltaTime);
         }
 
+        // Slightly closer than the player can walk up to an enemy, so walking into one never shoves it along
+        private const float BodyGap = 0.04f;
+        private const float KeepOffSpeed = 12f;
+        private const float PlayerHalfHeight = 1f;
+
+        // Crowds and lunges carry enemies into the player: the enemy gives way, never the player
+        private void KeepOffPlayer()
+        {
+            if (ring == null || blocker == null || !blocker.enabled || !NavFree) return;
+            Vector3 off = transform.position - ring.transform.position;
+            Vector3 scale = blocker.transform.lossyScale;
+            if (off.y > PlayerHalfHeight || off.y < -PlayerHalfHeight - blocker.height * scale.y) return;
+
+            off.y = 0f;
+            float keep = ring.BodyRadius + blocker.radius * Mathf.Max(scale.x, scale.z) + BodyGap;
+            float dist = off.magnitude;
+            if (dist >= keep) return;
+            Vector3 dir = dist > 0.01f ? off / dist : -transform.forward;
+            nav.Move(dir * Mathf.Min(keep - dist, KeepOffSpeed * Time.deltaTime));
+        }
+
         // Back to plain movement: path rotation, normal priority, default stopping distance
         private void ResetApproach()
         {
             blockedTime = 0f;
             flankUntil = 0f;
-            if (ring != null) ring.SetClose(transform, false);
+            if (ring != null) { ring.SetClose(transform, false); ring.Unclaim(transform); }
             if (nav == null) return;
             nav.stoppingDistance = StoppingDistance;
             nav.avoidancePriority = defaultPriority;
@@ -477,10 +480,9 @@ namespace Combat.AI
         }
 
         // Rush straight at the target and stop at contact range. Held up short of it (crowded out)
-        // for a moment: swing round toward its side or back, then rush again.
+        // for a moment: go round into an open gap if there is one, otherwise keep pushing in.
         private Vector3 Destination(Vector3 target)
         {
-            if (holdOwner != null) return HoldPoint(target);
             if (ring == null) return target;
 
             Vector3 toTarget = target - transform.position;
@@ -504,15 +506,7 @@ namespace Combat.AI
                 {
                     flankBearing = gap;
                     flankUntil = Time.time + ring.FlankHold;
-                }
-                else if (!lineBlocked)
-                {
-                    // Nothing wide enough open: swing toward the target's back on this side
-                    Vector3 fromTarget = -toTarget;
-                    float side = Mathf.Sign(Vector3.SignedAngle(ring.transform.forward, fromTarget, Vector3.up));
-                    if (side == 0f) side = Random.value < 0.5f ? -1f : 1f;
-                    flankBearing = Bearing(fromTarget) + side * ring.FlankAngle;
-                    flankUntil = Time.time + ring.FlankHold;
+                    ring.Claim(transform, gap, flankUntil);
                 }
             }
 
@@ -533,28 +527,6 @@ namespace Combat.AI
 
             nav.stoppingDistance = ring.ApproachDistance;
             return Lead(target, dist);
-        }
-
-        // A point on a circle around the target, drifting round it, facing the target once there.
-        private Vector3 HoldPoint(Vector3 target)
-        {
-            Vector3 fromTarget = transform.position - target;
-            fromTarget.y = 0f;
-            if (float.IsNaN(holdBearing)) holdBearing = fromTarget.sqrMagnitude > 0.01f ? Bearing(fromTarget) : Random.Range(0f, 360f);
-            holdBearing += holdDirection * holdCircleSpeed * Time.deltaTime;
-
-            if (ring != null) ring.SetClose(transform, false);
-            SetFacing(fromTarget.magnitude <= holdDistance + 1.5f);
-            nav.avoidancePriority = defaultPriority;
-            nav.stoppingDistance = 0.3f;
-
-            float a = holdBearing * Mathf.Deg2Rad;
-            Vector3 p = target + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * holdDistance;
-            if (NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas)) return hit.position;
-
-            // Blocked on this side: turn round and circle the other way
-            holdDirection = -holdDirection;
-            return transform.position;
         }
 
         // Aim ahead of the target's movement while still closing in

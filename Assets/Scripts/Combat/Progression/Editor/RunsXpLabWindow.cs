@@ -108,7 +108,8 @@ namespace Combat.Progression.EditorTools
             var s = runSettings;
             float minor = s.ProgressFor(EnemyRank.Minor);
             EditorGUILayout.LabelField("Room budget", s.roomSettings != null ? s.RoomBudget(runPreviewTier).ToString() : "no room settings");
-            EditorGUILayout.LabelField("Minor kills to fill", minor > 0f ? Mathf.CeilToInt(s.progressTarget / minor).ToString() : "-");
+            EditorGUILayout.LabelField("Minor kills to fill", minor > 0f
+                ? $"{Mathf.CeilToInt(s.progressTarget / minor)} in rooms, {Mathf.CeilToInt(s.mapProgressTarget / minor)} on a map" : "-");
             EditorGUILayout.LabelField("Clear XP", xpSettings != null
                 ? $"{Short(s.ClearXp(xpSettings, runPreviewTier, 1))}   deathless {Short(s.ClearXp(xpSettings, runPreviewTier, 0))}"
                 : "no XP settings");

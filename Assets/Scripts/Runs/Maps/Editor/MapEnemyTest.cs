@@ -107,7 +107,7 @@ namespace Combat.Runs.EditorTools
         }
 
         // World end of a link; its scale is never used
-        private static Vector3 End(NavMeshLink link, Transform end, Vector3 point)
+        internal static Vector3 End(NavMeshLink link, Transform end, Vector3 point)
             => end != null ? end.position : link.transform.position + link.transform.rotation * point;
 
         private static void Begin(List<Spot> spots, string what)

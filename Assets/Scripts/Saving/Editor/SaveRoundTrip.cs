@@ -62,7 +62,8 @@ namespace Combat.Saving.EditorTools
                 foreach (var w in inventory.Weapons) Add(weapons, w);
                 foreach (var a in inventory.Armor) Add(armor, a);
             }
-            var vault = Object.FindFirstObjectByType<PlayerVault>();
+            var vault = inventory != null ? inventory.GetComponent<PlayerVault>() : null;
+            if (vault == null) vault = Object.FindFirstObjectByType<PlayerVault>();
             if (vault != null)
             {
                 foreach (var w in vault.Weapons) Add(weapons, w);

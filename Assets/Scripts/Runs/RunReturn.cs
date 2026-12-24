@@ -29,7 +29,7 @@ namespace Combat.Runs
         {
             yield return new WaitForSecondsRealtime(failDelay);
             // A new run started during the delay keeps the player here.
-            if (run.InRun) yield break;
+            if (run.InRun || run.Current == RunManager.State.Loading) yield break;
             SceneLoader.Travel(RunLaunch.HubScene);
         }
     }

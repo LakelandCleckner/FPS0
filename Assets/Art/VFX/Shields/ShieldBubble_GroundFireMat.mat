@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ShieldBubble_GroundFireMat
+  m_Shader: {fileID: 4800000, guid: 4c040699b46c5434581a29e5856114f5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _CUSTOMISHIGH_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _DissolveTex:
+        m_Texture: {fileID: 2800000, guid: 1458e57e052cc0840b4628f658a22086, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask1:
+        m_Texture: {fileID: 2800000, guid: 0613aad931dd9af4286d24633909c4dc, type: 3}
+        m_Scale: {x: 2, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask2:
+        m_Texture: {fileID: 2800000, guid: 861dabc31b258bc4794ba12439147883, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WobbleTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaBoost: 4
+    - _ColorOffset: 0.67
+    - _ColorSmooth: 2
+    - _Cull: 0
+    - _CustomIsHigh: 1
+    - _DissolveByTexture: 0
+    - _DissolveSmooth: 0.5
+    - _Drift: -0.25
+    - _FadePeak: 0.48529792
+    - _Life: 1
+    - _Loop: 5
+    - _OldestOnTop: 0
+    - _ParticleBoost: 1
+    - _Rate: 10
+    - _Slots: 10
+    - _Speed: 0.7
+    - _Spin: -1.5707963
+    - _StartTime: 0
+    - _WobbleStrength: 0
+    m_Colors:
+    - _CustomColor: {r: 22.363522, g: 1.5464109, b: 0, a: 1}
+    - _DissolveCurve: {r: 0, g: 0, b: 1, a: 2}
+    - _DissolveMove: {r: 0, g: 0, b: 0, a: 0}
+    - _Fresnel: {r: 0, g: 1, b: 5, a: 0}
+    - _Mask1Move: {r: 0.5, g: 0.5, b: 0, a: 0}
+    - _Mask1Remap: {r: -0.04, g: 1.14, b: 0, a: 0}
+    - _Mask2Move: {r: 0, g: 0, b: 1, a: 0}
+    - _Mask2Remap: {r: 0, g: 1, b: 0, a: 0}
+    - _OffsetRange: {r: 0, g: 10, b: 0, a: 0}
+    - _ParticleColor: {r: 0, g: 0, b: 0, a: 1}
+    - _SizeCurve: {r: 0.45925903, g: 0.91666865, b: 1, a: 0}
+    - _SizeRange: {r: 0.9, g: 1.1, b: 0, a: 0}
+    - _WobbleMove: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

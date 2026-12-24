@@ -45,8 +45,10 @@ namespace Combat.Runs
         public bool InRun => Current == State.Running || Current == State.Boss;
         // Cleared, with the player still in the boss room until they take the exit.
         public bool AwaitingExit { get; private set; }
-        public bool ProgressFull => settings != null && Progress >= settings.progressTarget;
-        public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / settings.progressTarget) : 0f;
+        // Maps have their own target
+        public float ProgressTarget => settings == null ? 0f : Space is RunMaps ? settings.mapProgressTarget : settings.progressTarget;
+        public bool ProgressFull => settings != null && Progress >= ProgressTarget;
+        public float ProgressFraction => settings != null ? Mathf.Clamp01(Progress / ProgressTarget) : 0f;
 
         public event Action<RunManager> Started;
         // The bar is full; the boss portal can open.
@@ -66,7 +68,7 @@ namespace Combat.Runs
             rooms = GetComponent<RunRooms>();
             maps = GetComponent<RunMaps>();
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
-            else if (settings.UsesMaps && maps == null) Debug.LogWarning("[RunManager] Run settings are on Maps but there is no RunMaps here; runs use rooms.");
+            else if (settings.UsesMaps && rooms != null && maps == null) Debug.LogWarning("[RunManager] Run settings are on Maps but there is no RunMaps here; runs use rooms.");
 #if UNITY_EDITOR
             RunPoolReport.Attach(this);
 #endif
@@ -134,9 +136,21 @@ namespace Combat.Runs
             {
                 Current = State.Idle;
                 Debug.LogWarning($"[RunManager] The run space wasn't ready; tier {RunTier} run not started.");
+                yield return BackToHub();
                 yield break;
             }
             Begin();
+        }
+
+        // A launched run that couldn't start goes back to the hub.
+        private IEnumerator BackToHub()
+        {
+            // Launched is set just after StartRun returns
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            if (!Launched || Current != State.Idle) yield break;
+            Launched = false;
+            SceneLoader.Travel(RunLaunch.HubScene);
         }
 
         private void Begin()
@@ -163,7 +177,7 @@ namespace Combat.Runs
         {
             if (Current != State.Running || amount <= 0f) return;
             bool wasFull = ProgressFull;
-            Progress = Mathf.Min(Progress + amount, settings.progressTarget);
+            Progress = Mathf.Min(Progress + amount, ProgressTarget);
             if (!wasFull && ProgressFull) ProgressFilled?.Invoke(this);
         }
 
@@ -236,7 +250,7 @@ namespace Combat.Runs
         private void StartNextTier() { ReturnToIdle(); StartRun(HighestCleared + 1); }
 
         [ContextMenu("Fill progress")]
-        private void FillProgress() { if (settings != null) AddProgress(settings.progressTarget); }
+        private void FillProgress() { if (settings != null) AddProgress(ProgressTarget); }
 
         [ContextMenu("Clear run")]
         private void ForceClear() => ClearRun();

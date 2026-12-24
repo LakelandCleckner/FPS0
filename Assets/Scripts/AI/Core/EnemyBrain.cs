@@ -130,7 +130,6 @@ namespace Combat.AI
         // Set when a wander starts so the wander target sensor rolls a fresh point instead of resuming the old one.
         public bool WanderReroll { get; set; } = true;
 
-        public bool HasToken => AttackTokens.Holds(perception.Target, this);
         public bool HasRangedToken => AttackTokens.Holds(perception.Target, this, AttackKind.Ranged);
 
         // Shield broke and hasn't fully recharged yet.

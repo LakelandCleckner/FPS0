@@ -6,12 +6,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.SceneManagement;
+using Combat.AI;
 using Combat.Encounters;
 using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map and test enemies.
+    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map, its waves, boss and test enemies.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
@@ -35,8 +36,15 @@ namespace Combat.Runs.EditorTools
         private Vector2 listScroll, scroll;
         private string newName = "";
         private int runTier = 1;
-        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, enemiesOpen = true;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, wavesOpen = true, bossOpen = true, enemiesOpen = true;
         private bool validated;
+        private bool entriesOpen = true;
+        private readonly List<SpawnWay> entryWays = new List<SpawnWay>();
+        [SerializeField] private WaveMixPreview mix = new WaveMixPreview();
+        [SerializeField] private WaveSpotView spots = new WaveSpotView();
+        [SerializeField] private BossPointView bossPoints = new BossPointView();
+        // Empty = the next squad in line
+        private EnemySquadSO squadToSend;
 
         [MenuItem("FPS0/Runs/Map Lab", priority = 752)]
         private static void Open() => GetWindow<MapLabWindow>("Map Lab");
@@ -46,19 +54,47 @@ namespace Combat.Runs.EditorTools
             Refresh();
             EditorSceneManager.sceneOpened += HandleSceneChange;
             EditorSceneManager.sceneClosed += HandleSceneClosed;
+            SceneView.duringSceneGui += HandleSceneGUI;
         }
 
         private void OnDisable()
         {
             EditorSceneManager.sceneOpened -= HandleSceneChange;
             EditorSceneManager.sceneClosed -= HandleSceneClosed;
+            SceneView.duringSceneGui -= HandleSceneGUI;
             if (mapEditor != null) DestroyImmediate(mapEditor);
         }
 
-        private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; Repaint(); }
-        private void HandleSceneClosed(Scene s) { validated = false; Repaint(); }
-        private void OnFocus() => Refresh();
-        private void OnInspectorUpdate() { if (Application.isPlaying) Repaint(); }
+        private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; bossPoints.Forget(); Repaint(); }
+        private void HandleSceneClosed(Scene s) { validated = false; bossPoints.Forget(); Repaint(); }
+        private void OnFocus()
+        {
+            Refresh();
+            // Points may have been added or moved
+            bossPoints.Reread();
+        }
+        private void OnInspectorUpdate()
+        {
+            if (!Application.isPlaying) return;
+            if (selected != null) bossPoints.Apply(selected);
+            Repaint();
+            if (spots.Show && RunningDirector() != null) SceneView.RepaintAll();
+        }
+
+        private void HandleSceneGUI(SceneView view)
+        {
+            var director = spots.Show ? RunningDirector() : null;
+            if (director != null) spots.DrawScene(director);
+            if (bossPoints.ShowWalls) bossPoints.DrawScene();
+        }
+
+        // The wave director while a map run is going, else null.
+        private static WaveDirector RunningDirector()
+        {
+            var run = Application.isPlaying ? RunManager.Active : null;
+            var director = run != null ? run.GetComponent<WaveDirector>() : null;
+            return director != null && director.Active && run.Settings.waves != null ? director : null;
+        }
 
         private void Refresh()
         {
@@ -76,6 +112,7 @@ namespace Combat.Runs.EditorTools
         {
             if (selected == map) return;
             selected = map;
+            bossPoints.Forget();
             validated = false;
             issues.Clear();
             if (mapEditor != null) DestroyImmediate(mapEditor);
@@ -95,6 +132,8 @@ namespace Combat.Runs.EditorTools
             if (Section(ref placeOpen, "Place markers")) PlaceSection(scene);
             if (Section(ref validateOpen, "Validate")) ValidateSection(settings, scene);
             if (Section(ref runOpen, "Start a run")) RunSection();
+            if (Section(ref wavesOpen, "Waves")) WavesSection(settings);
+            if (Section(ref bossOpen, "Boss")) bossPoints.Draw(selected, scene);
             if (Section(ref enemiesOpen, "Test enemies")) EnemiesSection();
             EditorGUILayout.EndScrollView();
         }
@@ -412,7 +451,8 @@ namespace Combat.Runs.EditorTools
                 OnNavMesh(c.transform.position, c.gameObject, "Entry");
                 if (c.Start == null) Add(MessageType.Warning, $"Entry {c.name} has no start point; it acts as a plain spawn point.", c.gameObject);
             }
-            foreach (var c in m.BossPoints) OnNavMesh(c.transform.position, c.gameObject, "Boss point");
+            foreach (var c in m.BossPoints)
+                foreach (var text in BossPointView.Check(c, scene)) Add(MessageType.Warning, $"{c.name}: {text}", c.gameObject);
             foreach (var c in m.Respawns) OnNavMesh(c.transform.position, c.gameObject, "Respawn point");
             foreach (var d in m.Doors)
             {
@@ -470,6 +510,112 @@ namespace Combat.Runs.EditorTools
             }
             MapLabLaunch.Set(selected, runTier);
             EditorApplication.EnterPlaymode();
+        }
+
+        // ------------------------------------------------------------------ waves
+
+        private void WavesSection(RunSettingsSO settings)
+        {
+            if (settings != null)
+            {
+                var waves = (WaveSettingsSO)EditorGUILayout.ObjectField("Wave settings", settings.waves, typeof(WaveSettingsSO), false);
+                if (waves != settings.waves)
+                {
+                    Undo.RecordObject(settings, "Wave settings");
+                    settings.waves = waves;
+                    EditorUtility.SetDirty(settings);
+                }
+                if (waves != null)
+                {
+                    ShootingLimit(waves);
+                    mix.Draw(waves, selected);
+                }
+            }
+
+            var director = RunningDirector();
+            if (director == null)
+            {
+                EditorGUILayout.HelpBox("Start a run on a map to see its waves.", MessageType.None);
+                return;
+            }
+            var run = RunManager.Active;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("This run", EditorStyles.boldLabel);
+            director.Paused = EditorGUILayout.Toggle(new GUIContent("Hold back new squads", "Enemies already out keep fighting."), director.Paused);
+            director.TestTier = Mathf.Max(0, EditorGUILayout.IntField(new GUIContent("Enemy mix as at tier",
+                "Squads, ranks and the alive target as at this tier; health and damage stay at the run's tier. 0 = the run's tier."), director.TestTier));
+            var ranks = director.Ranks;
+            EditorGUILayout.LabelField("Ranks", $"{ranks[0]} Minor, {ranks[1]} Major, {ranks[2]} Elite, {ranks[3]} Miniboss");
+            EditorGUILayout.LabelField("Alive near you", $"{director.Near} / {director.Target}" + (director.Coming > 0 ? $", {director.Coming} coming in" : ""));
+            EditorGUILayout.LabelField("Alive in all", $"{director.Alive} / {run.Settings.waves.maxAlive}, {director.Far} far behind");
+            int limit = run.Settings.waves.gunnersShooting;
+            EditorGUILayout.LabelField("Gunners", $"{director.Gunners}, {director.Shooting}{(limit > 0 ? " / " + limit : "")} shooting");
+            EditorGUILayout.LabelField("Squads sent", director.SquadsSent > 0 ? $"{director.SquadsSent}, last {director.LastSquad} at {director.LastSpot}" : "none yet");
+            EditorGUILayout.LabelField("Next squad", director.NextUp != "" ? director.NextUp + ", waiting for room" : "not picked yet");
+            spots.DrawCounts(director);
+            var send = SquadPicker(director);
+            entriesOpen = EditorGUILayout.Foldout(entriesOpen, "Send a squad through an entry or door", true);
+            if (entriesOpen) EntriesList(director, send);
+        }
+
+        // Picks the squad the send buttons use, any tier's. Null = the next in line.
+        private WaveSettingsSO.SquadEntry SquadPicker(WaveDirector director)
+        {
+            var entries = new List<WaveSettingsSO.SquadEntry> { null };
+            var labels = new List<string> { "Next in line" };
+            int at = 0;
+            foreach (var e in director.Mix)
+            {
+                if (e.Size == 0 || entries.Exists(o => o != null && o.squad == e.squad)) continue;
+                if (e.squad == squadToSend) at = entries.Count;
+                entries.Add(e);
+                labels.Add($"{e.squad.Label} ({e.Size})");
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                at = EditorGUILayout.Popup("Squad to send", at, labels.ToArray());
+                squadToSend = entries[at]?.squad;
+                if (GUILayout.Button(new GUIContent("Send", "From a random usable spot. Doesn't wait for the alive target, only for the cap."), GUILayout.Width(50)) && !director.SendNow(entries[at]))
+                    Debug.Log("[Map Lab] No squad sent: no usable spot, the map is full or the run isn't going.");
+            }
+            return entries[at];
+        }
+
+        // Every entry and door that can be played, nearest first. Distance and view don't matter here.
+        private void EntriesList(WaveDirector director, WaveSettingsSO.SquadEntry send)
+        {
+            entryWays.Clear();
+            int plain = 0;
+            foreach (var w in director.Ways)
+            {
+                if (w.At == null) continue;
+                if (w.IsEntry) entryWays.Add(w);
+                else if (w.At.TryGetComponent<EntryMarker>(out _)) plain++;
+            }
+            Vector3 feet = AITargets.FeetOf(AITargets.Player);
+            entryWays.Sort((a, b) => (a.At.position - feet).sqrMagnitude.CompareTo((b.At.position - feet).sqrMagnitude));
+            foreach (var w in entryWays)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField(w.At.name, $"{Vector3.Distance(w.At.position, feet):F0} m");
+                    if (GUILayout.Button("Show", GUILayout.Width(50))) Focus(w.At.gameObject);
+                    using (new EditorGUI.DisabledScope(director.InUse(w)))
+                        if (GUILayout.Button("Send", GUILayout.Width(50)) && !director.SendAt(w, send))
+                            Debug.Log("[Map Lab] No squad sent: the map is full or the run isn't going.");
+                }
+            }
+            if (plain > 0) GUILayout.Label($"{plain} more have no start point, so they are plain spawn points.", EditorStyles.miniLabel);
+        }
+
+        // Works while playing; saved on the wave settings.
+        private static void ShootingLimit(WaveSettingsSO waves)
+        {
+            int limit = EditorGUILayout.IntSlider(new GUIContent("Gunners shooting at once", "0 = no limit."), waves.gunnersShooting, 0, 30);
+            if (limit == waves.gunnersShooting) return;
+            Undo.RecordObject(waves, "Gunners shooting at once");
+            waves.gunnersShooting = limit;
+            EditorUtility.SetDirty(waves);
         }
 
         // ------------------------------------------------------------------ test enemies

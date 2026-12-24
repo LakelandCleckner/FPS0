@@ -107,7 +107,7 @@ namespace Combat.Progression.EditorTools
             var rewards = run.GetComponent<RunRewards>();
             var keys = run.GetComponent<RunDebugKeys>();
             bool running = run.Current == RunManager.State.Running;
-            float target = run.Settings != null ? run.Settings.progressTarget : 0f;
+            float target = run.ProgressTarget;
 
             // Start
             using (new EditorGUILayout.HorizontalScope())

@@ -5,7 +5,7 @@ using Combat.Enemies;
 
 namespace Combat.AI.Goap
 {
-    // With a token: chase the target (moving phase) and swing whenever EnemyMeleeAttack allows; a swing holds the plan.
+    // Chase the target (moving phase) and swing whenever EnemyMeleeAttack allows; a swing holds the plan.
     public class MeleeAttackAction : GoapActionBase<MeleeAttackAction.Data>
     {
         // Shooters only swing at targets inside their min range
@@ -51,65 +51,6 @@ namespace Combat.AI.Goap
             public ITarget Target { get; set; }
             public EnemyMover Mover;
             public EnemyMeleeAttack Melee;
-        }
-    }
-
-    // Circle the target at the profile's hold distance until one of its attack tokens frees up.
-    public class WaitForTokenAction : GoapActionBase<WaitForTokenAction.Data>
-    {
-        private const float RingSlack = 2f;
-
-        public override float GetCost(IActionReceiver agent, IComponentReference references, ITarget target)
-        {
-            var b = references.GetCachedComponent<EnemyBrain>();
-            return b != null && !b.MeleeAllowed ? SearchGoal.Blocked : base.GetCost(agent, references, target);
-        }
-
-        public override void Start(IMonoAgent agent, Data data)
-        {
-            data.Mover = agent.Transform.GetComponent<EnemyMover>();
-            data.Brain = agent.Transform.GetComponent<EnemyBrain>();
-            data.Perception = agent.Transform.GetComponent<EnemyPerception>();
-            var p = data.Brain != null ? data.Brain.Profile : null;
-            data.HoldDistance = p != null ? p.holdDistance : 5f;
-            if (data.Mover != null)
-            {
-                data.Mover.RequestSpeed(data, data.Mover.ChaseFactor);
-                data.Mover.Hold(data, data.HoldDistance, p != null ? p.holdCircleSpeed : 12f);
-            }
-        }
-
-        // Takes a free token on the way in; otherwise performs once on the ring.
-        public override bool IsInRange(IMonoAgent agent, float distance, Data data, IComponentReference references)
-        {
-            return TryAcquire(data) || distance <= data.HoldDistance + RingSlack;
-        }
-
-        public override IActionRunState Perform(IMonoAgent agent, Data data, IActionContext context)
-        {
-            return TryAcquire(data) ? ActionRunState.Completed : ActionRunState.ContinueOrResolve;
-        }
-
-        private static bool TryAcquire(Data data)
-        {
-            if (data.Brain == null || data.Perception == null) return false;
-            return AttackTokens.TryAcquire(data.Perception.Target, data.Brain);
-        }
-
-        public override void End(IMonoAgent agent, Data data)
-        {
-            if (data.Mover == null) return;
-            data.Mover.ReleaseHold(data);
-            data.Mover.ReleaseSpeed(data);
-        }
-
-        public class Data : IActionData
-        {
-            public ITarget Target { get; set; }
-            public EnemyMover Mover;
-            public EnemyBrain Brain;
-            public EnemyPerception Perception;
-            public float HoldDistance;
         }
     }
 

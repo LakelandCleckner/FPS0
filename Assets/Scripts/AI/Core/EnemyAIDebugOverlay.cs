@@ -206,7 +206,6 @@ namespace Combat.AI
                 if (r.MagazineSize > 0) sb.Append("  ammo ").Append(r.Rounds).Append('/').Append(r.MagazineSize);
                 sb.Append(b.HasRangedToken ? "  [R]" : "");
             }
-            if (b.HasToken) sb.Append("  [M]");
             sb.Append('\n');
 
             for (int i = 0; i < b.RecentDecisionCount; i++)

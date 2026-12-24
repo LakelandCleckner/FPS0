@@ -75,7 +75,11 @@ namespace Combat.Saving
             gear = FindFirstObjectByType<GearXp>();
             loadout = FindFirstObjectByType<PlayerLoadout>();
             inventory = loadout != null && loadout.Inventory != null ? loadout.Inventory : FindFirstObjectByType<PlayerInventory>();
-            vault = FindFirstObjectByType<PlayerVault>();
+            // The vault pickups and the inventory screen use
+            vault = inventory != null ? inventory.GetComponent<PlayerVault>() : null;
+            if (vault == null) vault = FindFirstObjectByType<PlayerVault>();
+            if (FindObjectsByType<PlayerVault>(FindObjectsSortMode.None).Length > 1)
+                Debug.LogWarning("[Save] More than one PlayerVault in the scene; only the one next to the inventory is saved.", this);
             wallet = FindFirstObjectByType<PlayerWallet>();
 
             Slot = SaveFiles.ActiveSlot;

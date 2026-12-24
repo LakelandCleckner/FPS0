@@ -2,6 +2,12 @@ using UnityEngine;
 
 namespace Combat.Effects
 {
+    // Effect part that keeps its colours outside particles and material Color properties.
+    public interface IVfxTinted
+    {
+        void SetTint(System.Func<Color, Color> tint);
+    }
+
     // Recolours a spawned VFX instance to a damage type: swaps the hue of every particle (start, lifetime,
     // custom data), light and material colour, keeps brightness (HDR included) and alpha, and never adds saturation, so white cores stay white.
     public static class VfxTint
@@ -39,6 +45,9 @@ namespace Combat.Effects
 
             foreach (var light in fx.GetComponentsInChildren<Light>(true))
                 light.color = Tint(light.color, h, s);
+
+            foreach (var part in fx.GetComponentsInChildren<IVfxTinted>(true))
+                part.SetTint(c => Tint(c, h, s));
 
             // Most VFX colour lives in the material, not the particle colour.
             block ??= new MaterialPropertyBlock();
