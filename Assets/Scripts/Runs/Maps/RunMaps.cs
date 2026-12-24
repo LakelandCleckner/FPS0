@@ -53,6 +53,12 @@ namespace Combat.Runs
         public bool Ready => ready;
         public EnemyBrain Boss => boss != null ? boss.Boss : null;
 
+        public bool TryGetBossWaypoint(out Vector3 at)
+        {
+            at = Vector3.zero;
+            return boss != null && boss.TryGetWaypoint(out at);
+        }
+
         private void Awake()
         {
             run = GetComponent<RunManager>();

@@ -13,6 +13,8 @@ namespace Combat.Runs
         bool Ready { get; }
         // The run's boss once it has spawned.
         EnemyBrain Boss { get; }
+        // A boss waiting somewhere the player has to go; false during the fight.
+        bool TryGetBossWaypoint(out Vector3 at);
         // Where a player who died at 'from' comes back.
         bool TryGetRespawn(Vector3 from, out Vector3 feet, out Quaternion facing);
         // Parent and local spots for the reward chest and the exit.

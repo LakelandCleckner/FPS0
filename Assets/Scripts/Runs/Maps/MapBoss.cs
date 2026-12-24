@@ -23,6 +23,8 @@ namespace Combat.Runs
         private const float Crowded = 8f;
         private const float SnapReach = 5f;
         private const float HuntInterval = 1f;
+        // Above a boss's head (m)
+        private const float WaypointHeight = 4f;
 
         private RunManager run;
         private RunMaps maps;
@@ -40,6 +42,15 @@ namespace Combat.Runs
         public bool Fought { get; private set; }
 
         private bool Mine => ReferenceEquals(run.Space, maps) && maps.Current != null;
+
+        // Over the boss while it waits for the player.
+        public bool TryGetWaypoint(out Vector3 at)
+        {
+            at = Vector3.zero;
+            if (boss == null || Fought) return false;
+            at = boss.transform.position + Vector3.up * WaypointHeight;
+            return true;
+        }
 
         private void Awake()
         {

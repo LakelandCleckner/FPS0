@@ -1,10 +1,11 @@
 using TMPro;
 using UnityEngine;
 using Combat.Enemies;
+using Combat.Runs;
 
 namespace Combat.UI
 {
-    // Boss health bar along the top of the HUD: rank icon and name over a wide bar. Hidden while no boss is alive.
+    // Boss health bar along the top of the HUD: rank icon and name over a wide bar. Hidden while no boss is alive, or while a run's boss waits for its fight.
     [RequireComponent(typeof(RectTransform))]
     public class BossHealthBar : MonoBehaviour
     {
@@ -79,6 +80,8 @@ namespace Combat.UI
         // The first living boss-rank enemy.
         private static EnemyDefinitionApplier FindBoss()
         {
+            var run = RunManager.Active;
+            if (run != null && run.Current == RunManager.State.Running) return null;
             var active = EnemyDefinitionApplier.Active;
             for (int i = 0; i < active.Count; i++)
             {

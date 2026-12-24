@@ -42,6 +42,13 @@ namespace Combat.Runs
         public EncounterRoom BossRoom => bossRoom != null ? bossRoom.Data : null;
         public bool Ready => true;
 
+        // The boss room is always the next room.
+        public bool TryGetBossWaypoint(out Vector3 at)
+        {
+            at = Vector3.zero;
+            return false;
+        }
+
         // Rooms build when the run starts; nothing to load first.
         public IEnumerator Prepare(RunManager r) => null;
 
