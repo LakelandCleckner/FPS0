@@ -7,6 +7,7 @@ using Combat.Weapons;
 namespace Combat.Loadout
 {
     // Unlimited storage for items the player isn't carrying. Data only.
+    [DisallowMultipleComponent]
     public class PlayerVault : MonoBehaviour
     {
         private readonly List<WeaponInstance> weapons = new List<WeaponInstance>();
