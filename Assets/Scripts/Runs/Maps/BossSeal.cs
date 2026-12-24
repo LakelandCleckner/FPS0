@@ -9,8 +9,8 @@ namespace Combat.Runs
     {
         private const float Thickness = 0.6f;
         // Reaches under uneven ground and past the area's top, so nobody slips under or jumps over
-        private const float Below = 4f;
-        private const float Above = 6f;
+        public const float Below = 4f;
+        public const float Above = 6f;
 
         public static BossSeal Create(Scene scene, BossPointMarker point, Material material)
         {

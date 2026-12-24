@@ -33,13 +33,16 @@ namespace Combat.Runs
         private EnemyBrain boss;
         private Vector3 spot;
         private float nextHunt;
-        private NavMeshPath path;
+        private static NavMeshPath path;
+        private readonly List<Vector3> openSpots = new List<Vector3>();
 
         public EnemyBrain Boss => boss;
         // The boss point picked for this run, once the bar is full
         public BossPointMarker Point { get; private set; }
         // The area has sealed this run; stays true after the boss is dead
         public bool Fought { get; private set; }
+        // Name of the boss point to use instead of a random one, for testing. Empty = random.
+        public string TestPoint { get; set; } = "";
 
         private bool Mine => ReferenceEquals(run.Space, maps) && maps.Current != null;
 
@@ -56,7 +59,6 @@ namespace Combat.Runs
         {
             run = GetComponent<RunManager>();
             maps = GetComponent<RunMaps>();
-            path = new NavMeshPath();
         }
 
         private void OnEnable()
@@ -99,6 +101,7 @@ namespace Combat.Runs
             foreach (var p in maps.Current.BossPoints)
             {
                 if (p == null || !p.isActiveAndEnabled) continue;
+                if (!string.IsNullOrEmpty(TestPoint) && p.name == TestPoint) return p;
                 if (p.Contains(feet)) own = p;
                 else open.Add(p);
             }
@@ -209,26 +212,37 @@ namespace Combat.Runs
             facing = Quaternion.identity;
             if (Point == null) return false;
             Vector3 from = boss != null ? boss.transform.position : spot;
-            Vector3 half = Point.AreaSize * 0.5f - new Vector3(SpotInset, 0f, SpotInset);
+            OpenSpots(Point, spot, openSpots);
+            if (openSpots.Count == 0) return false;
             float best = float.MinValue;
-            for (int i = 0; i < SpotSteps; i++)
-                for (int j = 0; j < SpotSteps; j++)
-                {
-                    var local = new Vector3(Mathf.Lerp(-half.x, half.x, i / (SpotSteps - 1f)), 0f, Mathf.Lerp(-half.z, half.z, j / (SpotSteps - 1f)));
-                    Vector3 p = Point.transform.position + Point.Facing * local;
-                    if (!NavMesh.SamplePosition(p, out var hit, SpotReach, NavMesh.AllAreas) || !Point.Contains(hit.position, SealDepth)) continue;
-                    // Rules out roofs and closed-off corners
-                    if (!NavMesh.CalculatePath(spot, hit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
-                    float score = Vector3.Distance(hit.position, from) - (HasEnemyNear(hit.position) ? 1000f : 0f);
-                    if (score <= best) continue;
-                    best = score;
-                    feet = hit.position;
-                }
-            if (best == float.MinValue) return false;
+            foreach (var p in openSpots)
+            {
+                float score = Vector3.Distance(p, from) - (HasEnemyNear(p) ? 1000f : 0f);
+                if (score <= best) continue;
+                best = score;
+                feet = p;
+            }
             Vector3 look = from - feet;
             look.y = 0f;
             if (look.sqrMagnitude > 0.01f) facing = Quaternion.LookRotation(look);
             return true;
+        }
+
+        // Spots on a grid inside the area that can be walked to from the boss's spot.
+        public static void OpenSpots(BossPointMarker point, Vector3 from, List<Vector3> into)
+        {
+            into.Clear();
+            path ??= new NavMeshPath();
+            Vector3 half = point.AreaSize * 0.5f - new Vector3(SpotInset, 0f, SpotInset);
+            for (int i = 0; i < SpotSteps; i++)
+                for (int j = 0; j < SpotSteps; j++)
+                {
+                    var local = new Vector3(Mathf.Lerp(-half.x, half.x, i / (SpotSteps - 1f)), 0f, Mathf.Lerp(-half.z, half.z, j / (SpotSteps - 1f)));
+                    Vector3 p = point.transform.position + point.Facing * local;
+                    if (!NavMesh.SamplePosition(p, out var hit, SpotReach, NavMesh.AllAreas) || !point.Contains(hit.position, SealDepth)) continue;
+                    // Rules out roofs and closed-off corners
+                    if (NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete) into.Add(hit.position);
+                }
         }
 
         private static bool HasEnemyNear(Vector3 p)
@@ -238,12 +252,31 @@ namespace Combat.Runs
             return false;
         }
 
-        // Fills the bar and puts the player just inside the boss area, which starts the fight.
+        // Fills the bar and puts the player inside the boss area.
         public bool Skip(Transform player)
         {
             if (!Mine || run.Current != RunManager.State.Running) return false;
             if (!run.ProgressFull) run.AddProgress(run.ProgressTarget);
+            return boss != null && PutInside(player);
+        }
+
+        // Starts the fight at this point, for testing: moves a waiting boss, or ends the fight going on and starts over here.
+        public bool FightAt(BossPointMarker point)
+        {
+            if (!Mine || !run.InRun || point == null || !AITargets.PlayerAlive) return false;
+            RemoveSeal();
+            Release();
+            Fought = false;
+            Point = point;
+            Spawn();
             if (boss == null) return false;
+            if (!run.ProgressFull) run.AddProgress(run.ProgressTarget);
+            return PutInside(PlayerTeleport.FindPlayer());
+        }
+
+        // Deep enough inside the area that it seals and the fight starts.
+        private bool PutInside(Transform player)
+        {
             if (!TryGetSpotInside(out var feet, out var facing))
             {
                 Debug.LogWarning($"[MapBoss] No open spot inside {Point.name} to put the player.", Point);

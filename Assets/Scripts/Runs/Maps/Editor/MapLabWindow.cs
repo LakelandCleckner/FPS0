@@ -12,7 +12,7 @@ using Combat.Stats.EditorTools;
 
 namespace Combat.Runs.EditorTools
 {
-    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map, its waves and test enemies.
+    // Run maps in one place: the map list, the selected map's markers, marker placing, validation, starting a run on a map, its waves, boss and test enemies.
     public class MapLabWindow : EditorWindow
     {
         private const string SettingsPath = "Assets/GameData/Runs/RunSettings.asset";
@@ -36,12 +36,13 @@ namespace Combat.Runs.EditorTools
         private Vector2 listScroll, scroll;
         private string newName = "";
         private int runTier = 1;
-        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, wavesOpen = true, enemiesOpen = true;
+        private bool detailsOpen = true, markersOpen = true, placeOpen = true, validateOpen = true, runOpen = true, wavesOpen = true, bossOpen = true, enemiesOpen = true;
         private bool validated;
         private bool entriesOpen = true;
         private readonly List<SpawnWay> entryWays = new List<SpawnWay>();
         [SerializeField] private WaveMixPreview mix = new WaveMixPreview();
         [SerializeField] private WaveSpotView spots = new WaveSpotView();
+        [SerializeField] private BossPointView bossPoints = new BossPointView();
         // Empty = the next squad in line
         private EnemySquadSO squadToSend;
 
@@ -64,12 +65,18 @@ namespace Combat.Runs.EditorTools
             if (mapEditor != null) DestroyImmediate(mapEditor);
         }
 
-        private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; Repaint(); }
-        private void HandleSceneClosed(Scene s) { validated = false; Repaint(); }
-        private void OnFocus() => Refresh();
+        private void HandleSceneChange(Scene s, OpenSceneMode m) { validated = false; bossPoints.Forget(); Repaint(); }
+        private void HandleSceneClosed(Scene s) { validated = false; bossPoints.Forget(); Repaint(); }
+        private void OnFocus()
+        {
+            Refresh();
+            // Points may have been added or moved
+            bossPoints.Reread();
+        }
         private void OnInspectorUpdate()
         {
             if (!Application.isPlaying) return;
+            if (selected != null) bossPoints.Apply(selected);
             Repaint();
             if (spots.Show && RunningDirector() != null) SceneView.RepaintAll();
         }
@@ -78,6 +85,7 @@ namespace Combat.Runs.EditorTools
         {
             var director = spots.Show ? RunningDirector() : null;
             if (director != null) spots.DrawScene(director);
+            if (bossPoints.ShowWalls) bossPoints.DrawScene();
         }
 
         // The wave director while a map run is going, else null.
@@ -104,6 +112,7 @@ namespace Combat.Runs.EditorTools
         {
             if (selected == map) return;
             selected = map;
+            bossPoints.Forget();
             validated = false;
             issues.Clear();
             if (mapEditor != null) DestroyImmediate(mapEditor);
@@ -124,6 +133,7 @@ namespace Combat.Runs.EditorTools
             if (Section(ref validateOpen, "Validate")) ValidateSection(settings, scene);
             if (Section(ref runOpen, "Start a run")) RunSection();
             if (Section(ref wavesOpen, "Waves")) WavesSection(settings);
+            if (Section(ref bossOpen, "Boss")) bossPoints.Draw(selected, scene);
             if (Section(ref enemiesOpen, "Test enemies")) EnemiesSection();
             EditorGUILayout.EndScrollView();
         }
@@ -441,7 +451,8 @@ namespace Combat.Runs.EditorTools
                 OnNavMesh(c.transform.position, c.gameObject, "Entry");
                 if (c.Start == null) Add(MessageType.Warning, $"Entry {c.name} has no start point; it acts as a plain spawn point.", c.gameObject);
             }
-            foreach (var c in m.BossPoints) OnNavMesh(c.transform.position, c.gameObject, "Boss point");
+            foreach (var c in m.BossPoints)
+                foreach (var text in BossPointView.Check(c, scene)) Add(MessageType.Warning, $"{c.name}: {text}", c.gameObject);
             foreach (var c in m.Respawns) OnNavMesh(c.transform.position, c.gameObject, "Respawn point");
             foreach (var d in m.Doors)
             {
