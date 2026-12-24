@@ -68,7 +68,7 @@ namespace Combat.Runs
             rooms = GetComponent<RunRooms>();
             maps = GetComponent<RunMaps>();
             if (settings == null) Debug.LogWarning("[RunManager] No run settings.");
-            else if (settings.UsesMaps && maps == null) Debug.LogWarning("[RunManager] Run settings are on Maps but there is no RunMaps here; runs use rooms.");
+            else if (settings.UsesMaps && rooms != null && maps == null) Debug.LogWarning("[RunManager] Run settings are on Maps but there is no RunMaps here; runs use rooms.");
 #if UNITY_EDITOR
             RunPoolReport.Attach(this);
 #endif
@@ -136,9 +136,21 @@ namespace Combat.Runs
             {
                 Current = State.Idle;
                 Debug.LogWarning($"[RunManager] The run space wasn't ready; tier {RunTier} run not started.");
+                yield return BackToHub();
                 yield break;
             }
             Begin();
+        }
+
+        // A launched run that couldn't start goes back to the hub.
+        private IEnumerator BackToHub()
+        {
+            // Launched is set just after StartRun returns
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            if (!Launched || Current != State.Idle) yield break;
+            Launched = false;
+            SceneLoader.Travel(RunLaunch.HubScene);
         }
 
         private void Begin()

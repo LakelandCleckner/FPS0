@@ -39,6 +39,7 @@ namespace Combat.Runs
         public void StartOrExit()
         {
             if (run.InRun) { Debug.Log("[RunDebug] A run is already going."); return; }
+            if (run.Current == RunManager.State.Loading) { Debug.Log("[RunDebug] A run is still loading."); return; }
             if (run.AwaitingExit) { run.ExitRun(); return; }
             run.ReturnToIdle();
             run.StartRun(run.HighestCleared + 1);
