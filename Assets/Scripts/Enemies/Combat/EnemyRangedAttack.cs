@@ -87,6 +87,8 @@ namespace Combat.Enemies
         // The current burst started without sight of the target
         public bool Suppressing => CurrentPhase == Phase.Bursting && suppressingBurst;
         public Transform Muzzle => muzzle;
+        // Another enemy stands in front of the gun
+        public bool LineBlocked => blockedSince >= 0f && Time.time - blockedCheck < 0.2f;
         // Mid-stagger: the weapon is off the aim line
         public bool Staggered => Time.time < staggeredUntil;
 
@@ -126,6 +128,10 @@ namespace Combat.Enemies
         private float holdFireUntil;
         private float staggeredUntil;
         private float jolt;
+        // Waits this long for an ally to clear the line, then fires past it (s)
+        private const float AllyWait = 1f;
+        private float blockedSince = -1f;
+        private float blockedCheck;
         private float joltSettle = 0.4f;
         private float reloadUntil;
         private float nextShotAt;
@@ -193,6 +199,7 @@ namespace Combat.Enemies
             lastVisibleTime = float.NegativeInfinity;
             targetDelayUntil = cooldownUntil = holdFireUntil = staggeredUntil = reloadUntil = nextShotAt = 0f;
             jolt = 0f;
+            blockedSince = -1f;
             shotsLeft = 0;
             SetAiming(false);
         }
@@ -313,6 +320,19 @@ namespace Combat.Enemies
         private float FarShare => profile == null || perception == null ? 0f
             : Mathf.InverseLerp(profile.closeFireRange, Mathf.Max(profile.closeFireRange + 1f, profile.farFireRange), Flat(perception.BelievedPosition - transform.position).magnitude);
 
+        // An ally in front of the gun: hold fire a moment, long enough for one of the two to move
+        private bool WaitForLine(float now)
+        {
+            blockedCheck = now;
+            if (!PositionScorer.AllyInLine(MuzzlePosition, perception.BelievedPosition + Vector3.up * targetAimHeight, transform))
+            {
+                blockedSince = -1f;
+                return false;
+            }
+            if (blockedSince < 0f) blockedSince = now;
+            return now - blockedSince < AllyWait;
+        }
+
         private float SuppressScale => brain != null ? brain.SuppressScale : 1f;
 
         private bool CanStartBurst(float now, bool visible)
@@ -326,6 +346,7 @@ namespace Combat.Enemies
             to.y = 0f;
             if (to.magnitude > MaxRange) return false;
             if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
+            if (WaitForLine(now)) return false;
             return brain == null || brain.HasRangedToken || brain.AcquireRangedToken();
         }
 

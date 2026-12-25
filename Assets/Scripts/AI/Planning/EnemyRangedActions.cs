@@ -208,6 +208,7 @@ namespace Combat.AI.Goap
         }
 
         private const float MinStrafeStep = 0.8f;
+        private const float SidestepPause = 0.8f;
 
         private static float StrafeInterval(EnemyBrain b)
         {
@@ -221,8 +222,11 @@ namespace Combat.AI.Goap
             var p = data.Brain.Profile;
             if (p == null || !p.strafe || !data.Perception.TargetVisible || data.Ranged.IsReloading) return;
             float now = Time.time;
-            if (now < data.NextStrafe) return;
+            // Another enemy in the line of fire: step out from behind it now
+            bool blocked = data.Ranged.LineBlocked && now >= data.NextSidestep;
+            if (now < data.NextStrafe && !blocked) return;
             data.NextStrafe = now + StrafeInterval(data.Brain);
+            data.NextSidestep = now + SidestepPause;
 
             Vector3 anchor = data.Brain.FiringPoint;
             Vector3 threat = data.Perception.BelievedPosition;
@@ -231,7 +235,7 @@ namespace Combat.AI.Goap
             if (to.sqrMagnitude < 0.01f) return;
             Vector3 side = Vector3.Cross(Vector3.up, to.normalized);
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < (blocked ? 6 : 3); i++)
             {
                 float off = Random.Range(-p.strafeDistance, p.strafeDistance);
                 if (Mathf.Abs(off - data.StrafeOffset) < MinStrafeStep) continue;
@@ -239,6 +243,7 @@ namespace Combat.AI.Goap
                 if (!data.Brain.InZone(hit.position)) continue;
                 if (NavMesh.Raycast(anchor, hit.position, out _, NavMesh.AllAreas)) continue;
                 if (!PositionScorer.HasLineOfSight(hit.position, threat, data.Brain.SizeScale)) continue;
+                if (blocked && PositionScorer.AllyInLine(hit.position + Vector3.up * PositionScorer.EyeHeight, threat + Vector3.up * PositionScorer.TargetHeight, data.Brain.transform)) continue;
                 data.StrafeOffset = off;
                 data.Mover.RequestPoint(data, hit.position);
                 return;
@@ -268,6 +273,7 @@ namespace Combat.AI.Goap
             public Vector3 Anchor;
             public float StrafeOffset;
             public float NextStrafe;
+            public float NextSidestep;
         }
     }
 

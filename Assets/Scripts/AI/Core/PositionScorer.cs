@@ -116,6 +116,11 @@ namespace Combat.AI
 
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
+
+        // An ally in the line of fire
+        private const float AllyLineReach = 8f;
+        private const float AllyLineWidth = 0.5f;
+        private const float AllyHeight = 1.9f;
         private static int frame = -1;
         private static int evaluations;
         private static int geometryMask = -1;
@@ -200,6 +205,30 @@ namespace Combat.AI
             if (found) reserved[q.Owner] = best;
             else reserved.Remove(q.Owner);
             return found;
+        }
+
+        // Another enemy stands in the first few metres of this shot
+        public static bool AllyInLine(Vector3 from, Vector3 to, Transform self)
+        {
+            Vector3 dir = Flat(to - from);
+            float length = dir.magnitude;
+            if (length < 0.01f) return false;
+            dir /= length;
+            float reach = Mathf.Min(AllyLineReach, length - 1f);
+            var all = EnemyBrain.Active;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (b == null || b.transform == self) continue;
+                Vector3 at = b.transform.position;
+                Vector3 off = Flat(at - from);
+                float along = Vector3.Dot(off, dir);
+                if (along < 0.3f || along > reach) continue;
+                if ((off - dir * along).sqrMagnitude > AllyLineWidth * AllyLineWidth) continue;
+                float y = Mathf.Lerp(from.y, to.y, along / length);
+                if (y > at.y - 0.2f && y < at.y + AllyHeight * b.SizeScale) return true;
+            }
+            return false;
         }
 
         // Rings around the enemy, a ring around the threat at the preferred range, and the current point
