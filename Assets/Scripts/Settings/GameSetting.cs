@@ -21,7 +21,11 @@ public abstract class GameSetting
     public event Action Changed;
 
     // True once game code has read the value (editor only; Settings Lab lists the ones nothing reads).
-    public bool WasRead { get; private set; }
+    public virtual bool WasRead => wasRead;
+    private bool wasRead;
+
+    // False for a setting with nothing of its own to save, apply or count.
+    internal virtual bool IsStored => true;
 
     public abstract bool IsDefault { get; }
     public abstract string DefaultLabel { get; }
@@ -43,6 +47,9 @@ public abstract class GameSetting
         registered.Add(this);
     }
 
+    // Runs once every setting exists, before the file loads.
+    internal virtual void Begin() { }
+
     public abstract void Reset();
     // Makes the current value the applied one.
     internal abstract void Keep();
@@ -55,7 +62,7 @@ public abstract class GameSetting
     internal abstract bool TryLoad(string text);
 
     [System.Diagnostics.Conditional("UNITY_EDITOR")]
-    protected void MarkRead() => WasRead = true;
+    protected void MarkRead() => wasRead = true;
 
     protected void RaiseChanged()
     {
@@ -87,13 +94,14 @@ public abstract class GameSetting<T> : GameSetting
 
     // For settings screens: the same value, without counting as the game reading it.
     public T ShownValue => current;
+    internal T AppliedValue => GameSettings.HoldingChanges ? applied : current;
 
     public override bool IsDefault => Same(current, Default);
     public override bool IsApplied => !GameSettings.HoldingChanges || Same(current, applied);
 
     public override string DefaultLabel => Label(Default);
     public override string ShownLabel => Label(current);
-    public override string AppliedLabel => Label(GameSettings.HoldingChanges ? applied : current);
+    public override string AppliedLabel => Label(AppliedValue);
 
     protected GameSetting(string id, SettingsTab tab, string group, string name, T defaultValue, string note)
         : base(id, tab, group, name, note)

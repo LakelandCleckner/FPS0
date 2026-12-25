@@ -112,8 +112,11 @@ public class SettingsLabWindow : EditorWindow
                 case IChoiceSetting choice:
                 {
                     EditorGUI.BeginChangeCheck();
-                    int index = EditorGUILayout.Popup(choice.Index, choice.Labels.ToArray());
-                    if (EditorGUI.EndChangeCheck()) choice.Index = index;
+                    var labels = choice.Labels.ToList();
+                    // A preset that is Custom right now shows it, though it can't be picked
+                    if (choice.Index < 0) labels.Add(s.ShownLabel);
+                    int index = EditorGUILayout.Popup(choice.Index < 0 ? labels.Count - 1 : choice.Index, labels.ToArray());
+                    if (EditorGUI.EndChangeCheck() && index < choice.Labels.Count) choice.Index = index;
                     break;
                 }
                 // Changed on the game's own settings screen, which can listen for a key

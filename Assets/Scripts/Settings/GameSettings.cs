@@ -20,7 +20,7 @@ public static partial class GameSettings
 
     // True while the settings screen is open: changes work right away, but only Apply keeps and saves them.
     public static bool HoldingChanges { get; private set; }
-    public static IEnumerable<GameSetting> Unapplied => All.Where(s => !s.IsApplied);
+    public static IEnumerable<GameSetting> Unapplied => All.Where(s => s.IsStored && !s.IsApplied);
 
     // Saved values this version has no setting for. Written back so switching branches loses nothing.
     private static readonly List<SettingsFile.Entry> unknown = new List<SettingsFile.Entry>();
@@ -30,6 +30,7 @@ public static partial class GameSettings
     static GameSettings()
     {
         All = GameSetting.Registered.OrderBy(s => s.Tab).ToArray();
+        foreach (var s in All) s.Begin();
         Load();
         Application.quitting += SaveNow;
 #if UNITY_EDITOR
@@ -47,7 +48,7 @@ public static partial class GameSettings
         get
         {
             int n = 0;
-            foreach (var s in All) if (!s.IsDefault) n++;
+            foreach (var s in All) if (s.IsStored && !s.IsDefault) n++;
             return n;
         }
     }
@@ -102,7 +103,7 @@ public static partial class GameSettings
         if (!SaveWaiting) return;
         var entries = new List<SettingsFile.Entry>();
         foreach (var s in All)
-            if (!s.IsDefault) entries.Add(new SettingsFile.Entry { id = s.Id, value = s.ToText() });
+            if (s.IsStored && !s.IsDefault) entries.Add(new SettingsFile.Entry { id = s.Id, value = s.ToText() });
         entries.AddRange(unknown);
         // A failed write is logged there; the next change tries again.
         SettingsFile.Write(entries);
