@@ -66,7 +66,7 @@ namespace Combat.Delivery
             Vector3 aimPoint = origin + direction * config.maxDistance;
 
             int count = Physics.RaycastNonAlloc(origin, direction, aimHits,
-                config.maxDistance, config.collisionMask, QueryTriggerInteraction.Ignore);
+                config.maxDistance, PhysicsLayers.NoFences(config.collisionMask), QueryTriggerInteraction.Ignore);
 
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)

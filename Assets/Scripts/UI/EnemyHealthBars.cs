@@ -196,7 +196,7 @@ namespace Combat.UI
         private EnemyDefinitionApplier AimedEnemy(Camera cam)
         {
             var ray = new Ray(cam.transform.position, cam.transform.forward);
-            if (!Physics.Raycast(ray, out var hit, maxDistance, Combat.Core.PhysicsLayers.NoCorpses(aimMask), QueryTriggerInteraction.Collide)) return null;
+            if (!Physics.Raycast(ray, out var hit, maxDistance, Combat.Core.PhysicsLayers.NoFences(Combat.Core.PhysicsLayers.NoCorpses(aimMask)), QueryTriggerInteraction.Collide)) return null;
             return hit.collider.GetComponentInParent<EnemyDefinitionApplier>();
         }
 
