@@ -202,6 +202,7 @@ namespace Combat.AI
         public bool NeedsReload => ranged != null && ranged.NeedsReload;
         // The target is in sight and in the gun's reach
         public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
+        public float TimeSinceClearShot => HasClearShot ? 0f : Time.time - lastClear;
         public bool HasFiringPoint => hasFiringPoint;
         public bool FiringPointValid => firingPointValid;
         public Vector3 FiringPoint => firingPoint;
@@ -553,7 +554,7 @@ namespace Combat.AI
             if (hadCover) ClearCombatCover();
             nextCombatCoverCheck = now + UnityEngine.Random.Range(Profile.pointHoldMin, Mathf.Max(Profile.pointHoldMin, Profile.pointHoldMax));
             Vector3 here = NavMesh.SamplePosition(transform.position, out var hit, 1f, NavMesh.AllAreas) ? hit.position : transform.position;
-            SetFiringPoint(here, true, true);
+            SetFiringPoint(here, true);
             holdUntil = -1f;
             nextFiringCheck = now + Profile.firingPointRecheck;
             if (hadCover) Replan();
@@ -575,7 +576,7 @@ namespace Combat.AI
                 if (NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas)) continue;
                 if (!PositionScorer.HasLineOfSight(hit.position, threat, SizeScale)) continue;
                 backUps++;
-                SetFiringPoint(hit.position, true, true);
+                SetFiringPoint(hit.position, true);
                 return;
             }
         }
@@ -666,7 +667,6 @@ namespace Combat.AI
             nextCombatCoverCheck = now + CoverRecheck;
             if (!moved) return;
 
-            if (ranged != null) ranged.ResetAim();
             Raise(EnemyDecision.TakingCover);
             if (hasFiringPoint) ClearFiringPoint();
             // A burst pins the plan; the request waits for it to end
@@ -777,7 +777,7 @@ namespace Combat.AI
             return Mathf.Min(Mathf.Clamp(pref, min, max), Mathf.Max(min, TargetDistance));
         }
 
-        private void SetFiringPoint(Vector3 point, bool valid, bool keepAim = false)
+        private void SetFiringPoint(Vector3 point, bool valid)
         {
             bool moved = !hasFiringPoint || Flat(point - firingPoint).magnitude > Profile.firingPointTolerance;
             bool hadPoint = hasFiringPoint;
@@ -785,7 +785,6 @@ namespace Combat.AI
             hasFiringPoint = true;
             firingPointValid = valid;
             if (!moved) return;
-            if (ranged != null && !keepAim) ranged.ResetAim();
             if (!valid) Raise(EnemyDecision.Advancing);
             else if (hadPoint) Raise(EnemyDecision.Repositioning);
             Replan();
@@ -808,7 +807,7 @@ namespace Combat.AI
             return hasFiringPoint && perception.HasTarget;
         }
 
-        public bool AcquireRangedToken() => AttackTokens.TryAcquire(perception.Target, this, AttackKind.Ranged);
+        public bool AcquireRangedToken() => AttackTokens.TryAcquire(perception.Target, this, AttackKind.Ranged, HasClearShot);
 
         // ---- squad ----
 

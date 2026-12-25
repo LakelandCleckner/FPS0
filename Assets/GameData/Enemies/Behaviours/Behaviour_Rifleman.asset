@@ -65,8 +65,8 @@ MonoBehaviour:
   coverHoldMax: 15
   hideMin: 0.8
   hideMax: 2
-  peekBursts: 1
-  peekMaxTime: 3
+  peekBursts: 2
+  peekMaxTime: 4
   aimErrorPerTargetSpeed: 0.6
   burstSeparationJitter: 0
   flinchDamageFraction: 0.1

@@ -16,9 +16,38 @@ namespace Combat.AI
         {
             public int Budget;
             public readonly HashSet<object> Holders = new HashSet<object>();
+            // Everyone who asked and got none, and when each last had one
+            public readonly Dictionary<object, Ask> Waiting = new Dictionary<object, Ask>();
+            public readonly Dictionary<object, float> LastHeld = new Dictionary<object, float>();
+
+            public void Return(object holder)
+            {
+                if (Holders.Remove(holder)) LastHeld[holder] = Time.time;
+            }
+
+            public void Forget(object holder)
+            {
+                Holders.Remove(holder);
+                Waiting.Remove(holder);
+                LastHeld.Remove(holder);
+            }
+        }
+
+        private struct Ask
+        {
+            public float At;
+            public float Rank;   // lowest goes first
         }
 
         private static readonly Dictionary<(Transform, AttackKind), Pool> pools = new Dictionary<(Transform, AttackKind), Pool>();
+
+        // Asks older than this no longer count as waiting (s)
+        private const float AskLife = 0.3f;
+        // How much later in line an enemy without a clear shot stands (s)
+        private const float NoShotDelay = 2f;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => pools.Clear();
 
         // Negative = unlimited
         public static void SetBudget(Transform target, AttackKind kind, int budget)
@@ -32,25 +61,43 @@ namespace Combat.AI
         public static bool Holds(Transform target, object holder, AttackKind kind)
             => target != null && pools.TryGetValue((target, kind), out var p) && p.Holders.Contains(holder);
 
-        public static bool TryAcquire(Transform target, object holder, AttackKind kind)
+        // With a limit, whoever has gone longest without a token goes first; a clear shot counts in its favour.
+        public static bool TryAcquire(Transform target, object holder, AttackKind kind, bool clearShot = true)
         {
             if (target == null || holder == null) return false;
             var p = Get(target, kind);
             if (p.Holders.Contains(holder)) return true;
-            if (p.Budget != Unlimited && p.Holders.Count >= p.Budget) return false;
+            if (p.Budget != Unlimited && !MyTurn(p, holder, clearShot)) return false;
+            p.Waiting.Remove(holder);
             p.Holders.Add(holder);
+            return true;
+        }
+
+        // A token is free and nobody ahead in line wants it
+        private static bool MyTurn(Pool p, object holder, bool clearShot)
+        {
+            float now = Time.time;
+            p.LastHeld.TryGetValue(holder, out float rank);
+            if (!clearShot) rank += NoShotDelay;
+            p.Waiting[holder] = new Ask { At = now, Rank = rank };
+
+            int free = p.Budget - p.Holders.Count;
+            if (free <= 0) return false;
+            int ahead = 0;
+            foreach (var kv in p.Waiting)
+                if (kv.Key != holder && now - kv.Value.At <= AskLife && kv.Value.Rank < rank && ++ahead >= free) return false;
             return true;
         }
 
         public static void Release(Transform target, object holder, AttackKind kind)
         {
-            if (target != null && pools.TryGetValue((target, kind), out var p)) p.Holders.Remove(holder);
+            if (target != null && pools.TryGetValue((target, kind), out var p)) p.Return(holder);
         }
 
         // Drops every token this holder has, on any target and kind.
         public static void ReleaseAll(object holder)
         {
-            foreach (var p in pools.Values) p.Holders.Remove(holder);
+            foreach (var p in pools.Values) p.Forget(holder);
         }
 
         public static int InUse(Transform target, AttackKind kind)

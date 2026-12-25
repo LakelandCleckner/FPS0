@@ -52,8 +52,10 @@ namespace Combat.Enemies
         [SerializeField] private float targetAimHeight = 1.2f;
         [Tooltip("Max angle between facing and the target before a burst may start (deg).")]
         [SerializeField] private float maxStartAngle = 25f;
-        [Tooltip("Seconds out of sight before the aim settle starts over.")]
+        [Tooltip("Seconds hidden or with the gun down before the aim starts to slip.")]
         [SerializeField] private float settleLossTime = 0.5f;
+        [Tooltip("How fast the aim slips then: 0.25 = a second of settling lost every four seconds.")]
+        [SerializeField, Min(0f)] private float settleLossRate = 0.25f;
 
         [Header("Animator")]
         [SerializeField] private string aimingBool = "Aiming";
@@ -115,6 +117,7 @@ namespace Combat.Enemies
         private readonly List<IHitEffect> effects = new List<IHitEffect>(2);
 
         private float settle;
+        private float lastSettled = float.NegativeInfinity;
         private float lastVisibleTime = float.NegativeInfinity;
         private bool wasVisible;
         private float targetDelayUntil;
@@ -185,6 +188,7 @@ namespace Combat.Enemies
             CurrentPhase = Phase.Lowered;
             Rounds = MagazineSize;
             settle = 0f;
+            lastSettled = float.NegativeInfinity;
             wasVisible = false;
             lastVisibleTime = float.NegativeInfinity;
             targetDelayUntil = cooldownUntil = holdFireUntil = staggeredUntil = reloadUntil = nextShotAt = 0f;
@@ -223,7 +227,7 @@ namespace Combat.Enemies
             return true;
         }
 
-        // Moved, staggered or lost the target: accuracy starts over
+        // Dodged or staggered: accuracy starts over
         public void ResetAim() => settle = 0f;
 
         // ---- frame ----
@@ -276,12 +280,14 @@ namespace Combat.Enemies
                 // Fresh sight after a gap: reaction delay before the first shot
                 if (!wasVisible && now - lastVisibleTime > settleLossTime) targetDelayUntil = now + TargetDelay;
                 lastVisibleTime = now;
-                settle += Time.deltaTime;
             }
-            else if (now - lastVisibleTime > settleLossTime)
+            // Settles on the target; ducking back between peeks only loses a little
+            if (visible && Engaged)
             {
-                settle = 0f;
+                settle = Mathf.Min(settle + Time.deltaTime, AimSettleTime);
+                lastSettled = now;
             }
+            else if (now - lastSettled > settleLossTime) settle = Mathf.Max(0f, settle - settleLossRate * Time.deltaTime);
             wasVisible = visible;
         }
 
