@@ -116,6 +116,8 @@ public class SettingsLabWindow : EditorWindow
                     if (EditorGUI.EndChangeCheck()) choice.Index = index;
                     break;
                 }
+                // Changed on the game's own settings screen, which can listen for a key
+                case KeySetting key: EditorGUILayout.LabelField(key.ShownLabel); break;
             }
             using (new EditorGUI.DisabledScope(s.IsDefault))
                 if (GUILayout.Button("Reset", GUILayout.Width(50)))

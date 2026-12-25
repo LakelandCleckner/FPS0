@@ -8,8 +8,6 @@ using UnityEngine.InputSystem.UI;
 [DefaultExecutionOrder(-1000)]
 public class PlayerInputRouter : MonoBehaviour
 {
-    private const string OverridesKey = "input.bindingOverrides";
-
 #if UNITY_EDITOR || STATUS_DEBUG
     private const bool DebugBuild = true;
 #else
@@ -20,6 +18,7 @@ public class PlayerInputRouter : MonoBehaviour
     [SerializeField] private bool debugKeys = true;
 
     private PlayerInputs input;
+    private KeyBinder keys;
     private readonly HashSet<object> uiLocks = new HashSet<object>();
     private readonly HashSet<object> gameplayLocks = new HashSet<object>();
 
@@ -62,7 +61,7 @@ public class PlayerInputRouter : MonoBehaviour
         InputSystem.settings.shortcutKeysConsumeInput = true;
 
         input = new PlayerInputs();
-        LoadBindingOverrides();
+        keys = new KeyBinder(input.asset);
     }
 
     private void OnEnable() => ApplyMode();
@@ -82,6 +81,7 @@ public class PlayerInputRouter : MonoBehaviour
     {
         if (input != null)
         {
+            keys.Dispose();
             input.Disable();
             input.Dispose();
             input = null;
@@ -150,25 +150,5 @@ public class PlayerInputRouter : MonoBehaviour
         var module = FindFirstObjectByType<InputSystemUIInputModule>();
         if (module != null && module.actionsAsset != input.asset)
             module.actionsAsset = input.asset;
-    }
-
-    // ------------------------------------------------------------------ bindings
-
-    public void LoadBindingOverrides()
-    {
-        string json = PlayerPrefs.GetString(OverridesKey, "");
-        if (!string.IsNullOrEmpty(json)) Inputs.asset.LoadBindingOverridesFromJson(json);
-    }
-
-    public void SaveBindingOverrides()
-    {
-        PlayerPrefs.SetString(OverridesKey, Inputs.asset.SaveBindingOverridesAsJson());
-        PlayerPrefs.Save();
-    }
-
-    public void ResetBindingOverrides()
-    {
-        Inputs.asset.RemoveAllBindingOverrides();
-        PlayerPrefs.DeleteKey(OverridesKey);
     }
 }
