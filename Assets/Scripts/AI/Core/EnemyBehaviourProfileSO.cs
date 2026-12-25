@@ -160,6 +160,22 @@ namespace Combat.AI
         [Tooltip("Seconds without sight of the target before the weapon is lowered (raising again plays the wind-up).")]
         public float lowerAfter = 2.5f;
 
+        [Header("Ranged: fire by distance")]
+        [Tooltip("Up to this distance it fires its longest bursts (m).")]
+        public float closeFireRange = 9f;
+        [Tooltip("From this distance on it fires short, aimed bursts (m).")]
+        public float farFireRange = 22f;
+        [Tooltip("Multiplier on burst size up close.")]
+        [Min(0.1f)] public float closeBurstScale = 1.7f;
+        [Tooltip("Multiplier on burst size far away.")]
+        [Min(0.1f)] public float farBurstScale = 0.67f;
+        [Tooltip("Multiplier on the time between bursts up close.")]
+        [Min(0.1f)] public float closePauseScale = 0.75f;
+        [Tooltip("Multiplier on the aim cone far away (lower = more accurate).")]
+        [Range(0.1f, 1f)] public float farAimScale = 0.75f;
+        [Tooltip("How far the aim must settle before a far burst (0-1). Up close it fires at once.")]
+        [Range(0f, 1f)] public float farSettle = 0.25f;
+
         [Header("Dodge")]
         [Tooltip("Quick sidestep when hit, or near announced danger (explosives).")]
         public bool dodge = false;

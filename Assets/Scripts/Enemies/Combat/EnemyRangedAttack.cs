@@ -296,7 +296,7 @@ namespace Combat.Enemies
         {
             float t = SettleProgress;
             jolt *= Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, joltSettle));
-            float cone = Mathf.Lerp(AimError, AimErrorMin, t) + jolt;
+            float cone = Mathf.Lerp(AimError, AimErrorMin, t) * (profile != null ? Mathf.Lerp(1f, profile.farAimScale, FarShare) : 1f) + jolt;
             if (visible && profile != null) cone += perception.TargetVelocity.magnitude * profile.aimErrorPerTargetSpeed;
             else if (CanSuppress(now)) cone += profile.suppressSpread;
             AimCone = cone;
@@ -309,24 +309,31 @@ namespace Combat.Enemies
             return now - lastVisibleTime <= Mathf.Min(profile.suppressTime, profile.lowerAfter) * SuppressScale;
         }
 
+        // 0 up close, 1 far away
+        private float FarShare => profile == null || perception == null ? 0f
+            : Mathf.InverseLerp(profile.closeFireRange, Mathf.Max(profile.closeFireRange + 1f, profile.farFireRange), Flat(perception.BelievedPosition - transform.position).magnitude);
+
         private float SuppressScale => brain != null ? brain.SuppressScale : 1f;
 
         private bool CanStartBurst(float now, bool visible)
         {
             if ((!visible && !CanSuppress(now)) || NeedsReload) return false;
             if (now < targetDelayUntil || now < cooldownUntil || now < holdFireUntil) return false;
-            if (brain != null && !brain.HasRangedToken && !brain.AcquireRangedToken()) return false;
+            // Far shots are aimed first
+            if (visible && profile != null && SettleProgress < profile.farSettle * FarShare) return false;
 
             Vector3 to = perception.BelievedPosition - transform.position;
             to.y = 0f;
             if (to.magnitude > MaxRange) return false;
-            return Vector3.Angle(Flat(transform.forward), to) <= maxStartAngle;
+            if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
+            return brain == null || brain.HasRangedToken || brain.AcquireRangedToken();
         }
 
         private void StartBurst(float now)
         {
             CurrentPhase = Phase.Bursting;
-            burstCount = BurstSize;
+            burstCount = profile == null ? BurstSize
+                : Mathf.Max(1, Mathf.RoundToInt(BurstSize * Mathf.Lerp(profile.closeBurstScale, profile.farBurstScale, FarShare)));
             if (MagazineSize > 0) burstCount = Mathf.Min(burstCount, Rounds);
             shotsLeft = burstCount;
             burstIndex = 0;
@@ -355,7 +362,8 @@ namespace Combat.Enemies
             shotsLeft = 0;
             CurrentPhase = aiming ? Phase.Ready : Phase.Lowered;
             float jitter = profile != null ? profile.burstSeparationJitter : 0f;
-            float sep = BurstSeparation * (1f + (jitter > 0f ? UnityEngine.Random.Range(-jitter, jitter) : 0f));
+            float pause = profile != null ? Mathf.Lerp(profile.closePauseScale, 1f, FarShare) : 1f;
+            float sep = BurstSeparation * pause * (1f + (jitter > 0f ? UnityEngine.Random.Range(-jitter, jitter) : 0f));
             cooldownUntil = Mathf.Max(cooldownUntil, Time.time + sep);
         }
 

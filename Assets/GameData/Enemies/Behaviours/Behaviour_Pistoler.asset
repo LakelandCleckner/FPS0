@@ -84,3 +84,5 @@ MonoBehaviour:
   dodgeCooldown: 2.5
   dodgeDistance: 2.5
   dodgeSpeed: 7.5
+  closeFireRange: 7
+  farFireRange: 16
