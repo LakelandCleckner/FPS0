@@ -98,7 +98,7 @@ namespace Combat.UI
             // A failed run went back to the Hub behind the menu
             if (SceneLoader.Busy) { Close(); return; }
             if (settings.IsOpen) { settings.Tick(); return; }
-            if (input.UI.Cancel.WasPressedThisFrame())
+            if (input.UI.Cancel.WasPressedThisFrame() || input.Menu.Pause.WasPressedThisFrame())
             {
                 if (dialog.IsOpen) dialog.Close();
                 else Close();
@@ -115,6 +115,8 @@ namespace Combat.UI
             IsOpen = true;
             GamePause.Push(owner);
             input.PushUI(owner);
+            // Stays on here, so the pause key also closes this menu
+            input.Menu.Pause.Enable();
             Build();
             MenuParts.Focus(buttons[0]);
         }
@@ -214,7 +216,7 @@ namespace Combat.UI
             var foot = UIKit.Node(body, "Foot");
             UIKit.Anchor(foot, Vector2.zero, new Vector2(1f, 0f), new Vector2(Side, 32f), new Vector2(-Side, 68f));
             UIKit.HStack(foot, 34f);
-            MenuParts.Hint(foot, s, MenuParts.KeyName(input.UI.Cancel, "Escape"), "Resume");
+            MenuParts.Hint(foot, s, KeyNames.Of(input.UI.Cancel, "Escape"), "Resume");
         }
 
         private void Button(Transform parent, string label, string note, Action<UITile> onClick)

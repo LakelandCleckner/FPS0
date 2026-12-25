@@ -1,7 +1,6 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Combat.UI
@@ -13,13 +12,6 @@ namespace Combat.UI
         public const float ButtonSize = 32f;
         public const float TextSize = 21f;
         public const float SmallSize = 18f;
-
-        // The keyboard key's name for an action, or the fallback.
-        public static string KeyName(InputAction action, string fallback)
-        {
-            string k = action != null && action.bindings.Count > 0 ? action.GetBindingDisplayString(0) : "";
-            return string.IsNullOrEmpty(k) ? fallback : k;
-        }
 
         // Key cap with what it does.
         public static void Hint(Transform parent, UIStyleSO s, string key, string action)

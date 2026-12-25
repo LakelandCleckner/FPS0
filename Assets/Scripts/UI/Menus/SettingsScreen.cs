@@ -24,8 +24,9 @@ namespace Combat.UI
 
         private RectTransform root;
         private CanvasGroup page;
-        private RectTransform rowsArea, help;
+        private RectTransform rowsArea, help, hints;
         private readonly MenuDialog dialog = new MenuDialog();
+        private readonly KeyListener listener = new KeyListener();
         private readonly List<SettingRow> rows = new List<SettingRow>();
         private readonly List<UITile> tabTiles = new List<UITile>();
         private readonly List<TMP_Text> tabTexts = new List<TMP_Text>();
@@ -58,12 +59,15 @@ namespace Combat.UI
             if (Array.IndexOf(tabs, tab) < 0) tab = tabs[0];
             Build(parent);
             Fill();
+            foreach (var k in GameSettings.Keys) k.Changed += KeyChanged;
             MenuParts.Focus(rows[0]);
         }
 
         public void Close()
         {
             if (!IsOpen) return;
+            foreach (var k in GameSettings.Keys) k.Changed -= KeyChanged;
+            listener.Close();
             dialog.Close();
             MenuParts.ClearFocus();
             rows.Clear();
@@ -81,6 +85,7 @@ namespace Combat.UI
         // The menu that opened it calls this every frame.
         public void Tick()
         {
+            if (listener.IsOpen) { listener.Tick(); return; }
             // A text field may end its own typing before this runs, so the last frame counts too
             bool typing = Typing;
             bool keysTaken = typing || wasTyping;
@@ -177,6 +182,7 @@ namespace Combat.UI
                 }
                 var row = SettingRow.Make(list, style, s);
                 row.HoverChanged += (t, on) => { if (on) Pick((SettingRow)t); };
+                row.KeyPicked += (r, slot) => listener.Open(root, page, r, slot);
                 rows.Add(row);
             }
             if (rows.Count == 0)
@@ -224,7 +230,8 @@ namespace Combat.UI
         {
             Clear(help);
             UIKit.Text(help, "Name", style, s.Name, 30f, style.text, wrap: true, role: TextRole.Title);
-            UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
+            if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
+            if (s is KeySetting key) KeyHelp(key);
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
             MenuParts.StatRow(help, style, "Default", s.DefaultLabel);
             if (s is NumberSetting n) MenuParts.StatRow(help, style, "Range", n.RangeLabel);
@@ -232,6 +239,35 @@ namespace Combat.UI
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
             UIKit.Text(help, "Choices", style, "Choices", MenuParts.SmallSize, style.textMuted);
             foreach (var label in c.Labels) UIKit.Text(help, "Choice_" + label, style, label, MenuParts.TextSize, style.text);
+        }
+
+        private void KeyHelp(KeySetting key)
+        {
+            UIKit.Text(help, "HowTo", style, "Pick a box, then press the new key or mouse button. The second box is for a spare key. Delete or a right click clears a box, and Escape cancels.",
+                       MenuParts.TextSize, style.textMuted, wrap: true);
+            for (int slot = 0; slot < KeySetting.Slots; slot++)
+            {
+                string path = key.ShownValue[slot];
+                var others = key.AlsoUsedBy(path);
+                if (others.Count > 0)
+                    UIKit.Text(help, "Clash_" + slot, style, $"{KeyNames.Of(path)} is also used for: {string.Join(", ", others)}.", MenuParts.TextSize, style.negative, wrap: true);
+            }
+        }
+
+        private void KeyChanged()
+        {
+            FillHints();
+            if (picked != null && picked.Setting is KeySetting) ShowHelp(picked.Setting);
+        }
+
+        private void FillHints()
+        {
+            Clear(hints);
+            var ui = input.UI;
+            MenuParts.Hint(hints, style, KeyNames.Of(ui.PrevTab, "Q") + " / " + KeyNames.Of(ui.NextTab, "E"), "Tabs");
+            MenuParts.Hint(hints, style, KeyNames.Of(ui.Delete, "X"), "Reset setting");
+            MenuParts.Hint(hints, style, KeyNames.Of(ui.Store, "V"), "Only what I changed");
+            MenuParts.Hint(hints, style, KeyNames.Of(ui.Cancel, "Escape"), "Back");
         }
 
         // ------------------------------------------------------------------ building
@@ -284,11 +320,9 @@ namespace Combat.UI
             var foot = UIKit.Node(body, "Foot");
             UIKit.Anchor(foot, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, FooterHeight));
             UIKit.HStack(foot, 26f);
-            var ui = input.UI;
-            MenuParts.Hint(foot, s, MenuParts.KeyName(ui.PrevTab, "Q") + " / " + MenuParts.KeyName(ui.NextTab, "E"), "Tabs");
-            MenuParts.Hint(foot, s, MenuParts.KeyName(ui.Delete, "X"), "Reset setting");
-            MenuParts.Hint(foot, s, MenuParts.KeyName(ui.Store, "V"), "Only what I changed");
-            MenuParts.Hint(foot, s, MenuParts.KeyName(ui.Cancel, "Escape"), "Back");
+            hints = UIKit.Node(foot, "Hints");
+            UIKit.HStack(hints, 26f);
+            FillHints();
             UIKit.Spacer(foot);
             resetTile = MenuParts.Button(foot, s, "Reset this tab", false);
             resetTile.LeftClick += AskReset;
