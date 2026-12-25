@@ -18,7 +18,7 @@ namespace Combat.Saving
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "Saves");
         public static string PathOf(int slot) => Path.Combine(Folder, $"slot_{slot}.json");
-        public static string BackupOf(int slot) => PathOf(slot) + ".bak";
+        public static string BackupOf(int slot) => SafeFile.BackupOf(PathOf(slot));
 
         // The slot the game loads and saves; remembered between sessions.
         public static int ActiveSlot
@@ -94,22 +94,9 @@ namespace Combat.Saving
 
         private static bool WriteTo(int slot, string path, string backup, SaveData data)
         {
-            string temp = path + ".tmp";
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
-                if (File.Exists(path))
-                {
-                    try { File.Replace(temp, path, backup); }
-                    catch (PlatformNotSupportedException)
-                    {
-                        File.Copy(path, backup, true);
-                        File.Delete(path);
-                        File.Move(temp, path);
-                    }
-                }
-                else File.Move(temp, path);
+                SafeFile.Write(path, backup, JsonUtility.ToJson(data, true));
                 return true;
             }
             catch (Exception e)
@@ -165,7 +152,7 @@ namespace Combat.Saving
         public static void Delete(int slot)
         {
             WaitForWrite();
-            foreach (var p in new[] { PathOf(slot), BackupOf(slot), PathOf(slot) + ".tmp" })
+            foreach (var p in new[] { PathOf(slot), BackupOf(slot), SafeFile.TempOf(PathOf(slot)) })
                 if (File.Exists(p)) File.Delete(p);
         }
     }
