@@ -33,7 +33,7 @@ MonoBehaviour:
   firingPointTolerance: 1.25
   allySpacing: 2.5
   fireWeights:
-    range: 1
+    range: 1.5
     travel: 0.4
     allySpacing: 1
     nearCover: 0.4
@@ -70,6 +70,13 @@ MonoBehaviour:
   suppressTime: 1.5
   suppressSpread: 3
   useCover: 1
+  coverWeights:
+    range: 1.5
+    travel: 0.6
+    allySpacing: 1
+    nearCover: 0
+    exposure: 0.3
+    keepCurrent: 0.8
   coverHoldMin: 5
   coverHoldMax: 10
   hideMin: 0.6

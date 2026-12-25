@@ -109,6 +109,9 @@ namespace Combat.AI
         private int backUps;
         private float nextBackUp;
 
+        private const float LookAheadTime = 1.5f;
+        private const float LookAheadMax = 6f;
+
         private readonly DecisionRecord[] recent = new DecisionRecord[RecentSize];
         private int recentCount;
         private int recentHead;
@@ -523,6 +526,15 @@ namespace Combat.AI
             EvaluateFiringPoint();
         }
 
+        // Where the target will be shortly if it keeps going, stopping at walls and ledges
+        private Vector3 ThreatNext(Vector3 threat)
+        {
+            Vector3 ahead = Vector3.ClampMagnitude(perception.TargetVelocity * LookAheadTime, LookAheadMax);
+            if (ahead.sqrMagnitude < 1f || !NavMesh.SamplePosition(threat, out var on, 2f, NavMesh.AllAreas)) return threat;
+            NavMesh.Raycast(on.position, on.position + ahead, out var stop, NavMesh.AllAreas);
+            return stop.position;
+        }
+
         // On the way in: stop at the first clear shot instead of running on to the chosen spot
         private void StopForClearShot(float now)
         {
@@ -635,6 +647,7 @@ namespace Combat.AI
                 Self = transform,
                 From = transform.position,
                 Threat = threat,
+                ThreatNext = ThreatNext(threat),
                 ThreatViewForward = cam != null ? cam.transform.forward : transform.position - threat,
                 MinRange = min,
                 MaxRange = max,
@@ -712,6 +725,7 @@ namespace Combat.AI
                 Self = transform,
                 From = transform.position,
                 Threat = threat,
+                ThreatNext = ThreatNext(threat),
                 ThreatViewForward = cam != null ? cam.transform.forward : transform.position - threat,
                 MinRange = min,
                 MaxRange = max,

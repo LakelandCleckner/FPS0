@@ -20,6 +20,8 @@ namespace Combat.AI
         public Transform Self;
         public Vector3 From;
         public Vector3 Threat;
+        // Where the target is heading
+        public Vector3 ThreatNext;
         public Vector3 ThreatViewForward;
         public float MinRange;
         public float PreferredRange;
@@ -60,6 +62,8 @@ namespace Combat.AI
 
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
+        private static readonly CoverSpot[] finalSpots = new CoverSpot[PositionScorer.Finalists];
+        private static readonly float[] finalScores = new float[PositionScorer.Finalists];
         private static int geometryMask = -1;
 
         private static int GeometryMask
@@ -113,14 +117,24 @@ namespace Combat.AI
             best = default;
             GatherEdges(q);
 
-            float bestScore = float.NegativeInfinity;
-            bool found = false;
+            int finalists = 0;
             for (int i = 0; i < candidates.Count; i++)
             {
-                if (!Evaluate(q, candidates[i], out var spot, out float score) || score <= bestScore) continue;
+                if (!Evaluate(q, candidates[i], out var spot, out float score)) continue;
+                int at = PositionScorer.Place(finalScores, ref finalists, score);
+                if (at < 0) continue;
+                for (int m = finalists - 1; m > at; m--) finalSpots[m] = finalSpots[m - 1];
+                finalSpots[at] = spot;
+            }
+
+            float bestScore = float.NegativeInfinity;
+            bool found = finalists > 0;
+            for (int i = 0; i < finalists; i++)
+            {
+                float score = finalScores[i] + PositionScorer.CloserLook(finalSpots[i].Peek, q.Threat, q.ThreatNext, q.Self, SizeOf(q));
+                if (score <= bestScore) continue;
                 bestScore = score;
-                best = spot;
-                found = true;
+                best = finalSpots[i];
             }
 
             if (found) reserved[q.Owner] = best.Point;

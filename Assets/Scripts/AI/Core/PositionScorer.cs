@@ -77,6 +77,8 @@ namespace Combat.AI
         public Transform Self;
         public Vector3 From;
         public Vector3 Threat;
+        // Where the target is heading
+        public Vector3 ThreatNext;
         public Vector3 ThreatViewForward;
         public float MinRange;
         public float PreferredRange;
@@ -117,10 +119,18 @@ namespace Combat.AI
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
 
-        // An ally in the line of fire
+        // The best few get a closer look: sight of where the target is heading, cover beside them, allies in the line of fire
+        public const int Finalists = 6;
+        private const float ForesightWeight = 0.4f;
+        private const float CoverBesideWeight = 0.35f;
+        private const float AllyLineWeight = 0.6f;
+        private const float CoverBesideStep = 1.5f;
+        private const float CrouchHeight = 0.9f;
         private const float AllyLineReach = 8f;
         private const float AllyLineWidth = 0.5f;
         private const float AllyHeight = 1.9f;
+        private static readonly Vector3[] finalPoints = new Vector3[Finalists];
+        private static readonly float[] finalScores = new float[Finalists];
         private static int frame = -1;
         private static int evaluations;
         private static int geometryMask = -1;
@@ -189,22 +199,69 @@ namespace Combat.AI
             record?.Clear();
             Gather(q);
 
-            float bestScore = float.NegativeInfinity;
-            bool found = false;
+            int finalists = 0;
             for (int i = 0; i < candidates.Count; i++)
             {
                 Vector3 p = candidates[i];
                 bool ok = Score(q, p, out float score);
                 record?.Add(new ScoredPoint { Position = p, Score = score, Rejected = !ok });
-                if (!ok || score <= bestScore) continue;
+                if (!ok) continue;
+                int at = Place(finalScores, ref finalists, score);
+                if (at < 0) continue;
+                for (int m = finalists - 1; m > at; m--) finalPoints[m] = finalPoints[m - 1];
+                finalPoints[at] = p;
+            }
+
+            float bestScore = float.NegativeInfinity;
+            bool found = finalists > 0;
+            for (int i = 0; i < finalists; i++)
+            {
+                Vector3 p = finalPoints[i];
+                float size = q.Size > 0f ? q.Size : 1f;
+                float score = finalScores[i] + CloserLook(p, q.Threat, q.ThreatNext, q.Self, size);
+                if (CoverBeside(p, q.Threat, size)) score += CoverBesideWeight;
+                if (score <= bestScore) continue;
                 bestScore = score;
                 best = p;
-                found = true;
             }
 
             if (found) reserved[q.Owner] = best;
             else reserved.Remove(q.Owner);
             return found;
+        }
+
+        // Puts a score in its place in the best few, highest first; -1 when it doesn't make it
+        public static int Place(float[] scores, ref int count, float score)
+        {
+            int at = count;
+            while (at > 0 && scores[at - 1] < score) at--;
+            if (at >= scores.Length) return -1;
+            if (count < scores.Length) count++;
+            for (int m = count - 1; m > at; m--) scores[m] = scores[m - 1];
+            scores[at] = score;
+            return at;
+        }
+
+        // Extra score for a spot to shoot from: it also sees where the target is heading, and no ally stands in the way
+        public static float CloserLook(Vector3 p, Vector3 threat, Vector3 next, Transform self, float size)
+        {
+            float score = 0f;
+            if (Flat(next - threat).sqrMagnitude > 1f && HasLineOfSight(p, next, size)) score += ForesightWeight;
+            if (AllyInLine(p + Vector3.up * EyeHeight * size, threat + Vector3.up * TargetHeight, self)) score -= AllyLineWeight;
+            return score;
+        }
+
+        // A step to either side is hidden from the target, at least crouched
+        private static bool CoverBeside(Vector3 p, Vector3 threat, float size)
+        {
+            Vector3 to = Flat(threat - p);
+            if (to.sqrMagnitude < 0.01f) return false;
+            Vector3 side = Vector3.Cross(Vector3.up, to.normalized) * CoverBesideStep;
+            Vector3 crouched = p + Vector3.up * CrouchHeight * size;
+            Vector3 eye = CoverFinder.EyeOf(threat);
+            RaysThisFrame += 2;
+            return Physics.Linecast(eye, crouched + side, GeometryMask, QueryTriggerInteraction.Ignore)
+                   || Physics.Linecast(eye, crouched - side, GeometryMask, QueryTriggerInteraction.Ignore);
         }
 
         // Another enemy stands in the first few metres of this shot
