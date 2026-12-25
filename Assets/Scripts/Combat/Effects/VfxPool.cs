@@ -32,9 +32,18 @@ namespace Combat.Effects
             Quitting = false;
             Application.quitting -= OnQuitting;
             Application.quitting += OnQuitting;
+            GameSettings.ParticleAmount.Changed -= ShowParticleAmount;
+            GameSettings.ParticleAmount.Changed += ShowParticleAmount;
         }
 
         private static void OnQuitting() => Quitting = true;
+
+        // Effects already playing, like shield shells; the free ones catch up when they are next used
+        private static void ShowParticleAmount()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var inst in Object.FindObjectsByType<VfxInstance>(FindObjectsSortMode.None)) inst.ShowParticleAmount();
+        }
 
         // lifetime 0 = stays until Release. tint alpha 0 = leave the prefab's colours. colorize = also tint white parts.
         public static GameObject Spawn(GameObject prefab, Vector3 position, Quaternion rotation, Transform parent,

@@ -304,7 +304,8 @@ namespace Combat.Enemies
             if (burst == null) burst = CreateBurst();
             Vector3 centre = ShellCentre();
             Color c = def.Color;
-            for (int i = 0; i < BurstCount; i++)
+            float count = ParticleAmount.Of(BurstCount);
+            for (int i = 0; i < count; i++)
             {
                 Vector3 at = shell.transform.TransformPoint(Surface(Random.onUnitSphere));
                 var e = new ParticleSystem.EmitParams

@@ -50,7 +50,7 @@ namespace Combat.Effects
             float s = Mathf.Max(0.01f, size);
             main.startSize = new ParticleSystem.MinMaxCurve(lo * s, hi * s);
             var em = ps.emission;
-            em.rateOverDistance = BaseRate(style) * Mathf.Max(0f, density);
+            em.rateOverDistance = BaseRate(style) * Mathf.Max(0f, density) * ParticleAmount.Share;
 
             ps.gameObject.SetActive(true);
             ps.Clear(true);

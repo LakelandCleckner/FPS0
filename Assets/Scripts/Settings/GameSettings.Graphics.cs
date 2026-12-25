@@ -14,6 +14,7 @@ public static partial class GameSettings
     public enum ShadowStepCount { One, Two, Four }
     public enum ShadowEdgeKind { Hard, Low, Medium, High }
     public enum CornerShadingLevel { Off, Low, Medium, High }
+    public enum StatusEffectDetail { Low, Medium, High }
 
     public const string DisplayGroup = "Display";
 
@@ -75,7 +76,9 @@ public static partial class GameSettings
             PresetSetting.Of(ShadowEdges, ShadowEdgeKind.Hard, ShadowEdgeKind.Low, ShadowEdgeKind.Low, ShadowEdgeKind.High),
             PresetSetting.Of(CornerShading, CornerShadingLevel.Off, CornerShadingLevel.Medium, CornerShadingLevel.High, CornerShadingLevel.High),
             PresetSetting.Of(BodiesKept, 15f, 30f, 50f, 75f),
-        }, "Sets the quality, shadow and body settings below. Changing one of them turns this to Custom. Matters of taste, such as glow and motion blur, stay as you set them.");
+            PresetSetting.Of(ParticleAmount, 50f, 75f, 100f, 100f),
+            PresetSetting.Of(EnemyStatusEffects, StatusEffectDetail.Low, StatusEffectDetail.Medium, StatusEffectDetail.High, StatusEffectDetail.High),
+        }, "Sets the quality, shadow, body and particle settings below. Changing one of them turns this to Custom. Matters of taste, such as glow and motion blur, stay as you set them.");
 
     public static readonly NumberSetting RenderScale = new NumberSetting("graphics.render_scale", SettingsTab.Graphics, "Quality",
         "Render scale", 100f, 50f, 200f, 5f, " %", "Draws the game smaller or larger than the screen, then fits it. Lower is faster, higher is smoother. Menus stay sharp.");
@@ -127,6 +130,12 @@ public static partial class GameSettings
 
     public static readonly NumberSetting BodiesKept = new NumberSetting("graphics.bodies_kept", SettingsTab.Graphics, "Effects and bodies",
         "Bodies kept on the ground", 50f, 5f, 100f, 5f, "", "Past this number the oldest body sinks away.");
+
+    public static readonly NumberSetting ParticleAmount = new NumberSetting("graphics.particle_amount", SettingsTab.Graphics, "Effects and bodies",
+        "Particle amount", 100f, 25f, 100f, 5f, " %", "Sparks, smoke, drops and debris. Flashes and shockwaves always show in full, so you can still see where a blast is and how far it reaches.");
+
+    public static readonly ChoiceSetting<StatusEffectDetail> EnemyStatusEffects = new ChoiceSetting<StatusEffectDetail>("graphics.enemy_status_effects", SettingsTab.Graphics, "Effects and bodies",
+        "Enemy status effects", StatusEffectDetail.High, new[] { "Low", "Medium", "High" }, "How many statuses, such as burning or poisoned, cover an enemy's body at once: 1, 2 or 3, strongest first. Lower also thins the particles around it, but every status keeps some.");
 
     public static readonly SwitchSetting Tracers = new SwitchSetting("graphics.tracers", SettingsTab.Graphics, "Effects and bodies",
         "Tracers and trails", true, "The lines and element trails behind shots, yours and the enemies'. Bullets and hits still show.");

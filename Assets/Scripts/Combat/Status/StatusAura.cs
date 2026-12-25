@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Effects;
 
 namespace Combat.Status
 {
@@ -25,6 +26,10 @@ namespace Combat.Status
 
         private ParticleSystem[] systems;
         private float[] baseRates;
+        private float[] lifetimes;
+        // Each system's rate for the stacks and the particle settings, before fading
+        private float[] rates;
+        private float amount = 1f;
         private float[] carry;
         private AuraShareCurve[] curves;
         private StatusReceiver receiver;
@@ -40,6 +45,23 @@ namespace Combat.Status
         // Fade-out strength this frame, 1 outside the fade window.
         public float Fade => fade;
 
+        // Share of the particles both settings leave
+        private static float Amount => ParticleAmount.Share * DetailShare;
+
+        // Less than 1 below High in the Enemy status effects setting.
+        public static float DetailShare
+        {
+            get
+            {
+                switch (GameSettings.EnemyStatusEffects.Value)
+                {
+                    case GameSettings.StatusEffectDetail.Low: return 0.4f;
+                    case GameSettings.StatusEffectDetail.Medium: return 0.7f;
+                    default: return 1f;
+                }
+            }
+        }
+
         public void Bind(StatusReceiver r, StatusSO s, BodyPoint[] body)
         {
             Capture();
@@ -49,6 +71,7 @@ namespace Combat.Status
             shown = -1;
             share = 1f;
             fade = 1f;
+            amount = Amount;
 
             for (int i = 0; i < systems.Length; i++)
             {
@@ -65,6 +88,7 @@ namespace Combat.Status
         private void Update()
         {
             using var marker = Combat.AI.AIProfiling.StatusVfx.Auto();
+            if (amount != Amount) { amount = Amount; SetRates(share); }
             if (status.auraScalesWithStacks) Refresh();
             if (status.fadeOutTime > 0f && receiver != null)
             {
@@ -85,6 +109,12 @@ namespace Combat.Status
         private void SetRates(float f)
         {
             share = f;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                float full = baseRates[i] * Share(i);
+                // Thinned from what these stacks show, so a few stacks don't thin away to nothing
+                rates[i] = full * ParticleAmount.OfRate(full, lifetimes[i], amount);
+            }
             Apply();
         }
 
@@ -94,7 +124,7 @@ namespace Combat.Status
             {
                 if (points != null && !Own(i)) continue;
                 var em = systems[i].emission;
-                em.rateOverTimeMultiplier = baseRates[i] * Share(i) * fade;
+                em.rateOverTimeMultiplier = rates[i] * fade;
             }
         }
 
@@ -105,7 +135,7 @@ namespace Combat.Status
             for (int i = 0; i < systems.Length; i++)
             {
                 if (Own(i)) continue;
-                carry[i] += baseRates[i] * Share(i) * fade * dt;
+                carry[i] += rates[i] * fade * dt;
                 if (carry[i] < 1f) continue;
 
                 var ps = systems[i];
@@ -137,11 +167,15 @@ namespace Combat.Status
             if (systems != null) return;
             systems = GetComponentsInChildren<ParticleSystem>(true);
             baseRates = new float[systems.Length];
+            lifetimes = new float[systems.Length];
+            rates = new float[systems.Length];
             carry = new float[systems.Length];
+            var instance = GetComponent<VfxInstance>();
             curves = new AuraShareCurve[systems.Length];
             for (int i = 0; i < systems.Length; i++)
             {
-                baseRates[i] = systems[i].emission.rateOverTimeMultiplier;
+                baseRates[i] = instance != null ? instance.FullRate(systems[i]) : systems[i].emission.rateOverTimeMultiplier;
+                lifetimes[i] = ParticleAmount.Lifetime(systems[i]);
                 curves[i] = systems[i].GetComponent<AuraShareCurve>();
             }
         }
