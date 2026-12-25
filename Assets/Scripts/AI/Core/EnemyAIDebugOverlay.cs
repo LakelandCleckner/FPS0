@@ -194,6 +194,9 @@ namespace Combat.AI
                 else if (b.Pinning) sb.Append(" pinning");
             }
 
+            if (b.StaysDown) sb.Append(" shaken");
+            else if (b.FiredUp) sb.Append(" fired up");
+
             var action = b.Agent != null ? b.Agent.ActionState.Action : null;
             var plan = b.Provider != null ? b.Provider.CurrentPlan : null;
             var goal = plan != null ? plan.Goal : null;

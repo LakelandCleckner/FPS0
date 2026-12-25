@@ -249,6 +249,13 @@ namespace Combat.Enemies
             return true;
         }
 
+        // Shaken: stops mid-burst and the aim starts over
+        public void BreakOff()
+        {
+            if (CurrentPhase == Phase.Bursting) EndBurst();
+            ResetAim();
+        }
+
         // Dodged or staggered: accuracy starts over
         public void ResetAim() => settle = 0f;
 
@@ -363,6 +370,7 @@ namespace Combat.Enemies
         private bool CanStartBurst(float now, bool visible)
         {
             if ((!visible && !CanSuppress(now)) || NeedsReload) return false;
+            if (brain != null && brain.StaysDown) return false;
             if (now < targetDelayUntil || now < cooldownUntil || now < holdFireUntil) return false;
             // Far shots are aimed first, except the first burst at a target it just saw
             if (visible && profile != null && !looseBurst && (brain == null || !brain.Opening) && SettleProgress < profile.farSettle * FarShare) return false;

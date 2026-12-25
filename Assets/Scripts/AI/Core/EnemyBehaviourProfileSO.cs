@@ -3,6 +3,9 @@ using Combat.Enemies;
 
 namespace Combat.AI
 {
+    // What a gunner does for a few seconds when its squad leader dies or it gets badly hurt.
+    public enum ShakenReaction { None, RunForCover, DuckAndHold, Push }
+
     // How a rank fights on top of its profile: cover use, range, peek rhythm, strafe, dodge and pace.
     [System.Serializable]
     public struct RankTactics
@@ -23,38 +26,47 @@ namespace Combat.AI
         public float dodgeChanceScale;
         [Tooltip("Multiplier on walk and run speed.")]
         public float speedScale;
+        [Tooltip("Gunners, when their leader dies or they get badly hurt. Run For Cover: stops firing and runs to the nearest cover. Duck And Hold: stays down where it is. Push: runs to closer cover, with shorter breaks between bursts.")]
+        public ShakenReaction shakenReaction;
+        [Tooltip("Longest that reaction lasts (s).")]
+        public float shakenTime;
 
         public static RankTactics Neutral => new RankTactics
         {
             coverPreference = 4f, rangeShift = 0f, hideScale = 1f, extraPeekBursts = 0, coverHoldScale = 1f,
-            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f
+            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f,
+            shakenReaction = ShakenReaction.None, shakenTime = 0f
         };
 
         // Takes cover loosely, peeks often
         public static RankTactics Minor => new RankTactics
         {
             coverPreference = 2f, rangeShift = 0f, hideScale = 0.7f, extraPeekBursts = 0, coverHoldScale = 0.7f,
-            strafeIntervalScale = 0.8f, dodgeChanceScale = 1f, speedScale = 1.1f
+            strafeIntervalScale = 0.8f, dodgeChanceScale = 1f, speedScale = 1.1f,
+            shakenReaction = ShakenReaction.RunForCover, shakenTime = 3.5f
         };
 
         // Holds cover, longer peeks
         public static RankTactics Major => new RankTactics
         {
             coverPreference = 5f, rangeShift = 0f, hideScale = 1f, extraPeekBursts = 1, coverHoldScale = 1.3f,
-            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f
+            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f,
+            shakenReaction = ShakenReaction.DuckAndHold, shakenTime = 2f
         };
 
         public static RankTactics Elite => new RankTactics
         {
             coverPreference = 4f, rangeShift = -1f, hideScale = 0.8f, extraPeekBursts = 1, coverHoldScale = 1f,
-            strafeIntervalScale = 0.8f, dodgeChanceScale = 1.5f, speedScale = 1.1f
+            strafeIntervalScale = 0.8f, dodgeChanceScale = 1.5f, speedScale = 1.1f,
+            shakenReaction = ShakenReaction.Push, shakenTime = 5f
         };
 
         // Advances while firing, rarely hides, dodges a lot
         public static RankTactics Miniboss => new RankTactics
         {
             coverPreference = -3f, rangeShift = -4f, hideScale = 0.5f, extraPeekBursts = 2, coverHoldScale = 0.6f,
-            strafeIntervalScale = 0.7f, dodgeChanceScale = 2f, speedScale = 1.15f
+            strafeIntervalScale = 0.7f, dodgeChanceScale = 2f, speedScale = 1.15f,
+            shakenReaction = ShakenReaction.Push, shakenTime = 5f
         };
     }
 
@@ -193,6 +205,12 @@ namespace Combat.AI
         public float dodgeDistance = 2.5f;
         [Tooltip("Dodge speed (m/s).")]
         public float dodgeSpeed = 7f;
+
+        [Header("Ranged: shaken")]
+        [Tooltip("Badly hurt below this share of max health: reacts once the way its rank does (see Rank tactics). 0 = never.")]
+        [Range(0f, 1f)] public float hurtReactionBelow = 0.5f;
+        [Tooltip("Farthest cover it runs to when shaken (m). With none, it gets down where it stands.")]
+        [Min(0f)] public float shakenCoverRadius = 10f;
 
         [Header("Rank tactics")]
         [Tooltip("Adjust tactics by the enemy's rank. Off: every rank fights the same.")]

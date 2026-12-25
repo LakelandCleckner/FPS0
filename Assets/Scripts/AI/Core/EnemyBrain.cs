@@ -14,7 +14,7 @@ namespace Combat.AI
     public enum DefensiveBand { Aggressive, Normal, Defensive }
 
     // Decisions an enemy announces (barks, debug, later squads listen to these).
-    public enum EnemyDecision { Spotted, LostTarget, Engaging, Repositioning, Advancing, Reloading, Flinched, Outranged, TakingCover, Peeking, Suppressing, Dodging, LeaderLost, Pushing }
+    public enum EnemyDecision { Spotted, LostTarget, Engaging, Repositioning, Advancing, Reloading, Flinched, Outranged, TakingCover, Peeking, Suppressing, Dodging, LeaderLost, Pushing, Shaken }
 
     // Binds the GOAP agent type for this enemy's behaviour profile and asks for every goal at once;
     // the planner picks the cheapest one it can reach. Re-plans the moment perception, the shield,
@@ -159,6 +159,19 @@ namespace Combat.AI
         private int pushSide;
         private bool pushPicked;
 
+        // Leader dead or badly hurt: a few seconds of what its rank does then
+        private const float ShakenDelayMin = 0.1f;   // a squad doesn't react to its leader's death in the same frame (s)
+        private const float ShakenDelayMax = 0.5f;
+        private const float ShakenPatience = 3f;     // still busy after this long (reloading, climbing): forget it (s)
+        private const float ShakenCheck = 0.5f;
+        private const float NearestCoverWeight = 4f;
+        private ShakenReaction shaken;
+        private float shakenAt = -1f;                // < 0: no reaction waiting
+        private float shakenUntil;
+        private float nextShakenCheck;
+        private bool shakenCoverPicked;
+        private bool hurtReacted;                    // being hurt shakes it once per life
+
         private readonly DecisionRecord[] recent = new DecisionRecord[RecentSize];
         private int recentCount;
         private int recentHead;
@@ -177,8 +190,14 @@ namespace Combat.AI
         public float SuppressScale => Role == SquadRole.Suppressor || Pinning ? 2f : 1f;
         public bool Pushing => Time.time < pushUntil;
         public bool Pinning => Time.time < pinUntil;
+        // Shaken: running for the nearest cover, holding fire
+        public bool RunningForCover => shaken == ShakenReaction.RunForCover;
+        // Shaken: holds fire and doesn't show itself
+        public bool StaysDown => RunningForCover || shaken == ShakenReaction.DuckAndHold;
+        // Shaken, but goes at the target instead
+        public bool FiredUp => shaken == ShakenReaction.Push;
         // Pinning: shorter breaks between bursts, less time hidden and one more burst per peek
-        public float BurstPauseScale => Pinning ? 0.7f : 1f;
+        public float BurstPauseScale => Pinning || FiredUp ? 0.7f : 1f;
         public float HideScale => Tactics.hideScale * (Pinning ? 0.5f : 1f);
         public int ExtraPeekBursts => Tactics.extraPeekBursts + (Pinning ? 1 : 0);
         private const float LeaderRangeShift = -2f;
@@ -378,6 +397,8 @@ namespace Combat.AI
             anglePicked = holdsAngle = watchTried = false;
             holdAngleUntil = nextWatch = 0f;
             EndTeamOrder();
+            EndShaken();
+            hurtReacted = false;
             recentCount = 0;
             recentHead = 0;
             ReleaseToken();
@@ -554,6 +575,7 @@ namespace Combat.AI
                 anglePicked = holdsAngle = hasOpened = false;
                 openingUntil = -1f;
                 EndApproach();
+                EndShaken();
                 if (perception.Watching) perception.StopWatching();
                 return;
             }
@@ -568,6 +590,7 @@ namespace Combat.AI
             float now = Time.time;
             if (TargetDistance > Profile.rangedMinRange + BackUpReset) backUps = 0;
             if (Squad != null) Squad.UpdateTeamwork(now);
+            if (UpdateShaken(now)) return;
             StopForClearShot(now);
             UpdateWatch(now);
 
@@ -735,6 +758,85 @@ namespace Combat.AI
             for (int i = 0; i < members.Count; i++)
                 if (members[i] != this && members[i].ranged != null && members[i].ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return true;
             return false;
+        }
+
+        // ---- shaken ----
+
+        private void Shake(float delay)
+        {
+            if (!IsRangedProfile || Tactics.shakenReaction == ShakenReaction.None || shaken != ShakenReaction.None || shakenAt >= 0f) return;
+            shakenAt = Time.time + delay;
+        }
+
+        // True while it stays down: nothing else moves it then
+        private bool UpdateShaken(float now)
+        {
+            if (shaken == ShakenReaction.None)
+            {
+                if (shakenAt < 0f || now < shakenAt) return false;
+                if (now > shakenAt + ShakenPatience) { shakenAt = -1f; return false; }
+                if (NeedsReload || ranged.IsReloading || mover.Traversing || mover.Stunned || mover.Dodging) return false;
+                // On its way in and out of sight: nothing to run from
+                if (approaching && !perception.TargetVisible) { shakenAt = -1f; return false; }
+                StartShaken(now);
+            }
+            if (now >= shakenUntil) { EndShaken(); return false; }
+            if (!StaysDown) return false;
+
+            if (!shakenCoverPicked)
+            {
+                if (!PositionScorer.TryBeginEvaluation()) return true;
+                shakenCoverPicked = true;
+                EvaluateCombatCover(now);
+                if (!hasCombatCover) HoldHere(now);
+            }
+
+            if (now < nextShakenCheck) return true;
+            nextShakenCheck = now + ShakenCheck;
+            // Flanked behind its cover, or the target walked right up to it: fight back
+            bool caught = hasCombatCover
+                ? InCover && !CoverFinder.Hides(combatCover, perception.BelievedPosition, SizeScale)
+                : insideMinRange && perception.TargetVisible;
+            if (!caught) return true;
+            EndShaken();
+            return false;
+        }
+
+        private void StartShaken(float now)
+        {
+            bool canPush = CanPush;
+            shaken = Tactics.shakenReaction;
+            shakenAt = -1f;
+            shakenUntil = now + Tactics.shakenTime;
+            nextShakenCheck = now + ShakenCheck;
+            Raise(EnemyDecision.Shaken);
+            if (FiredUp)
+            {
+                if (canPush) OrderPush(Tactics.shakenTime);
+                return;
+            }
+
+            EndTeamOrder();
+            if (approaching)
+            {
+                EndApproach();
+                ClearFiringPoint();
+            }
+            stoppedForShot = hasOpened = true;
+            openingUntil = -1f;
+            ranged.BreakOff();
+            // Ducking: on to its cover if it has some, else down right here
+            shakenCoverPicked = !RunningForCover || InCover;
+            if (!RunningForCover && !hasCombatCover) HoldHere(now);
+            Replan();
+        }
+
+        private void EndShaken()
+        {
+            // Got down in the open: look for cover straight away
+            if (StaysDown && !hasCombatCover) nextCombatCoverCheck = 0f;
+            shaken = ShakenReaction.None;
+            shakenAt = -1f;
         }
 
         // Out of sight: works out where the target should come out, and who waits for it there
@@ -909,8 +1011,11 @@ namespace Combat.AI
             var p = Profile;
             var cam = Camera.main;
             Vector3 threat = perception.BelievedPosition;
-            float min = NewPointMin(MaxCloseInCover);
+            float min = NewPointMin(RunningForCover ? MaxCloseIn : MaxCloseInCover);
             float max = NewPointRange(min);
+            // Running for its life: the nearest cover will do
+            var weights = p.coverWeights;
+            if (RunningForCover) { weights.travel = NearestCoverWeight; weights.range = 0f; }
 
             var q = new CoverQuery
             {
@@ -923,13 +1028,13 @@ namespace Combat.AI
                 MinRange = min,
                 MaxRange = max,
                 PreferredRange = PreferredRange(min, max),
-                SearchRadius = p.firingPointSearchRadius,
+                SearchRadius = RunningForCover ? p.shakenCoverRadius : p.firingPointSearchRadius,
                 AllySpacing = p.allySpacing,
-                Weights = p.coverWeights,
-                HasCurrent = hasCombatCover && !Pushing,
+                Weights = weights,
+                HasCurrent = hasCombatCover && !Pushing && !RunningForCover,
                 Current = combatCover.Point,
-                FlankDir = FlankDirection(threat),
-                Leash = SquadLeash,
+                FlankDir = RunningForCover ? Vector3.zero : FlankDirection(threat),
+                Leash = RunningForCover ? default : SquadLeash,
                 HasZone = HasCombatZone,
                 Zone = CombatZone,
                 Size = SizeScale
@@ -1070,15 +1175,16 @@ namespace Combat.AI
             else ClearFiringPoint();
         }
 
-        // Nearest a new spot may be to the target: with a clear shot it doesn't walk in, unless its squad covers a push
+        // Nearest a new spot may be to the target: with a clear shot or shaken it doesn't walk in, unless its squad covers a push
         private float NewPointMin(float closeIn)
-            => HasClearShot && !Pushing ? Mathf.Max(Profile.rangedMinRange, Mathf.Min(TargetDistance, NewPointLimit) - closeIn) : Profile.rangedMinRange;
+            => (HasClearShot || RunningForCover) && !Pushing ? Mathf.Max(Profile.rangedMinRange, Mathf.Min(TargetDistance, NewPointLimit) - closeIn) : Profile.rangedMinRange;
 
         // Farthest a new spot may be from the target: in the gun's reach, and never a long way back from where we are
         private float NewPointRange(float min)
             => Mathf.Clamp(TargetDistance + FallBack, min + 1f, Mathf.Max(min + 1f, NewPointLimit));
 
-        private float NewPointLimit => (farFight ? GunReach : ranged.MaxRange) * NewPointReach;
+        // Running for its life, it takes cover at any range
+        private float NewPointLimit => RunningForCover ? float.MaxValue : (farFight ? GunReach : ranged.MaxRange) * NewPointReach;
 
         // Aggressive leans toward the min range, Defensive toward the max. Already closer: content with where it is
         private float PreferredRange(float min, float max)
@@ -1157,18 +1263,19 @@ namespace Combat.AI
         public bool InGunfight => isActiveAndEnabled && RangedAllowed && perception.HasTarget && !insideMinRange;
 
         // Free to run: has shot at the target, settled, loaded and on its feet
-        public bool CanPush => hasOpened && UsesCover && (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
+        public bool CanPush => shaken == ShakenReaction.None && hasOpened && UsesCover && (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
 
         // Can keep the target's head down while others run
-        public bool CanPin => !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= GunReach
+        public bool CanPin => shaken == ShakenReaction.None && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= GunReach
                               && (TimeSinceClearShot < PinMemory || HoldsAngle);
 
         // Run to a closer spot, off to the side it's already on
         internal void OrderPush(float seconds)
         {
             Vector3 threat = perception.BelievedPosition;
-            Vector3 line = Flat(Squad.Center - threat);
-            float off = Vector3.Dot(Flat(transform.position - Squad.Center), Vector3.Cross(Vector3.up, line.normalized));
+            Vector3 center = Squad != null ? Squad.Center : transform.position;
+            Vector3 line = Flat(center - threat);
+            float off = Vector3.Dot(Flat(transform.position - center), Vector3.Cross(Vector3.up, line.normalized));
             pushSide = Mathf.Abs(off) > 1f ? (off > 0f ? 1 : -1) : FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
             pinUntil = 0f;
             pushUntil = Time.time + seconds;
@@ -1177,6 +1284,7 @@ namespace Combat.AI
 
         internal void OrderPin(float seconds)
         {
+            if (shaken != ShakenReaction.None) return;
             pushUntil = 0f;
             pinUntil = Time.time + seconds;
         }
@@ -1242,11 +1350,12 @@ namespace Combat.AI
             return Vector3.Cross(Vector3.up, d.normalized) * side;
         }
 
-        // Leader down: shaken; Minors break and fall back
+        // Leader down: gunners react the way their rank does
         public void OnLeaderLost()
         {
             AddDefensiveness(Rank == EnemyRank.Minor ? 1f : 0.5f);
             Raise(EnemyDecision.LeaderLost);
+            Shake(UnityEngine.Random.Range(ShakenDelayMin, ShakenDelayMax));
         }
 
         private void HandleContact(Vector3 position)
@@ -1279,6 +1388,11 @@ namespace Combat.AI
             if (!damaged || Profile == null) return;
 
             AddDefensiveness(Profile.defDamage * lost);
+            if (!hurtReacted && max > 0f && current / max < Profile.hurtReactionBelow)
+            {
+                hurtReacted = true;
+                Shake(0f);
+            }
             if (perception.HasTarget) TryDodge(Profile.dodgeChanceHit * Tactics.dodgeChanceScale, Vector3.zero);
 
             // Hit from beyond our reach: don't stand there, close in or move

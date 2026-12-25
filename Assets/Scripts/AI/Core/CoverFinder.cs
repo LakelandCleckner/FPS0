@@ -146,11 +146,15 @@ namespace Combat.AI
         public static bool StillCovers(in CoverSpot s, Vector3 threat, float maxRange, float size)
         {
             float d = Flat(s.Point - threat).magnitude;
-            if (d > maxRange) return false;
+            return d <= maxRange && Hides(s, threat, size) && PositionScorer.HasLineOfSight(s.Peek, threat, size);
+        }
+
+        // The spot hides from the threat: crouched behind half cover, standing behind full cover
+        public static bool Hides(in CoverSpot s, Vector3 threat, float size)
+        {
             Vector3 eye = EyeOf(threat);
-            if (!Blocked(eye, s.Point + Vector3.up * CrouchHeight * size)) return false;
-            if (!s.Half && !Blocked(eye, s.Point + Vector3.up * HeadHeight * size)) return false;
-            return PositionScorer.HasLineOfSight(s.Peek, threat, size);
+            return Blocked(eye, s.Point + Vector3.up * CrouchHeight * size)
+                   && (s.Half || Blocked(eye, s.Point + Vector3.up * HeadHeight * size));
         }
 
         // Straight away from the threat, on the NavMesh.

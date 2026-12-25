@@ -79,8 +79,8 @@ namespace Combat.AI.Goap
                 left = d.magnitude;
             }
             if (data.Mover.CrossingAhead) data.Running = true;
-            // The others keep the target busy: run the whole way
-            else if (data.Brain != null && (data.Brain.Pushing || data.Brain.Approaching)) data.Running = true;
+            // The others keep the target busy, or it's running for its life: run the whole way
+            else if (data.Brain != null && (data.Brain.Pushing || data.Brain.Approaching || data.Brain.RunningForCover)) data.Running = true;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
@@ -102,7 +102,8 @@ namespace Combat.AI.Goap
             if (data.Brain != null) data.Brain.ReleaseRangedToken();
         }
 
-        // Keeps facing a target it sees or just lost, walking or running; a longer run without one faces the way it's going
+        // Keeps facing a target it sees or just lost, walking or running; a longer run without one faces the way it's going.
+        // Shaken, it turns its back and runs
         private static void UpdateFacing(Data data)
         {
             if (data.Mover == null || data.Perception == null) return;
@@ -110,7 +111,8 @@ namespace Combat.AI.Goap
                          || (data.Perception.HasTarget && data.Brain != null && data.Brain.TimeSinceClearShot < FaceLostTime);
             // On the way in it looks where it runs, and turns to the target once it waits
             if (data.Brain != null && data.Brain.Approaching) fresh = data.Brain.WaitingHidden;
-            if (data.Face && fresh && !data.Mover.CrossingAhead)
+            bool fleeing = data.Brain != null && data.Brain.RunningForCover;
+            if (data.Face && fresh && !fleeing && !data.Mover.CrossingAhead)
             {
                 data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
                 data.Mover.RequestFace(data);
@@ -171,6 +173,7 @@ namespace Combat.AI.Goap
             data.Brain = agent.Transform.GetComponent<EnemyBrain>();
             data.Perception = agent.Transform.GetComponent<EnemyPerception>();
             data.Ranged = agent.Transform.GetComponent<EnemyRangedAttack>();
+            data.Animator = agent.Transform.GetComponentInChildren<EnemyShooterAnimator>();
             var p = data.Brain != null ? data.Brain.Profile : null;
             data.Tolerance = p != null ? p.firingPointTolerance : 1.25f;
             data.Engaged = false;
@@ -212,7 +215,10 @@ namespace Combat.AI.Goap
             }
 
             data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
-            UpdateStrafe(data);
+            // Shaken with no cover: gets down right there
+            bool down = data.Brain.StaysDown;
+            if (data.Animator != null) data.Animator.Crouched = down;
+            if (!down) UpdateStrafe(data);
 
             // A burst pins the plan; between bursts GOAP may pick something better
             return data.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting
@@ -266,6 +272,7 @@ namespace Combat.AI.Goap
         {
             if (data.Ranged != null) data.Ranged.Disengage();
             if (data.Brain != null) data.Brain.ReleaseRangedToken();
+            if (data.Animator != null) data.Animator.Crouched = false;
             if (data.Mover == null) return;
             data.Mover.ReleasePoint(data);
             data.Mover.ReleaseSpeed(data);
@@ -280,6 +287,7 @@ namespace Combat.AI.Goap
             public EnemyBrain Brain;
             public EnemyPerception Perception;
             public EnemyRangedAttack Ranged;
+            public EnemyShooterAnimator Animator;
             public float Tolerance;
             public bool Engaged;
             public Vector3 Anchor;
@@ -434,13 +442,14 @@ namespace Combat.AI.Goap
                     // Get down once actually behind the cover, not while still walking in
                     SetCrouch(data, data.Spot.Half && data.Mover.AtPoint(data.Spot.Point, EnemyBrain.CoverTolerance));
                     if (data.Ranged.NeedsReload) return ActionRunState.Stop;   // reload here, hidden
-                    if (now < data.HideUntil) return ActionRunState.ContinueOrResolve;
+                    if (now < data.HideUntil || b.StaysDown) return ActionRunState.ContinueOrResolve;
                     // Only step out holding a ranged token, so the group takes turns
                     if (!b.HasRangedToken && !b.AcquireRangedToken()) return ActionRunState.ContinueOrResolve;
                     EnterPeek(data, now);
                     return ActionRunState.Continue;
 
                 case State.Peek:
+                    if (b.StaysDown) { EnterReturn(data); return ActionRunState.Continue; }
                     if (data.Spot.Half) SetCrouch(data, false);
                     else data.Mover.RequestPoint(data, data.Spot.Peek);
 

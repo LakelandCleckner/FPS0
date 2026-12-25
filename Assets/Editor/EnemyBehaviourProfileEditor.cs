@@ -46,7 +46,7 @@ public class EnemyBehaviourProfileEditor : Editor
             Draw(Ranged);
             Draw(new[] { "useCover" });
             if (p.useCover) Draw(RangedCover);
-            Draw(new[] { "useRankTactics" });
+            Draw(new[] { "hurtReactionBelow", "shakenCoverRadius", "useRankTactics" });
             if (p.useRankTactics) Draw(new[] { "minorTactics", "majorTactics", "eliteTactics", "minibossTactics", "bossTactics" });
             Draw(Defensive);
         }
