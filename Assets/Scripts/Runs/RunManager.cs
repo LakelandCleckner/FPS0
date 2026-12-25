@@ -27,6 +27,9 @@ namespace Combat.Runs
         public float TimeLeft { get; private set; }
         public float Progress { get; private set; }
         public int Deaths { get; private set; }
+        public int Kills { get; private set; }
+        // The player ended the last run from the pause menu.
+        public bool GaveUp { get; private set; }
         // Best tier cleared this session; the next one up is unlocked.
         public int HighestCleared { get; private set; }
 
@@ -116,6 +119,8 @@ namespace Combat.Runs
             TimeLeft = settings.timeLimit;
             Progress = 0f;
             Deaths = 0;
+            Kills = 0;
+            GaveUp = false;
             chosen = PickSpace();
             var prepare = chosen.Prepare(this);
             if (prepare == null) Begin();
@@ -169,6 +174,7 @@ namespace Combat.Runs
 
         private void HandleKill(EnemyRank rank, int tier, WeaponDamageSource weapon, float killXp)
         {
+            if (InRun) Kills++;
             if (Current != State.Running || settings == null) return;
             AddProgress(settings.ProgressFor(rank));
         }
@@ -215,6 +221,14 @@ namespace Combat.Runs
             Debug.Log($"[RunManager] Tier {RunTier} failed.");
             Failed?.Invoke(this);
             Ended?.Invoke(this);
+        }
+
+        // The player's own choice: a failed run, without the wait to read why.
+        public void GiveUp()
+        {
+            if (!InRun) return;
+            GaveUp = true;
+            FailRun();
         }
 
         // A death: counts it and takes time off.

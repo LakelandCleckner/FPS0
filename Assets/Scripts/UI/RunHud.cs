@@ -154,6 +154,6 @@ namespace Combat.UI
         }
 
         private void HandleFailed(RunManager r)
-            => Message("Run failed", r.TimeLeft <= 0f ? "Out of time" : "Run ended", style != null ? style.negative : Color.red);
+            => Message("Run failed", r.GaveUp ? "You gave up" : r.TimeLeft <= 0f ? "Out of time" : "Run ended", style != null ? style.negative : Color.red);
     }
 }
