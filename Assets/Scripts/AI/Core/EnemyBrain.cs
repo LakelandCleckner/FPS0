@@ -135,6 +135,8 @@ namespace Combat.AI
         private float farFightUntil;
         private int dashSide;
         private float nextApproach;
+        private int seekingAt = -10;                 // the frame it last waited for a hidden way search
+        private bool wayInPending;                   // no spot to shoot from: waiting to hear if there's a hidden way closer
 
         // Target out of sight: some keep their gun on where it should come out, the rest go for another angle
         private const float WatchInterval = 1f;
@@ -283,7 +285,9 @@ namespace Combat.AI
         // Past its best range and on its way in: always at a run
         public bool Approaching => approaching || (farFight && hasFiringPoint && !firingPointValid);
         // Behind something on the way in, waiting for the right moment
-        public bool WaitingHidden => approaching && approachWait >= 0f && Time.time < approachWait;
+        public bool WaitingHidden => approaching && approachWait >= 0f && (Time.time < approachWait || SeekingWayIn);
+        // Stays put for the few frames a search for the way on takes
+        public bool SeekingWayIn => Time.frameCount - seekingAt <= 1;
         // Firing its first burst from where it saw the target
         public bool Opening => openingUntil >= 0f;
         // Keeping its gun on where the target should come out
@@ -572,7 +576,7 @@ namespace Combat.AI
             {
                 if (hasFiringPoint) ClearFiringPoint();
                 if (hasCombatCover) ClearCombatCover();
-                anglePicked = holdsAngle = hasOpened = false;
+                anglePicked = holdsAngle = hasOpened = wayInPending = false;
                 openingUntil = -1f;
                 EndApproach();
                 EndShaken();
@@ -631,6 +635,12 @@ namespace Combat.AI
             // Fighting from cover: no firing point needed
             if (UsesCover && UpdateCombatCover()) return;
 
+            if (wayInPending)
+            {
+                MoveCloser(now);
+                return;
+            }
+
             // Reached an advance point: look again straight away
             if (hasFiringPoint && !firingPointValid && Flat(transform.position - firingPoint).magnitude <= Profile.firingPointTolerance)
                 nextFiringCheck = 0f;
@@ -685,10 +695,15 @@ namespace Combat.AI
                 return true;
             }
 
-            if (!PositionScorer.TryBeginEvaluation()) return true;
-            nextApproach = now + ApproachRecheck;
             bool exposed = !CoverFinder.Hidden(transform.position, eye, SizeScale);
-            if (FindWayIn(exposed, approachSide, out var spot))
+            var way = FindWayIn(exposed, approachSide, out var spot);
+            if (way == HiddenWay.Searching)
+            {
+                seekingAt = Time.frameCount;
+                return true;
+            }
+            nextApproach = now + ApproachRecheck;
+            if (way == HiddenWay.Found)
             {
                 farFightAfter = -1f;
                 GoOn(spot);
@@ -703,9 +718,24 @@ namespace Combat.AI
             return true;
         }
 
-        private bool FindWayIn(bool exposed, int side, out Vector3 spot)
-            => ApproachFinder.FindHidden(transform.position, perception.BelievedPosition, exposed, side, Mathf.Max(ApproachMinDistance, Profile.rangedMinRange),
-                                         SizeScale, this, SquadLeash, HasCombatZone && InZone(transform.position), CombatZone, out spot);
+        // Takes a few frames: ask again every frame while it's searching
+        private HiddenWay FindWayIn(bool exposed, int side, out Vector3 spot)
+        {
+            var q = new HiddenWayQuery
+            {
+                Owner = this,
+                From = transform.position,
+                Threat = perception.BelievedPosition,
+                Exposed = exposed,
+                Side = side,
+                MinDistance = Mathf.Max(ApproachMinDistance, Profile.rangedMinRange),
+                Size = SizeScale,
+                Leash = SquadLeash,
+                HasZone = HasCombatZone && InZone(transform.position),
+                Zone = CombatZone
+            };
+            return ApproachFinder.FindHidden(q, out spot);
+        }
 
         private void GoOn(Vector3 spot)
         {
@@ -737,11 +767,17 @@ namespace Combat.AI
         private void UpdateFarFight(float now)
         {
             if (TargetDistance <= ranged.MaxRange) { farFight = false; return; }
-            if (now < farFightUntil || Pinning || mover.Traversing || ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
-            if (!PositionScorer.TryBeginEvaluation()) return;
-            farFightUntil = now + UnityEngine.Random.Range(FarFightMin, FarFightMax);
+            if (now < farFightUntil || Pinning || mover.Traversing) return;
+            if (ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting)
+            {
+                ApproachFinder.KeepSearch(this);
+                return;
+            }
             bool exposed = !CoverFinder.Hidden(transform.position, CoverFinder.EyeOf(perception.BelievedPosition), SizeScale);
-            if (!FindWayIn(exposed, dashSide, out var spot)) return;
+            var way = FindWayIn(exposed, dashSide, out var spot);
+            if (way == HiddenWay.Searching) return;
+            farFightUntil = now + UnityEngine.Random.Range(FarFightMin, FarFightMax);
+            if (way == HiddenWay.None) return;
             farFight = false;
             approaching = true;
             approachSide = dashSide;
@@ -1136,16 +1172,38 @@ namespace Combat.AI
                 return;
             }
 
-            // Nowhere near has sight of the target: closer without being seen, if there's a way
-            int side = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
             LastPointSearchFailed = true;
-            if (FindWayIn(false, side, out var hidden))
+            MoveCloser(Time.time);
+        }
+
+        // Nowhere near has sight of the target: closer without being seen, if there's a way
+        private void MoveCloser(float now)
+        {
+            // It can shoot from here by now
+            if (HasClearShot)
+            {
+                HoldHere(now);
+                return;
+            }
+
+            int side = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
+            var way = FindWayIn(false, side, out var hidden);
+            wayInPending = way == HiddenWay.Searching;
+            if (wayInPending)
+            {
+                seekingAt = Time.frameCount;
+                return;
+            }
+            nextFiringCheck = now + Profile.firingPointRecheck;
+            if (way == HiddenWay.Found)
             {
                 SetFiringPoint(hidden, false);
                 return;
             }
             // Still a long way off: a short run to one side, then to the other, never straight at it
-            if (farFight && !q.Leash.Active && ApproachFinder.FindDash(transform.position, threat, dashSide, ApproachMinDistance, this, out var dash))
+            var leash = SquadLeash;
+            Vector3 threat = perception.BelievedPosition;
+            if (farFight && !leash.Active && ApproachFinder.FindDash(transform.position, threat, dashSide, ApproachMinDistance, this, out var dash))
             {
                 dashSide = -dashSide;
                 SetFiringPoint(dash, false);
@@ -1153,17 +1211,16 @@ namespace Combat.AI
             }
 
             // Head for it, and stop at the first clear shot
-            if (!q.Leash.Active && NavMesh.SamplePosition(threat, out var at, 3f, NavMesh.AllAreas) && InZone(at.position))
+            if (!leash.Active && NavMesh.SamplePosition(threat, out var at, 3f, NavMesh.AllAreas) && InZone(at.position))
             {
                 SetFiringPoint(at.position, false);
                 return;
             }
             // Leashed, or the target is off the NavMesh: a step along the line toward it
             Vector3 dir = Flat(threat - transform.position);
-            float step = Mathf.Min(p.firingPointSearchRadius * 0.5f, Mathf.Max(1f, dir.magnitude - min));
+            float step = Mathf.Min(Profile.firingPointSearchRadius * 0.5f, Mathf.Max(1f, dir.magnitude - NewPointMin(MaxCloseIn)));
             Vector3 ahead = transform.position + (dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward) * step;
             // Leashed: don't wander off; pull the step back inside the squad's reach
-            var leash = q.Leash;
             if (!leash.Holds(ahead))
             {
                 Vector3 off = Flat(ahead - leash.Anchor);
@@ -1208,6 +1265,7 @@ namespace Combat.AI
             firingPoint = point;
             hasFiringPoint = true;
             firingPointValid = valid;
+            wayInPending = false;
             if (!moved) return;
             if (!valid) Raise(EnemyDecision.Advancing);
             else if (hadPoint) Raise(EnemyDecision.Repositioning);
@@ -1219,6 +1277,7 @@ namespace Combat.AI
             hasFiringPoint = false;
             firingPointValid = false;
             LastPointSearchFailed = false;
+            wayInPending = false;
             nextFiringCheck = 0f;
             holdUntil = -1f;
             PositionScorer.Release(this);

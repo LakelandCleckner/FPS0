@@ -378,7 +378,8 @@ namespace Combat.AI
 
             if (shouldMove && currentTarget is TransformTarget && nav.isActiveAndEnabled && nav.isOnNavMesh)
             {
-                nav.SetDestination(Destination(currentTarget.Position));
+                Vector3 destination = Destination(currentTarget.Position);
+                using (AIProfiling.ChasePath.Auto()) nav.SetDestination(destination);
                 nav.isStopped = false;
 
                 // Close in: always face the target; otherwise face it ourselves once the path halts
