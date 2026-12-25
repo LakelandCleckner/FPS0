@@ -60,8 +60,7 @@ namespace Combat.UI
             var run = RunManager.Active;
             int newest = (run != null ? run.HighestCleared : 0) + 1;
             note.text = run != null ? "Highest cleared " + run.HighestCleared : "";
-            string back = input != null ? input.UI.Cancel.GetBindingDisplayString() : "";
-            hints.text = $"{(string.IsNullOrEmpty(back) ? "Esc" : back)} Back    Double-click a tier to start";
+            hints.text = $"{KeyNames.Of(input != null ? input.UI.Cancel : null, "Escape")} Back    Double-click a tier to start";
             Fill(newest);
 
             root.gameObject.SetActive(true);

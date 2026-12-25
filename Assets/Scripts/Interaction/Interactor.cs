@@ -19,8 +19,8 @@ namespace Combat.Interaction
         // What the player can use right now, or null.
         public Interactable Target { get; private set; }
 
-        // Keyboard binding's display name, following rebinds.
-        public string KeyName => interact != null ? interact.GetBindingDisplayString(0) : "";
+        // The key's name on screen, following the player's key settings.
+        public string KeyName => KeyNames.Of(interact, "");
 
         private void OnDisable() => Target = null;
 

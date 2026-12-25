@@ -18,8 +18,8 @@ namespace Combat.UI
             UIKit.Size(msg, flexWidth: 1f);
 
             var input = screen.Input;
-            string close = input != null ? input.Menu.Inventory.GetBindingDisplayString() : "Tab";
-            string back = input != null ? input.UI.Cancel.GetBindingDisplayString() : "Esc";
+            string close = Key(input != null ? input.Menu.Inventory : null, "Tab");
+            string back = Key(input != null ? input.UI.Cancel : null, "Escape");
 
             string store = Key(input != null ? input.UI.Store : null, "V");
             string delete = "Hold " + Key(input != null ? input.UI.Delete : null, "X");
@@ -44,16 +44,11 @@ namespace Combat.UI
             }
             else if (screen.Tab == InventoryTab.Bench) Hint(root, s, "LMB", "Select");
             Hint(root, s, tabs, "Tabs");
-            Hint(root, s, string.IsNullOrEmpty(close) ? "Tab" : close, "Close");
-            if (!string.IsNullOrEmpty(back) && back != close) Hint(root, s, back, "Back");
+            Hint(root, s, close, "Close");
+            if (back != close) Hint(root, s, back, "Back");
         }
 
-        // First binding's display name (the keyboard one), or the fallback.
-        private static string Key(InputAction action, string fallback)
-        {
-            string k = action != null && action.bindings.Count > 0 ? action.GetBindingDisplayString(0) : "";
-            return string.IsNullOrEmpty(k) ? fallback : k;
-        }
+        private static string Key(InputAction action, string fallback) => KeyNames.Of(action, fallback);
 
         private static void Hint(Transform parent, UIStyleSO s, string key, string action)
         {

@@ -228,7 +228,8 @@ namespace Combat.UI
             if (input == null) input = PlayerInputRouter.Local;
             var bar = Tab == InventoryTab.Bench ? benchFilterBar : filterBar;
             bool typing = open && bar != null && bar.SearchFocused;
-            if (input != null)
+            // The pause menu has the keys while it is open
+            if (input != null && !GamePause.Paused)
             {
                 // While typing in search, keys go to the text; Cancel just leaves the field.
                 if (typing)

@@ -57,9 +57,9 @@ namespace Combat.Runs
         public float LastHit => Session.LastHit;
         public float RecentDamage => Session.RecentDamage;
         public float Dps => Session.Dps;
-        // Readable name of the reset binding, following rebinds.
-        public string ResetKeyName => resetAction != null ? resetAction.GetBindingDisplayString(0) : "";
-        public string ResistKeyName => resistAction != null ? resistAction.GetBindingDisplayString(0) : "";
+        // The keys' names on screen, following the player's key settings.
+        public string ResetKeyName => KeyNames.Of(resetAction, "");
+        public string ResistKeyName => KeyNames.Of(resistAction, "");
 
         public IReadOnlyList<EnemyArchetypeSO> Archetypes => archetypes;
         public IReadOnlyList<DamageTypeSO> DamageTypes => damageTypes;
