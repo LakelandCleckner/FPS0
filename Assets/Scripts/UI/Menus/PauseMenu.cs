@@ -8,7 +8,7 @@ using Combat.Runs;
 
 namespace Combat.UI
 {
-    // The pause menu: stops the game, sums up the run, and offers to give it up or quit. Made once and kept across scene loads.
+    // The pause menu: stops the game, sums up the run, and leads to settings, giving up and quitting. Made once and kept across scene loads.
     public class PauseMenu : MonoBehaviour
     {
         private const string PrefabPath = "Menus/PauseMenu";
@@ -28,9 +28,8 @@ namespace Combat.UI
         private PlayerInputRouter input;
         private RectTransform root;
         private CanvasGroup page;
-        private GameObject dialog;
-        private UITile dialogFirst;
-        private UITile askedFrom;
+        private readonly MenuDialog dialog = new MenuDialog();
+        private readonly SettingsScreen settings = new SettingsScreen();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -53,6 +52,10 @@ namespace Combat.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
             gameObject.AddComponent<GraphicRaycaster>();
+#if !UNITY_EDITOR
+            GameSettings.RunInBackground.Changed += ApplyBackground;
+            ApplyBackground();
+#endif
         }
 
         private void OnDisable() => Close();
@@ -60,7 +63,21 @@ namespace Combat.UI
         private void OnDestroy()
         {
             if (Active == this) Active = null;
+#if !UNITY_EDITOR
+            GameSettings.RunInBackground.Changed -= ApplyBackground;
+#endif
         }
+
+        // Builds only: in the editor every click on another window would pause, and the background setting belongs to the project
+#if !UNITY_EDITOR
+        private static void ApplyBackground() => Application.runInBackground = GameSettings.RunInBackground.Value;
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused || IsOpen || !GameSettings.PauseWhenUnfocused.Value) return;
+            if (input != null && !input.InUI && !SceneLoader.Busy) Open();
+        }
+#endif
 
         private void Update()
         {
@@ -80,13 +97,14 @@ namespace Combat.UI
 
             // A failed run went back to the Hub behind the menu
             if (SceneLoader.Busy) { Close(); return; }
+            if (settings.IsOpen) { settings.Tick(); return; }
             if (input.UI.Cancel.WasPressedThisFrame())
             {
-                if (dialog != null) CloseDialog();
+                if (dialog.IsOpen) dialog.Close();
                 else Close();
                 return;
             }
-            MenuParts.KeepFocus(input, dialog != null ? dialogFirst : buttons.Count > 0 ? buttons[0] : null);
+            MenuParts.KeepFocus(input, dialog.IsOpen ? dialog.First : buttons[0]);
         }
 
         // ------------------------------------------------------------------ open and close
@@ -105,10 +123,10 @@ namespace Combat.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
+            settings.Close();
+            dialog.Close();
             MenuParts.ClearFocus();
             buttons.Clear();
-            dialog = null;
-            dialogFirst = askedFrom = null;
             if (root != null)
             {
                 root.gameObject.SetActive(false);
@@ -121,22 +139,35 @@ namespace Combat.UI
 
         // ------------------------------------------------------------------ actions
 
-        private void AskGiveUp()
+        private void OpenSettings(UITile from)
+        {
+            page.gameObject.SetActive(false);
+            settings.Open(root, style, input, () =>
+            {
+                page.gameObject.SetActive(true);
+                MenuParts.Focus(from);
+            });
+        }
+
+        private void AskGiveUp(UITile from)
         {
             var run = RunManager.Active;
             if (run == null || !run.InRun) return;
-            Ask("Give up this run?",
+            Action giveUp = () => { Close(); run.GiveUp(); };
+            if (!GameSettings.AskBeforeGivingUp.Value) { giveUp(); return; }
+            dialog.Show(root, page, style, "Give up this run?",
                 (run.Launched ? "It counts as a failed run and you go back to the Hub." : "It counts as a failed run.") + " You keep the items and Gold you picked up.",
-                "Give up", () => { Close(); run.GiveUp(); });
+                "Give up", style.negative, giveUp, from);
         }
 
-        private void AskQuit()
+        private void AskQuit(UITile from)
         {
+            if (!GameSettings.AskBeforeQuitting.Value) { Quit(); return; }
             var run = RunManager.Active;
             bool inRun = run != null && run.InRun;
-            Ask("Quit the game?",
+            dialog.Show(root, page, style, "Quit the game?",
                 inRun ? "This run ends and can't be continued. You keep the items and Gold you picked up." : "Your progress is saved.",
-                "Quit", Quit);
+                "Quit", style.negative, Quit, from);
         }
 
         private static void Quit()
@@ -146,35 +177,6 @@ namespace Combat.UI
 #else
             Application.Quit();
 #endif
-        }
-
-        private void Ask(string title, string body, string confirm, Action onConfirm)
-        {
-            if (dialog != null) return;
-            page.interactable = false;
-            var cover = UIKit.Solid(root, "Cover", new Color(0f, 0f, 0f, 0.65f));
-            cover.raycastTarget = true;
-            UIKit.Stretch(cover.rectTransform);
-            dialog = cover.gameObject;
-
-            var card = UIDialog.Confirm(cover.rectTransform, style, title, body, confirm, style.negative, onConfirm, CloseDialog, 620f);
-            card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
-            card.anchoredPosition = Vector2.zero;
-            // Cancel comes first, so Enter pressed twice doesn't confirm
-            dialogFirst = card.GetComponentInChildren<UITile>();
-            MenuParts.Focus(dialogFirst);
-        }
-
-        private void CloseDialog()
-        {
-            if (dialog == null) return;
-            MenuParts.ClearFocus();
-            dialog.SetActive(false);
-            Destroy(dialog);
-            dialog = null;
-            dialogFirst = null;
-            page.interactable = true;
-            MenuParts.Focus(askedFrom);
         }
 
         // ------------------------------------------------------------------ building
@@ -203,8 +205,9 @@ namespace Combat.UI
             UIKit.Size(UIKit.Node(column, "Gap"), height: 36f);
 
             Button(column, "Resume", null, _ => Close());
-            if (run != null && run.InRun) Button(column, "Give up run", run.Launched ? "Back to the Hub. You keep what you picked up." : "You keep what you picked up.", t => { askedFrom = t; AskGiveUp(); });
-            Button(column, "Quit game", null, t => { askedFrom = t; AskQuit(); });
+            Button(column, "Settings", null, OpenSettings);
+            if (run != null && run.InRun) Button(column, "Give up run", run.Launched ? "Back to the Hub. You keep what you picked up." : "You keep what you picked up.", AskGiveUp);
+            Button(column, "Quit game", null, AskQuit);
 
             if (inRun) Summary(body, run);
 

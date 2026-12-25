@@ -46,6 +46,48 @@ namespace Combat.UI
             UIKit.Ignore(line);
         }
 
+        // Framed button; strong = the accent one.
+        public static UITile Button(Transform parent, UIStyleSO s, string label, bool strong)
+        {
+            var a = s.accent;
+            var normal = strong ? new Color(a.r, a.g, a.b, 0.16f) : s.tile;
+            var fill = UIKit.Box(parent, "Button_" + label, s, normal, small: true);
+            var border = UIKit.Outline(fill.rectTransform, s, strong ? a : s.tileBorder, small: true);
+            UIKit.HStack(fill, 0f, UIKit.Pad(28f, 28f, 8f, 8f), TextAnchor.MiddleCenter);
+            UIKit.Size(fill, height: 46f);
+            UIKit.Text(fill.transform, "Text", s, label, SmallSize, strong ? a : s.text, TextAlignmentOptions.Center, role: TextRole.Title);
+            var tile = fill.gameObject.AddComponent<UITile>();
+            tile.Setup(fill, border, null, normal, strong ? new Color(a.r, a.g, a.b, 0.3f) : s.tileHover, border.color, a);
+            return tile;
+        }
+
+        // Single-line text field. Its own text object has to exist before it wakes, so it is built switched off.
+        public static TMP_InputField Field(Transform parent, UIStyleSO s, string hint, TextAlignmentOptions align)
+        {
+            var back = UIKit.Solid(parent, "Field", s.tile);
+            back.raycastTarget = true;
+            back.gameObject.SetActive(false);
+            var area = UIKit.Stretch(UIKit.Node(back.transform, "TextArea"), 12f, 2f, 12f, 2f);
+            area.gameObject.AddComponent<RectMask2D>();
+            var placeholder = UIKit.Text(area, "Placeholder", s, hint, TextSize, s.textMuted, align);
+            UIKit.Stretch(placeholder.rectTransform);
+            var text = UIKit.Text(area, "Text", s, "", TextSize, s.text, align);
+            text.enableAutoSizing = false;
+            text.fontSize = TextSize;
+            text.overflowMode = TextOverflowModes.Overflow;
+            UIKit.Stretch(text.rectTransform);
+
+            var field = back.gameObject.AddComponent<TMP_InputField>();
+            field.textViewport = area;
+            field.textComponent = text;
+            field.placeholder = placeholder;
+            field.targetGraphic = back;
+            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.navigation = new Navigation { mode = Navigation.Mode.None };
+            back.gameObject.SetActive(true);
+            return field;
+        }
+
         // Keyboard and gamepad focus.
         public static void Focus(Component target)
         {
@@ -57,6 +99,12 @@ namespace Combat.UI
         {
             var es = EventSystem.current;
             if (es != null && !es.alreadySelecting) es.SetSelectedGameObject(null);
+        }
+
+        public static void ClearFocusUnless(Component target)
+        {
+            var es = EventSystem.current;
+            if (es != null && es.currentSelectedGameObject != target.gameObject) ClearFocus();
         }
 
         // A mouse click drops the focus, so the first move key after it goes back to 'first'.
