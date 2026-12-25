@@ -135,6 +135,8 @@ public class PlayerInputRouter : MonoBehaviour
         }
 
         input.Menu.Enable();
+        // Escape closes an open menu; only with none open does it pause
+        if (ui) input.Menu.Pause.Disable();
         if (DebugEnabled) input.Debug.Enable();
         else input.Debug.Disable();
 
