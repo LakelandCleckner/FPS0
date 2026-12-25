@@ -77,6 +77,8 @@ namespace Combat.AI
         public Transform Self;
         public Vector3 From;
         public Vector3 Threat;
+        // Where the target is heading
+        public Vector3 ThreatNext;
         public Vector3 ThreatViewForward;
         public float MinRange;
         public float PreferredRange;
@@ -111,9 +113,28 @@ namespace Combat.AI
         public const float FlankWeight = 0.8f;
         // Pull toward the squad's anchor, at the leash edge
         public const float CohesionWeight = 0.5f;
+        // Against points on the far side of the threat, which lead past it
+        public const float FarSideWeight = 0.8f;
 
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
+
+        // The best few get a closer look: sight of where the target is heading, cover beside them, allies in the line of fire
+        public const int Finalists = 6;
+        private const float ForesightWeight = 0.4f;
+        private const float CoverBesideWeight = 0.35f;
+        private const float AllyLineWeight = 0.6f;
+        private const float CoverBesideStep = 1.5f;
+        private const float CrouchHeight = 0.9f;
+        private const float AllyLineReach = 8f;
+        private const float AllyLineWidth = 0.5f;
+        private const float AllyHeight = 1.9f;
+        private static readonly Vector3[] finalPoints = new Vector3[Finalists];
+        private static readonly float[] finalScores = new float[Finalists];
+
+        // Where a hidden target may step out
+        private static readonly float[] ExitRings = { 1.5f, 3f, 5f };
+        private const int ExitDirections = 8;
         private static int frame = -1;
         private static int evaluations;
         private static int geometryMask = -1;
@@ -157,6 +178,15 @@ namespace Combat.AI
             return off.sqrMagnitude > 0.01f ? FlankWeight * Vector3.Dot(off.normalized, flankDir) : 0f;
         }
 
+        // 0 on our side of the threat, up to FarSideWeight straight behind it
+        public static float FarSidePenalty(Vector3 from, Vector3 threat, Vector3 p)
+        {
+            Vector3 us = Flat(from - threat);
+            Vector3 there = Flat(p - threat);
+            if (us.sqrMagnitude < 0.01f || there.sqrMagnitude < 0.01f) return 0f;
+            return FarSideWeight * Mathf.Max(0f, -Vector3.Dot(us.normalized, there.normalized));
+        }
+
         // Inside the zone's footprint (height ignored)
         public static bool InZone(in Bounds zone, Vector3 p)
         {
@@ -173,22 +203,121 @@ namespace Combat.AI
             record?.Clear();
             Gather(q);
 
-            float bestScore = float.NegativeInfinity;
-            bool found = false;
+            int finalists = 0;
             for (int i = 0; i < candidates.Count; i++)
             {
                 Vector3 p = candidates[i];
                 bool ok = Score(q, p, out float score);
                 record?.Add(new ScoredPoint { Position = p, Score = score, Rejected = !ok });
-                if (!ok || score <= bestScore) continue;
+                if (!ok) continue;
+                int at = Place(finalScores, ref finalists, score);
+                if (at < 0) continue;
+                for (int m = finalists - 1; m > at; m--) finalPoints[m] = finalPoints[m - 1];
+                finalPoints[at] = p;
+            }
+
+            float bestScore = float.NegativeInfinity;
+            bool found = finalists > 0;
+            for (int i = 0; i < finalists; i++)
+            {
+                Vector3 p = finalPoints[i];
+                float size = q.Size > 0f ? q.Size : 1f;
+                float score = finalScores[i] + CloserLook(p, q.Threat, q.ThreatNext, q.Self, size);
+                if (CoverBeside(p, q.Threat, size)) score += CoverBesideWeight;
+                if (score <= bestScore) continue;
                 bestScore = score;
                 best = p;
-                found = true;
             }
 
             if (found) reserved[q.Owner] = best;
             else reserved.Remove(q.Owner);
             return found;
+        }
+
+        // Puts a score in its place in the best few, highest first; -1 when it doesn't make it
+        public static int Place(float[] scores, ref int count, float score)
+        {
+            int at = count;
+            while (at > 0 && scores[at - 1] < score) at--;
+            if (at >= scores.Length) return -1;
+            if (count < scores.Length) count++;
+            for (int m = count - 1; m > at; m--) scores[m] = scores[m - 1];
+            scores[at] = score;
+            return at;
+        }
+
+        // Extra score for a spot to shoot from: it also sees where the target is heading, and no ally stands in the way
+        public static float CloserLook(Vector3 p, Vector3 threat, Vector3 next, Transform self, float size)
+        {
+            float score = 0f;
+            if (Flat(next - threat).sqrMagnitude > 1f && HasLineOfSight(p, next, size)) score += ForesightWeight;
+            if (AllyInLine(p + Vector3.up * EyeHeight * size, threat + Vector3.up * TargetHeight, self)) score -= AllyLineWeight;
+            return score;
+        }
+
+        // A step to either side is hidden from the target, at least crouched
+        private static bool CoverBeside(Vector3 p, Vector3 threat, float size)
+        {
+            Vector3 to = Flat(threat - p);
+            if (to.sqrMagnitude < 0.01f) return false;
+            Vector3 side = Vector3.Cross(Vector3.up, to.normalized) * CoverBesideStep;
+            Vector3 crouched = p + Vector3.up * CrouchHeight * size;
+            Vector3 eye = CoverFinder.EyeOf(threat);
+            RaysThisFrame += 2;
+            return Physics.Linecast(eye, crouched + side, GeometryMask, QueryTriggerInteraction.Ignore)
+                   || Physics.Linecast(eye, crouched - side, GeometryMask, QueryTriggerInteraction.Ignore);
+        }
+
+        // Another enemy stands in the first few metres of this shot
+        public static bool AllyInLine(Vector3 from, Vector3 to, Transform self)
+        {
+            Vector3 dir = Flat(to - from);
+            float length = dir.magnitude;
+            if (length < 0.01f) return false;
+            dir /= length;
+            float reach = Mathf.Min(AllyLineReach, length - 1f);
+            var all = EnemyBrain.Active;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (b == null || b.transform == self) continue;
+                Vector3 at = b.transform.position;
+                Vector3 off = Flat(at - from);
+                float along = Vector3.Dot(off, dir);
+                if (along < 0.3f || along > reach) continue;
+                if ((off - dir * along).sqrMagnitude > AllyLineWidth * AllyLineWidth) continue;
+                float y = Mathf.Lerp(from.y, to.y, along / length);
+                if (y > at.y - 0.2f && y < at.y + AllyHeight * b.SizeScale) return true;
+            }
+            return false;
+        }
+
+        // Where a hidden target should come into view of an enemy here: the nearest spot it can walk straight to
+        // that we can see, favouring the way it was heading
+        public static bool FindExit(Vector3 from, Vector3 target, Vector3 heading, float size, out Vector3 exit)
+        {
+            exit = target;
+            if (!NavMesh.SamplePosition(target, out var start, 2f, NavMesh.AllAreas)) return false;
+            heading = Flat(heading);
+            heading = heading.sqrMagnitude > 0.04f ? heading.normalized : Vector3.zero;
+
+            float best = float.MaxValue;
+            for (int r = 0; r < ExitRings.Length; r++)
+            {
+                for (int d = 0; d < ExitDirections; d++)
+                {
+                    float a = (d + r * 0.5f) * Mathf.PI * 2f / ExitDirections;
+                    Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    float score = ExitRings[r] - 2f * Vector3.Dot(dir, heading);
+                    if (score >= best) continue;
+                    if (!NavMesh.SamplePosition(start.position + dir * ExitRings[r], out var hit, 1f, NavMesh.AllAreas)) continue;
+                    if (NavMesh.Raycast(start.position, hit.position, out _, NavMesh.AllAreas)) continue;
+                    if (!HasLineOfSight(from, hit.position, size)) continue;
+                    best = score;
+                    exit = hit.position;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         // Rings around the enemy, a ring around the threat at the preferred range, and the current point
@@ -198,8 +327,10 @@ namespace Combat.AI
             if (q.HasCurrent) candidates.Add(q.Current);
 
             // Leashed: search around the squad's anchor; outside our zone (e.g. still in a doorway): around the zone
-            Vector3 center = q.Leash.Active ? q.Leash.Anchor : q.HasZone && !InZone(q.Zone, q.From) ? q.Zone.center : q.From;
-            float reach = q.Leash.Active ? Mathf.Min(q.SearchRadius, q.Leash.Radius) : q.SearchRadius;
+            bool outside = !q.Leash.Active && q.HasZone && !InZone(q.Zone, q.From);
+            Vector3 center = q.Leash.Active ? q.Leash.Anchor : outside ? q.Zone.center : q.From;
+            float reach = q.Leash.Active ? Mathf.Min(q.SearchRadius, q.Leash.Radius)
+                        : outside ? Mathf.Max(q.SearchRadius, q.PreferredRange + 1f) : q.SearchRadius;
 
             for (int r = 0; r < Rings.Length; r++)
             {
@@ -211,7 +342,7 @@ namespace Combat.AI
                 }
             }
 
-            Vector3 fromThreat = Flat(center - q.Threat);
+            Vector3 fromThreat = Flat(q.From - q.Threat);
             float baseAngle = fromThreat.sqrMagnitude > 0.01f ? Mathf.Atan2(fromThreat.x, fromThreat.z) : 0f;
             for (int d = 0; d < ThreatDirections; d++)
             {
@@ -255,6 +386,7 @@ namespace Combat.AI
 
             if (q.HasCurrent && Flat(p - q.Current).sqrMagnitude < 1f) score += w.keepCurrent;
             score += FlankBonus(q.FlankDir, q.Threat, p);
+            score -= FarSidePenalty(q.From, q.Threat, p);
             score -= CohesionWeight * q.Leash.Stretch(p);
             return true;
         }

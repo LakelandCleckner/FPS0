@@ -13,7 +13,7 @@ using Combat.Weapons;
 namespace Combat.Enemies
 {
     // Bursts at the believed target position through a DeliverySO; aim settles over time on target, raising the weapon is the wind-up.
-    public class EnemyRangedAttack : MonoBehaviour, IDamageSource, IPoolable, IRoundSource
+    public class EnemyRangedAttack : MonoBehaviour, IDamageSource, IRangeFalloffSource, IPoolable, IRoundSource
     {
         public enum Phase { Lowered, Raising, Ready, Bursting, Reloading }
 
@@ -43,6 +43,8 @@ namespace Combat.Enemies
         [SerializeField] private float baseLeading = 0.6f;
         [SerializeField] private float baseProjectileSpeed = 1f;
         [SerializeField] private float baseMaxRange = 30f;
+        [Tooltip("Share of its damage left at the edge of its sight. Full damage within its best range, dropping off from there.")]
+        [Range(0f, 1f)] [SerializeField] private float farDamage = 0.5f;
         [SerializeField] private float baseMagazine = 24f;
         [SerializeField] private float baseReloadTime = 2.2f;
         [SerializeField] private float baseWindup = 0.35f;
@@ -52,8 +54,12 @@ namespace Combat.Enemies
         [SerializeField] private float targetAimHeight = 1.2f;
         [Tooltip("Max angle between facing and the target before a burst may start (deg).")]
         [SerializeField] private float maxStartAngle = 25f;
-        [Tooltip("Seconds out of sight before the aim settle starts over.")]
+        [Tooltip("Seconds hidden or with the gun down before the aim starts to slip.")]
         [SerializeField] private float settleLossTime = 0.5f;
+        [Tooltip("How fast the aim slips then: 0.25 = a second of settling lost every four seconds.")]
+        [SerializeField, Min(0f)] private float settleLossRate = 0.25f;
+        [Tooltip("How fast it slips when the target broke the line of sight, not the enemy ducking into cover: 2 = two seconds of settling lost every second.")]
+        [SerializeField, Min(0f)] private float hiddenSettleLossRate = 2f;
 
         [Header("Animator")]
         [SerializeField] private string aimingBool = "Aiming";
@@ -85,6 +91,10 @@ namespace Combat.Enemies
         // The current burst started without sight of the target
         public bool Suppressing => CurrentPhase == Phase.Bursting && suppressingBurst;
         public Transform Muzzle => muzzle;
+        // Another enemy stands in front of the gun
+        public bool LineBlocked => blockedSince >= 0f && Time.time - blockedCheck < 0.2f;
+        // Ready to fire, but enough others are shooting
+        public bool WaitingForTurn => Time.time - turnDenied < 0.1f;
         // Mid-stagger: the weapon is off the aim line
         public bool Staggered => Time.time < staggeredUntil;
 
@@ -115,14 +125,26 @@ namespace Combat.Enemies
         private readonly List<IHitEffect> effects = new List<IHitEffect>(2);
 
         private float settle;
+        private float lastSettled = float.NegativeInfinity;
         private float lastVisibleTime = float.NegativeInfinity;
         private bool wasVisible;
+        // The target hid from us, until we see it again
+        private const float HidCheckInterval = 0.25f;
+        private bool targetHid;
+        private float nextHidCheck;
+        // Seeing it again after that: the first burst doesn't wait to be aimed
+        private bool looseBurst;
         private float targetDelayUntil;
         private float raisedAt;
         private float cooldownUntil;
         private float holdFireUntil;
         private float staggeredUntil;
         private float jolt;
+        // Waits this long for an ally to clear the line, then fires past it (s)
+        private const float AllyWait = 1f;
+        private float blockedSince = -1f;
+        private float blockedCheck;
+        private float turnDenied = float.NegativeInfinity;
         private float joltSettle = 0.4f;
         private float reloadUntil;
         private float nextShotAt;
@@ -185,10 +207,14 @@ namespace Combat.Enemies
             CurrentPhase = Phase.Lowered;
             Rounds = MagazineSize;
             settle = 0f;
-            wasVisible = false;
+            lastSettled = float.NegativeInfinity;
+            wasVisible = targetHid = looseBurst = false;
+            nextHidCheck = 0f;
             lastVisibleTime = float.NegativeInfinity;
             targetDelayUntil = cooldownUntil = holdFireUntil = staggeredUntil = reloadUntil = nextShotAt = 0f;
             jolt = 0f;
+            blockedSince = -1f;
+            turnDenied = float.NegativeInfinity;
             shotsLeft = 0;
             SetAiming(false);
         }
@@ -223,7 +249,14 @@ namespace Combat.Enemies
             return true;
         }
 
-        // Moved, staggered or lost the target: accuracy starts over
+        // Shaken: stops mid-burst and the aim starts over
+        public void BreakOff()
+        {
+            if (CurrentPhase == Phase.Bursting) EndBurst();
+            ResetAim();
+        }
+
+        // Dodged or staggered: accuracy starts over
         public void ResetAim() => settle = 0f;
 
         // ---- frame ----
@@ -249,7 +282,7 @@ namespace Combat.Enemies
             }
 
             float lowerAfter = (profile != null ? profile.lowerAfter : 2.5f) * SuppressScale;
-            bool wantAim = Engaged && perception != null && perception.HasTarget && now - lastVisibleTime <= lowerAfter;
+            bool wantAim = Engaged && perception != null && perception.HasTarget && (now - lastVisibleTime <= lowerAfter || perception.Watching);
             SetAiming(wantAim);
             if (!aiming) { if (CurrentPhase == Phase.Bursting) EndBurst(); CurrentPhase = Phase.Lowered; return; }
 
@@ -276,11 +309,23 @@ namespace Combat.Enemies
                 // Fresh sight after a gap: reaction delay before the first shot
                 if (!wasVisible && now - lastVisibleTime > settleLossTime) targetDelayUntil = now + TargetDelay;
                 lastVisibleTime = now;
-                settle += Time.deltaTime;
+                looseBurst |= targetHid;
+                targetHid = false;
             }
-            else if (now - lastVisibleTime > settleLossTime)
+            // Settles on the target; ducking back between peeks only loses a little, a target that hides resets it
+            if (visible && Engaged)
             {
-                settle = 0f;
+                settle = Mathf.Min(settle + Time.deltaTime, AimSettleTime);
+                lastSettled = now;
+            }
+            else if (now - lastSettled > settleLossTime)
+            {
+                if (!visible && !targetHid && now >= nextHidCheck)
+                {
+                    nextHidCheck = now + HidCheckInterval;
+                    targetHid = brain == null || !(brain.Approaching || brain.CoverSeesTarget);
+                }
+                settle = Mathf.Max(0f, settle - (targetHid ? hiddenSettleLossRate : settleLossRate) * Time.deltaTime);
             }
             wasVisible = visible;
         }
@@ -290,7 +335,7 @@ namespace Combat.Enemies
         {
             float t = SettleProgress;
             jolt *= Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, joltSettle));
-            float cone = Mathf.Lerp(AimError, AimErrorMin, t) + jolt;
+            float cone = Mathf.Lerp(AimError, AimErrorMin, t) * (profile != null ? Mathf.Lerp(1f, profile.farAimScale, FarShare) : 1f) + jolt;
             if (visible && profile != null) cone += perception.TargetVelocity.magnitude * profile.aimErrorPerTargetSpeed;
             else if (CanSuppress(now)) cone += profile.suppressSpread;
             AimCone = cone;
@@ -303,24 +348,49 @@ namespace Combat.Enemies
             return now - lastVisibleTime <= Mathf.Min(profile.suppressTime, profile.lowerAfter) * SuppressScale;
         }
 
+        // 0 up close, 1 far away
+        private float FarShare => profile == null || perception == null ? 0f
+            : Mathf.InverseLerp(profile.closeFireRange, Mathf.Max(profile.closeFireRange + 1f, profile.farFireRange), Flat(perception.BelievedPosition - transform.position).magnitude);
+
+        // An ally in front of the gun: hold fire a moment, long enough for one of the two to move
+        private bool WaitForLine(float now)
+        {
+            blockedCheck = now;
+            if (!PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * targetAimHeight, transform))
+            {
+                blockedSince = -1f;
+                return false;
+            }
+            if (blockedSince < 0f) blockedSince = now;
+            return now - blockedSince < AllyWait;
+        }
+
         private float SuppressScale => brain != null ? brain.SuppressScale : 1f;
 
         private bool CanStartBurst(float now, bool visible)
         {
             if ((!visible && !CanSuppress(now)) || NeedsReload) return false;
+            if (brain != null && brain.StaysDown) return false;
             if (now < targetDelayUntil || now < cooldownUntil || now < holdFireUntil) return false;
-            if (brain != null && !brain.HasRangedToken && !brain.AcquireRangedToken()) return false;
+            // Far shots are aimed first, except the first burst at a target it just saw
+            if (visible && profile != null && !looseBurst && (brain == null || !brain.Opening) && SettleProgress < profile.farSettle * FarShare) return false;
 
-            Vector3 to = perception.BelievedPosition - transform.position;
+            Vector3 to = perception.AimSpot - transform.position;
             to.y = 0f;
-            if (to.magnitude > MaxRange) return false;
-            return Vector3.Angle(Flat(transform.forward), to) <= maxStartAngle;
+            if (to.magnitude > (brain != null ? brain.GunReach : MaxRange)) return false;
+            if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
+            if (WaitForLine(now)) return false;
+            if (brain == null || brain.HasRangedToken || brain.AcquireRangedToken()) return true;
+            turnDenied = now;
+            return false;
         }
 
         private void StartBurst(float now)
         {
             CurrentPhase = Phase.Bursting;
-            burstCount = BurstSize;
+            looseBurst = false;
+            burstCount = profile == null ? BurstSize
+                : Mathf.Max(1, Mathf.RoundToInt(BurstSize * Mathf.Lerp(profile.closeBurstScale, profile.farBurstScale, FarShare)));
             if (MagazineSize > 0) burstCount = Mathf.Min(burstCount, Rounds);
             shotsLeft = burstCount;
             burstIndex = 0;
@@ -348,8 +418,12 @@ namespace Combat.Enemies
         {
             shotsLeft = 0;
             CurrentPhase = aiming ? Phase.Ready : Phase.Lowered;
+            // The turn is over with the burst, so others get to shoot during the pause
+            if (brain != null) brain.ReleaseRangedToken();
             float jitter = profile != null ? profile.burstSeparationJitter : 0f;
-            float sep = BurstSeparation * (1f + (jitter > 0f ? UnityEngine.Random.Range(-jitter, jitter) : 0f));
+            float pause = profile != null ? Mathf.Lerp(profile.closePauseScale, 1f, FarShare) : 1f;
+            if (brain != null) pause *= brain.BurstPauseScale;
+            float sep = BurstSeparation * pause * (1f + (jitter > 0f ? UnityEngine.Random.Range(-jitter, jitter) : 0f));
             cooldownUntil = Mathf.Max(cooldownUntil, Time.time + sep);
         }
 
@@ -358,7 +432,7 @@ namespace Combat.Enemies
         // Believed position at chest height, led by the target's speed for projectiles
         private Vector3 PredictAimPoint()
         {
-            Vector3 p = perception.BelievedPosition + Vector3.up * targetAimHeight;
+            Vector3 p = perception.AimSpot + Vector3.up * targetAimHeight;
             float speed = ProjectileSpeed();
             if (speed > 0f && perception.TargetVisible)
             {
@@ -380,7 +454,7 @@ namespace Combat.Enemies
             dir = Scatter(dir.normalized, AimCone);
             if (burstIndex > 0) dir = Scatter(dir, BurstSpread);
 
-            var shot = new ShotInfo(++shotId, burstIndex, burstCount);
+            var shot = new ShotInfo(++shotId, burstIndex, burstCount).WithOrigin(origin, 1f);
             if (projectileDelivery != null) FireProjectile(origin, dir, shot);
             else if (hitscanDelivery != null) hitscanDelivery.Fire(origin, dir, this, shot);
 
@@ -388,6 +462,13 @@ namespace Combat.Enemies
             if (animator != null && hasFire) animator.SetTrigger(fireHash);
             Fired?.Invoke();
             if (logShots) Debug.Log($"[EnemyRangedAttack] {name} shot {burstIndex + 1}/{burstCount} cone {AimCone:F1}", this);
+        }
+
+        public float FalloffMultiplier(float distance, float aimBlend)
+        {
+            float best = MaxRange;
+            float far = Mathf.Max(best + 1f, perception != null ? perception.SightRange : best);
+            return Mathf.Lerp(1f, farDamage, Mathf.InverseLerp(best, far, distance));
         }
 
         private void FireProjectile(Vector3 origin, Vector3 dir, in ShotInfo shot)

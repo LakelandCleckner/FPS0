@@ -3,8 +3,8 @@ using Combat.Enemies;
 
 namespace Combat.AI
 {
-    // Shooter presentation on the Animator object. Drives the player's third-person body controller (MoveX/MoveZ, Crouch,
-    // Grounded, AimBlend) from the enemy's movement and weapon state, plus look-at IK (base layer needs IK Pass).
+    // Shooter presentation on the Animator object. Drives the gunner body controller (MoveX/MoveZ, Crouch,
+    // Grounded, AimBlend, Reloading) from the enemy's movement and weapon state, plus look-at IK (base layer needs IK Pass).
     [RequireComponent(typeof(Animator))]
     public class EnemyShooterAnimator : MonoBehaviour
     {
@@ -14,12 +14,13 @@ namespace Combat.AI
         [SerializeField] private string crouchParam = "Crouch";
         [SerializeField] private string groundedParam = "Grounded";
         [SerializeField] private string aimBlendParam = "AimBlend";
+        [SerializeField] private string reloadingParam = "Reloading";
 
         [Header("Locomotion")]
-        [Tooltip("Speed that reads as 1 on MoveX/MoveZ: the walk clips. Twice this is the sprint clips (m/s).")]
-        [SerializeField, Min(0.1f)] private float walkClipSpeed = 1.5f;
-        [Tooltip("Largest MoveX/MoveZ length (2 = sprint).")]
-        [SerializeField, Min(0.1f)] private float maxMove = 2f;
+        [Tooltip("Speed that reads as 1 on MoveX/MoveZ: the walk clips, whose feet match 1.92 m/s. The run clips sit at 2.5 times this.")]
+        [SerializeField, Min(0.1f)] private float walkClipSpeed = 1.92f;
+        [Tooltip("Largest MoveX/MoveZ length (2.5 = run).")]
+        [SerializeField, Min(0.1f)] private float maxMove = 2.5f;
         [Tooltip("Smoothing on the move params. 0 = raw velocity.")]
         [SerializeField, Min(0f)] private float dampTime = 0.2f;
         [Tooltip("Horizontal speeds below this count as stopped.")]
@@ -56,8 +57,8 @@ namespace Combat.AI
         private EnemyPerception perception;
         private EnemyRangedAttack ranged;
         private Transform root;
-        private int moveXHash, moveZHash, crouchHash, groundedHash, aimBlendHash;
-        private bool hasMoveX, hasMoveZ, hasCrouch, crouchIsFloat, hasGrounded, hasAimBlend;
+        private int moveXHash, moveZHash, crouchHash, groundedHash, aimBlendHash, reloadingHash;
+        private bool hasMoveX, hasMoveZ, hasCrouch, crouchIsFloat, hasGrounded, hasAimBlend, hasReloading;
         private float lookWeight, aimBlend, crouch;
         private Vector3 lookPoint;
         private Vector3 smoothVelocity, smoothAccel;
@@ -75,6 +76,7 @@ namespace Combat.AI
             crouchHash = Animator.StringToHash(crouchParam);
             groundedHash = Animator.StringToHash(groundedParam);
             aimBlendHash = Animator.StringToHash(aimBlendParam);
+            reloadingHash = Animator.StringToHash(reloadingParam);
             if (animator.runtimeAnimatorController == null) return;
             foreach (var p in animator.parameters)
             {
@@ -83,6 +85,7 @@ namespace Combat.AI
                 else if (p.nameHash == crouchHash) { hasCrouch = true; crouchIsFloat = p.type == AnimatorControllerParameterType.Float; }
                 else if (p.nameHash == groundedHash) hasGrounded = p.type == AnimatorControllerParameterType.Bool;
                 else if (p.nameHash == aimBlendHash) hasAimBlend = true;
+                else if (p.nameHash == reloadingHash) hasReloading = p.type == AnimatorControllerParameterType.Bool;
             }
         }
 
@@ -116,6 +119,7 @@ namespace Combat.AI
                 else animator.SetBool(crouchHash, crouch > 0.5f);
             }
             if (hasGrounded) animator.SetBool(groundedHash, true);
+            if (hasReloading) animator.SetBool(reloadingHash, ranged != null && ranged.IsReloading);
 
             if (hasAimBlend)
             {

@@ -33,8 +33,25 @@ namespace Combat.Core
             }
         }
 
-        // A cast mask with body blockers removed
-        public static int ShotMask(int mask) => mask & ~BlockerMask;
+        // Wire and bar fences: stop bodies, but not shots or sight
+        public const string SeeThrough = "SeeThrough";
+
+        private static int seeThroughMask = -1;
+
+        public static int SeeThroughMask
+        {
+            get
+            {
+                if (seeThroughMask < 0) seeThroughMask = LayerMask.GetMask(SeeThrough);
+                return seeThroughMask;
+            }
+        }
+
+        // A cast mask with body blockers and see-through fences removed
+        public static int ShotMask(int mask) => mask & ~BlockerMask & ~SeeThroughMask;
+
+        // A cast mask that looks through fences
+        public static int NoFences(int mask) => mask & ~SeeThroughMask;
 
         // A cast mask that looks through corpses
         public static int NoCorpses(int mask) => mask & ~CorpseMask;

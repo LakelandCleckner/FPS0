@@ -25,7 +25,7 @@ namespace Combat.Runs.EditorTools
         private const float Reach = 2f;
         private const float ContactInterval = 1f;
         // Gunners pick firing points inside this square around the player (m)
-        private const float ZoneSize = 30f;
+        private const float ZoneSize = 130f;
         // The player walks this far from the middle of a gunner's zone before it moves (m)
         private const float ZoneMove = 8f;
 
@@ -106,6 +106,21 @@ namespace Combat.Runs.EditorTools
             Begin(spots, "link tops");
         }
 
+        // A rifleman and a pistoler in front of the player, moving in all 8 directions to check their animations.
+        public static void WalkGunners()
+        {
+            if (!FindSpawner()) return;
+            GunnerWalkTest.Begin(spawner);
+            if (GunnerWalkTest.Count > 0) Run();
+        }
+
+        private static bool FindSpawner()
+        {
+            if (spawner == null) spawner = Object.FindFirstObjectByType<EnemySpawner>();
+            if (spawner == null) Debug.LogWarning("[Map Lab] No EnemySpawner in play, so no test enemies.");
+            return spawner != null;
+        }
+
         // World end of a link; its scale is never used
         internal static Vector3 End(NavMeshLink link, Transform end, Vector3 point)
             => end != null ? end.position : link.transform.position + link.transform.rotation * point;
@@ -113,8 +128,7 @@ namespace Combat.Runs.EditorTools
         private static void Begin(List<Spot> spots, string what)
         {
             if (spots.Count == 0) { Debug.LogWarning($"[Map Lab] No {what} on this map."); return; }
-            if (spawner == null) spawner = Object.FindFirstObjectByType<EnemySpawner>();
-            if (spawner == null) { Debug.LogWarning("[Map Lab] No EnemySpawner in play, so no test enemies."); return; }
+            if (!FindSpawner()) return;
 
             archetypes.Clear();
             foreach (var path in ArchetypePaths)
@@ -158,6 +172,7 @@ namespace Combat.Runs.EditorTools
         public static void Clear()
         {
             waiting.Clear();
+            GunnerWalkTest.Clear();
             var leaving = alive.ToArray();
             alive.Clear();
             foreach (var b in leaving)
@@ -186,6 +201,7 @@ namespace Combat.Runs.EditorTools
             if (change != PlayModeStateChange.ExitingPlayMode) return;
             waiting.Clear();
             alive.Clear();
+            GunnerWalkTest.Forget();
             Stop();
         }
 
@@ -197,6 +213,7 @@ namespace Combat.Runs.EditorTools
 
             for (int i = 0; i < SpawnsPerUpdate && waiting.Count > 0; i++) Spawn(waiting.Dequeue());
             Protect();
+            GunnerWalkTest.Tick();
 
             if (Time.time < nextContact || !AITargets.PlayerAlive) return;
             nextContact = Time.time + ContactInterval;
@@ -215,7 +232,7 @@ namespace Combat.Runs.EditorTools
         private static void Send(EnemyBrain b, Vector3 feet)
         {
             if (b == null || !b.isActiveAndEnabled) return;
-            if (b.Perception != null) b.Perception.ShareContact(feet);
+            if (b.Perception != null) b.Perception.HintHunt(feet);
             if (!b.IsRangedProfile) return;
             // A new zone drops its firing point: not halfway over a link
             if (b.TryGetComponent<EnemyMover>(out var mover) && mover.Traversing) return;

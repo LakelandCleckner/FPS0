@@ -26,8 +26,8 @@ MonoBehaviour:
   coverMinTargetDistance: 6
   retreatDistance: 10
   rangedMinRange: 5
-  rangedPreferredRange: 14
-  rangedBandShift: 0.35
+  rangedPreferredRange: 35
+  rangedBandShift: 0
   firingPointSearchRadius: 14
   firingPointRecheck: 0.75
   firingPointTolerance: 1.25
@@ -39,7 +39,7 @@ MonoBehaviour:
     nearCover: 0.4
     exposure: 0.3
     keepCurrent: 0.6
-  walkSpeed: 1.5
+  walkSpeed: 2
   runSpeed: 3.5
   runDistance: 6
   faceWhileMoving: 1
@@ -65,9 +65,9 @@ MonoBehaviour:
   coverHoldMax: 15
   hideMin: 0.8
   hideMax: 2
-  peekBursts: 1
-  peekMaxTime: 3
-  aimErrorPerTargetSpeed: 0.6
+  peekBursts: 2
+  peekMaxTime: 4
+  aimErrorPerTargetSpeed: 0.2
   burstSeparationJitter: 0
   flinchDamageFraction: 0.1
   flinchRecovery: 0.6
@@ -80,16 +80,20 @@ MonoBehaviour:
   dodgeCooldown: 3
   dodgeDistance: 2.5
   dodgeSpeed: 7
+  hurtReactionBelow: 0.5
+  shakenCoverRadius: 10
   useRankTactics: 1
   minorTactics:
     coverPreference: 2
-    rangeShift: -3
+    rangeShift: 0
     hideScale: 0.7
     extraPeekBursts: 0
     coverHoldScale: 0.7
     strafeIntervalScale: 0.8
     dodgeChanceScale: 1
     speedScale: 1.1
+    shakenReaction: 1
+    shakenTime: 3.5
   majorTactics:
     coverPreference: 5
     rangeShift: 0
@@ -99,6 +103,8 @@ MonoBehaviour:
     strafeIntervalScale: 1
     dodgeChanceScale: 1
     speedScale: 1
+    shakenReaction: 2
+    shakenTime: 2
   eliteTactics:
     coverPreference: 4
     rangeShift: -1
@@ -108,6 +114,8 @@ MonoBehaviour:
     strafeIntervalScale: 0.8
     dodgeChanceScale: 1.5
     speedScale: 1.1
+    shakenReaction: 3
+    shakenTime: 5
   minibossTactics:
     coverPreference: -3
     rangeShift: -4
@@ -117,6 +125,8 @@ MonoBehaviour:
     strafeIntervalScale: 0.7
     dodgeChanceScale: 2
     speedScale: 1.15
+    shakenReaction: 3
+    shakenTime: 5
   bossTactics:
     coverPreference: -3
     rangeShift: -4
@@ -126,6 +136,8 @@ MonoBehaviour:
     strafeIntervalScale: 0.7
     dodgeChanceScale: 2
     speedScale: 1.15
+    shakenReaction: 3
+    shakenTime: 5
   defDamage: 1.5
   defAimedAt: 0.25
   defAllyDeath: 0.2
@@ -135,3 +147,4 @@ MonoBehaviour:
   defDecay: 0.1
   aggressiveBelow: 0.33
   defensiveAbove: 0.66
+  farFireRange: 45

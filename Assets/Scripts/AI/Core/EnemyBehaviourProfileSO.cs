@@ -3,6 +3,9 @@ using Combat.Enemies;
 
 namespace Combat.AI
 {
+    // What a gunner does for a few seconds when its squad leader dies or it gets badly hurt.
+    public enum ShakenReaction { None, RunForCover, DuckAndHold, Push }
+
     // How a rank fights on top of its profile: cover use, range, peek rhythm, strafe, dodge and pace.
     [System.Serializable]
     public struct RankTactics
@@ -23,38 +26,47 @@ namespace Combat.AI
         public float dodgeChanceScale;
         [Tooltip("Multiplier on walk and run speed.")]
         public float speedScale;
+        [Tooltip("Gunners, when their leader dies or they get badly hurt. Run For Cover: stops firing and runs to the nearest cover. Duck And Hold: stays down where it is. Push: runs to closer cover, with shorter breaks between bursts.")]
+        public ShakenReaction shakenReaction;
+        [Tooltip("Longest that reaction lasts (s).")]
+        public float shakenTime;
 
         public static RankTactics Neutral => new RankTactics
         {
             coverPreference = 4f, rangeShift = 0f, hideScale = 1f, extraPeekBursts = 0, coverHoldScale = 1f,
-            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f
+            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f,
+            shakenReaction = ShakenReaction.None, shakenTime = 0f
         };
 
-        // Pushes in, takes cover loosely, peeks often
+        // Takes cover loosely, peeks often
         public static RankTactics Minor => new RankTactics
         {
-            coverPreference = 2f, rangeShift = -3f, hideScale = 0.7f, extraPeekBursts = 0, coverHoldScale = 0.7f,
-            strafeIntervalScale = 0.8f, dodgeChanceScale = 1f, speedScale = 1.1f
+            coverPreference = 2f, rangeShift = 0f, hideScale = 0.7f, extraPeekBursts = 0, coverHoldScale = 0.7f,
+            strafeIntervalScale = 0.8f, dodgeChanceScale = 1f, speedScale = 1.1f,
+            shakenReaction = ShakenReaction.RunForCover, shakenTime = 3.5f
         };
 
         // Holds cover, longer peeks
         public static RankTactics Major => new RankTactics
         {
             coverPreference = 5f, rangeShift = 0f, hideScale = 1f, extraPeekBursts = 1, coverHoldScale = 1.3f,
-            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f
+            strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f,
+            shakenReaction = ShakenReaction.DuckAndHold, shakenTime = 2f
         };
 
         public static RankTactics Elite => new RankTactics
         {
             coverPreference = 4f, rangeShift = -1f, hideScale = 0.8f, extraPeekBursts = 1, coverHoldScale = 1f,
-            strafeIntervalScale = 0.8f, dodgeChanceScale = 1.5f, speedScale = 1.1f
+            strafeIntervalScale = 0.8f, dodgeChanceScale = 1.5f, speedScale = 1.1f,
+            shakenReaction = ShakenReaction.Push, shakenTime = 5f
         };
 
         // Advances while firing, rarely hides, dodges a lot
         public static RankTactics Miniboss => new RankTactics
         {
             coverPreference = -3f, rangeShift = -4f, hideScale = 0.5f, extraPeekBursts = 2, coverHoldScale = 0.6f,
-            strafeIntervalScale = 0.7f, dodgeChanceScale = 2f, speedScale = 1.15f
+            strafeIntervalScale = 0.7f, dodgeChanceScale = 2f, speedScale = 1.15f,
+            shakenReaction = ShakenReaction.Push, shakenTime = 5f
         };
     }
 
@@ -91,12 +103,12 @@ namespace Combat.AI
         public float retreatDistance = 10f;
 
         [Header("Ranged: range band")]
-        [Tooltip("Closer than this: melee if it has melee, otherwise back off. Max range comes from ranged_max_range.")]
+        [Tooltip("Closer than this: melee if it has melee, otherwise back up a few steps while shooting, then stand its ground. Max range comes from ranged_max_range.")]
         public float rangedMinRange = 5f;
         [Tooltip("Preferred distance at Normal defensiveness.")]
-        public float rangedPreferredRange = 14f;
-        [Tooltip("Preferred distance shift toward min (Aggressive) or max (Defensive), as a fraction of the band.")]
-        [Range(0f, 1f)] public float rangedBandShift = 0.35f;
+        public float rangedPreferredRange = 18f;
+        [Tooltip("Preferred distance shift toward min (Aggressive) or max (Defensive), as a fraction of the band. 0 = the same distance hurt or not.")]
+        [Range(0f, 1f)] public float rangedBandShift = 0f;
 
         [Header("Ranged: firing positions")]
         [Tooltip("How far from itself the enemy looks for firing points.")]
@@ -109,10 +121,10 @@ namespace Combat.AI
         public float allySpacing = 2.5f;
         public PointWeights fireWeights = PointWeights.Fire;
         [Tooltip("Speed for short repositions: a combat walk with the rifle up (m/s).")]
-        public float walkSpeed = 1.5f;
+        public float walkSpeed = 2f;
         [Tooltip("Speed for long moves and advances (m/s).")]
         public float runSpeed = 3.5f;
-        [Tooltip("Moves longer than this run, shorter ones walk (m).")]
+        [Tooltip("Moves longer than this run, shorter ones walk (m). With a clear shot it always walks.")]
         public float runDistance = 6f;
         [Tooltip("Face a visible target while walking (strafe). Running always faces the way it's going.")]
         public bool faceWhileMoving = true;
@@ -137,6 +149,10 @@ namespace Combat.AI
         [Tooltip("Extra aim cone while suppressing (degrees).")]
         public float suppressSpread = 3f;
 
+        [Tooltip("Seconds some of them keep the gun on where a hidden target should come out before moving on (random between min and max).")]
+        public float holdAngleMin = 3f;
+        public float holdAngleMax = 6f;
+
         [Header("Ranged: cover")]
         [Tooltip("Fight from cover when there is some in the range band: hide, peek out, burst, duck back. Falls back to firing points.")]
         public bool useCover = true;
@@ -160,6 +176,22 @@ namespace Combat.AI
         [Tooltip("Seconds without sight of the target before the weapon is lowered (raising again plays the wind-up).")]
         public float lowerAfter = 2.5f;
 
+        [Header("Ranged: fire by distance")]
+        [Tooltip("Up to this distance it fires its longest bursts (m).")]
+        public float closeFireRange = 9f;
+        [Tooltip("From this distance on it fires short, aimed bursts (m).")]
+        public float farFireRange = 22f;
+        [Tooltip("Multiplier on burst size up close.")]
+        [Min(0.1f)] public float closeBurstScale = 1.7f;
+        [Tooltip("Multiplier on burst size far away.")]
+        [Min(0.1f)] public float farBurstScale = 0.67f;
+        [Tooltip("Multiplier on the time between bursts up close.")]
+        [Min(0.1f)] public float closePauseScale = 0.75f;
+        [Tooltip("Multiplier on the aim cone far away (lower = more accurate).")]
+        [Range(0.1f, 1f)] public float farAimScale = 0.75f;
+        [Tooltip("How far the aim must settle before a far burst (0-1). Up close it fires at once.")]
+        [Range(0f, 1f)] public float farSettle = 0.25f;
+
         [Header("Dodge")]
         [Tooltip("Quick sidestep when hit, or near announced danger (explosives).")]
         public bool dodge = false;
@@ -173,6 +205,12 @@ namespace Combat.AI
         public float dodgeDistance = 2.5f;
         [Tooltip("Dodge speed (m/s).")]
         public float dodgeSpeed = 7f;
+
+        [Header("Ranged: shaken")]
+        [Tooltip("Badly hurt below this share of max health: reacts once the way its rank does (see Rank tactics). 0 = never.")]
+        [Range(0f, 1f)] public float hurtReactionBelow = 0.5f;
+        [Tooltip("Farthest cover it runs to when shaken (m). With none, it gets down where it stands.")]
+        [Min(0f)] public float shakenCoverRadius = 10f;
 
         [Header("Rank tactics")]
         [Tooltip("Adjust tactics by the enemy's rank. Off: every rank fights the same.")]

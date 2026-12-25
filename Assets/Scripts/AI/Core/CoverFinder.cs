@@ -20,6 +20,8 @@ namespace Combat.AI
         public Transform Self;
         public Vector3 From;
         public Vector3 Threat;
+        // Where the target is heading
+        public Vector3 ThreatNext;
         public Vector3 ThreatViewForward;
         public float MinRange;
         public float PreferredRange;
@@ -60,6 +62,8 @@ namespace Combat.AI
 
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
+        private static readonly CoverSpot[] finalSpots = new CoverSpot[PositionScorer.Finalists];
+        private static readonly float[] finalScores = new float[PositionScorer.Finalists];
         private static int geometryMask = -1;
 
         private static int GeometryMask
@@ -113,14 +117,24 @@ namespace Combat.AI
             best = default;
             GatherEdges(q);
 
-            float bestScore = float.NegativeInfinity;
-            bool found = false;
+            int finalists = 0;
             for (int i = 0; i < candidates.Count; i++)
             {
-                if (!Evaluate(q, candidates[i], out var spot, out float score) || score <= bestScore) continue;
+                if (!Evaluate(q, candidates[i], out var spot, out float score)) continue;
+                int at = PositionScorer.Place(finalScores, ref finalists, score);
+                if (at < 0) continue;
+                for (int m = finalists - 1; m > at; m--) finalSpots[m] = finalSpots[m - 1];
+                finalSpots[at] = spot;
+            }
+
+            float bestScore = float.NegativeInfinity;
+            bool found = finalists > 0;
+            for (int i = 0; i < finalists; i++)
+            {
+                float score = finalScores[i] + PositionScorer.CloserLook(finalSpots[i].Peek, q.Threat, q.ThreatNext, q.Self, SizeOf(q));
+                if (score <= bestScore) continue;
                 bestScore = score;
-                best = spot;
-                found = true;
+                best = finalSpots[i];
             }
 
             if (found) reserved[q.Owner] = best.Point;
@@ -128,15 +142,19 @@ namespace Combat.AI
             return found;
         }
 
-        // The spot still hides from the threat, is in the band, and its peek still sees the threat
-        public static bool StillCovers(in CoverSpot s, Vector3 threat, float minRange, float maxRange, float size)
+        // The spot still hides from the threat, is in reach, and its peek still sees the threat
+        public static bool StillCovers(in CoverSpot s, Vector3 threat, float maxRange, float size)
         {
             float d = Flat(s.Point - threat).magnitude;
-            if (d < minRange || d > maxRange) return false;
+            return d <= maxRange && Hides(s, threat, size) && PositionScorer.HasLineOfSight(s.Peek, threat, size);
+        }
+
+        // The spot hides from the threat: crouched behind half cover, standing behind full cover
+        public static bool Hides(in CoverSpot s, Vector3 threat, float size)
+        {
             Vector3 eye = EyeOf(threat);
-            if (!Blocked(eye, s.Point + Vector3.up * CrouchHeight * size)) return false;
-            if (!s.Half && !Blocked(eye, s.Point + Vector3.up * HeadHeight * size)) return false;
-            return PositionScorer.HasLineOfSight(s.Peek, threat, size);
+            return Blocked(eye, s.Point + Vector3.up * CrouchHeight * size)
+                   && (s.Half || Blocked(eye, s.Point + Vector3.up * HeadHeight * size));
         }
 
         // Straight away from the threat, on the NavMesh.
@@ -241,6 +259,7 @@ namespace Combat.AI
             if (q.HasCurrent && Flat(p - q.Current).sqrMagnitude < SameSpot * SameSpot) score += w.keepCurrent;
             if (spot.Half) score += HalfCoverBonus;
             score += PositionScorer.FlankBonus(q.FlankDir, q.Threat, p);
+            score -= PositionScorer.FarSidePenalty(q.From, q.Threat, p);
             score -= PositionScorer.CohesionWeight * q.Leash.Stretch(p);
             return true;
         }

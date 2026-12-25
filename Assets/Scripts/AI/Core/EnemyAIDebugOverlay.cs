@@ -190,7 +190,12 @@ namespace Combat.AI
                 sb.Append("  ").Append(b.Role);
                 if (b.Role == SquadRole.Flanker) sb.Append(b.FlankSide > 0 ? " R" : " L");
                 sb.Append(" (").Append(b.Squad.Members.Count).Append(')');
+                if (b.Pushing) sb.Append(" pushing");
+                else if (b.Pinning) sb.Append(" pinning");
             }
+
+            if (b.StaysDown) sb.Append(" shaken");
+            else if (b.FiredUp) sb.Append(" fired up");
 
             var action = b.Agent != null ? b.Agent.ActionState.Action : null;
             var plan = b.Provider != null ? b.Provider.CurrentPlan : null;

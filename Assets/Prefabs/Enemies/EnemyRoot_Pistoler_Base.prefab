@@ -209,7 +209,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a989a95d3004d35a12b051acdfc3817, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  DetectionRange: 25
+  DetectionRange: 80
   FieldOfViewAngle: 120
   SenseRadius: 10
   EyeHeight: 1.5
@@ -492,14 +492,17 @@ MonoBehaviour:
   baseTargetDelay: 0.15
   baseTracking: 0.5
   baseLeading: 0.6
-  baseProjectileSpeed: 1
-  baseMaxRange: 22
+  baseProjectileSpeed: 2
+  baseMaxRange: 40
+  farDamage: 0.5
   baseMagazine: 12
   baseReloadTime: 1.5
   baseWindup: 0.35
   targetAimHeight: 1.2
   maxStartAngle: 25
   settleLossTime: 0.5
+  settleLossRate: 0.25
+  hiddenSettleLossRate: 2
   aimingBool: Aiming
   fireTrigger: Fire
   reloadTrigger: Reload
@@ -1190,19 +1193,35 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   hardLandHeight: 4
   hangDropHeight: 100
-  jumpOntoWall: 1
   minDrop: 0.5
+  climbSpeed: 3
+  jumpSpeed: 2
+  turnSpeed: 720
+  laneWidth: 0.65
+  laneGap: 0.6
+  laneWait: 4
   leaveAt: 0.42
   letGoAt: 0.9
-  gravity: 9.81
+  fallGravity: 20
   hopSpeed: 1
   landExitAt: 0.8
+  lowClimbMax: 1.6
+  grabAt: 0.7
+  wallClimbHeight: 3
+  wallClimbGap: 0.3
+  wallTopInset: 1
+  jumpOntoWall: 1
+  turnDelay: 1
+  letGoChance: 0.5
+  letGoMinHeight: 1
   climbLipHeight: 2.3
   climbWallGap: 0.35
-  climbMatch: {x: 0.15, y: 0.9}
+  edgeInset: 0.3
+  logCrossings: 0
   blendIn: 0.15
   blendOut: 0.25
   phaseTimeout: 6
+  crossingTimeout: 15
 --- !u!1 &787747637774659412
 GameObject:
   m_ObjectHideFlags: 0
@@ -3296,7 +3315,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 22100000, guid: 5574988e96065e145911c66b4b685952, type: 2}
+      objectReference: {fileID: 22100000, guid: b83f6d2c14e947a09d5c7e60a1f2b478, type: 2}
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
@@ -4908,8 +4927,9 @@ MonoBehaviour:
   crouchParam: Crouch
   groundedParam: Grounded
   aimBlendParam: AimBlend
-  walkClipSpeed: 1.5
-  maxMove: 2
+  reloadingParam: Reloading
+  walkClipSpeed: 1.92
+  maxMove: 2.5
   dampTime: 0.12
   stopThreshold: 0.05
   crouchDownTime: 0.45
@@ -4937,12 +4957,17 @@ MonoBehaviour:
   weapon: {fileID: 11400000, guid: d3924d4d97123f64abdced4856c5c9fc, type: 2}
   aimBlend: 0.2
   spineWeights: {x: 0.3, y: 0.3, z: 0.4}
+  maxSpinePitch: 15
   targetAimHeight: 1.2
   supportBlend: 0.15
   kickDegrees: 3
   kickTime: 0.12
+  reloadClip: 0
   reloadTilt: 25
   tiltTime: 0.15
+  stowTime: 0.25
+  backOffset: {x: 0, y: 0, z: -0.25}
+  backAngle: 35
 --- !u!1 &8551045458095726460 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1082271958561512970, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}

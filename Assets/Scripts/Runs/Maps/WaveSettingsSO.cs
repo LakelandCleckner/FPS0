@@ -82,9 +82,9 @@ namespace Combat.Runs
         [Min(0.1f)] public float entryInterval = 1f;
 
         [Header("Behaviour")]
-        [Tooltip("Every squad knows where the player is from the moment it spawns. Off: they have to see or hear the player.")]
+        [Tooltip("Every squad knows roughly where the player is from the moment it spawns. Off: they have to see or hear the player.")]
         public bool huntPlayer = true;
-        [Tooltip("Seconds between position updates to enemies that can't see the player.")]
+        [Tooltip("Seconds between hints to enemies that can't see the player. Each takes a new one only every few seconds.")]
         [Min(0.1f)] public float huntInterval = 1f;
         [Tooltip("Seconds after a respawn before squads come again.")]
         [Min(0f)] public float respawnGrace = 3f;
@@ -95,7 +95,7 @@ namespace Combat.Runs
         [Tooltip("With the limit reached, seconds a gunner may shoot before another gets its turn.")]
         [Min(0.5f)] public float gunnerTurn = 4f;
         [Tooltip("Width of the area around the player that gunners fight from (m).")]
-        [Min(10f)] public float gunnerArea = 30f;
+        [Min(10f)] public float gunnerArea = 60f;
         [Tooltip("The area follows once the player is this far from its middle (m).")]
         [Min(1f)] public float gunnerAreaFollow = 8f;
 

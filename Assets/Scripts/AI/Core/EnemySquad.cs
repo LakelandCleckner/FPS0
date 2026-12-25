@@ -16,6 +16,17 @@ namespace Combat.AI
         private readonly List<EnemyBrain> members = new List<EnemyBrain>();
         private float nextShare;
 
+        // Gunners take turns: some run to a closer spot or a side angle while the rest keep the target pinned, then they swap
+        private const float TeamInterval = 0.25f;
+        private const float PushTime = 7f;        // longest one push may take
+        private const float PushGapMin = 2.5f;    // everyone fires for this long before the next push
+        private const float PushGapMax = 4.5f;
+        private const int MaxPushers = 2;
+        private readonly Dictionary<EnemyBrain, float> lastPush = new Dictionary<EnemyBrain, float>();
+        private readonly List<EnemyBrain> gunners = new List<EnemyBrain>();
+        private float nextTeam, nextPush;
+        private float pushEnd = -1f;   // < 0: nobody is pushing
+
         public IReadOnlyList<EnemyBrain> Members => members;
         public EnemyBrain Leader { get; private set; }
         // Leads while alive (set by a squad asset); otherwise the highest rank leads
@@ -52,6 +63,7 @@ namespace Combat.AI
         public void Remove(EnemyBrain b)
         {
             if (!members.Remove(b)) return;
+            lastPush.Remove(b);
             if (members.Count < 2)
             {
                 // One left: it fights alone
@@ -82,7 +94,63 @@ namespace Combat.AI
             }
         }
 
-        // A member saw, heard or was hit by the target: everyone else engages toward that spot
+        // Called by every gunner in the fight; runs a few times a second
+        public void UpdateTeamwork(float now)
+        {
+            if (now < nextTeam) return;
+            nextTeam = now + TeamInterval;
+
+            gunners.Clear();
+            foreach (var m in members)
+                if (m.InGunfight) gunners.Add(m);
+
+            if (pushEnd >= 0f)
+            {
+                bool running = false;
+                foreach (var g in gunners) running |= g.Pushing;
+                if (running && now < pushEnd) return;
+                pushEnd = -1f;
+                nextPush = now + Random.Range(PushGapMin, PushGapMax);
+                foreach (var m in members) m.EndTeamOrder();
+                return;
+            }
+            // First contact: shoot first, push later
+            if (nextPush <= 0f) nextPush = now + Random.Range(PushGapMin, PushGapMax);
+            if (now < nextPush || gunners.Count < 2) return;
+            nextPush = now + 0.5f;
+            StartPush(now);
+        }
+
+        // Whoever pushed longest ago goes, flankers first; somebody has to stay behind with a gun on the target
+        private void StartPush(float now)
+        {
+            gunners.Sort((a, b) => PushOrder(a).CompareTo(PushOrder(b)));
+            int count = Mathf.Min(MaxPushers, gunners.Count / 2);
+            int pins = 0, able = 0;
+            foreach (var g in gunners)
+            {
+                if (able < count && g.CanPush) able++;
+                else if (g.CanPin) pins++;
+            }
+            if (able == 0 || pins == 0) return;
+
+            pushEnd = now + PushTime;
+            foreach (var g in gunners)
+            {
+                if (able > 0 && g.CanPush)
+                {
+                    able--;
+                    lastPush[g] = now;
+                    g.OrderPush(PushTime);
+                }
+                else g.OrderPin(PushTime);
+            }
+        }
+
+        private float PushOrder(EnemyBrain b)
+            => lastPush.TryGetValue(b, out float at) ? at : b.Role == SquadRole.Flanker ? -2f : -1f;
+
+        // A member saw or was hit by the target: everyone else engages toward about that spot
         public void ShareContact(EnemyBrain from, Vector3 position)
         {
             if (Time.time < nextShare) return;

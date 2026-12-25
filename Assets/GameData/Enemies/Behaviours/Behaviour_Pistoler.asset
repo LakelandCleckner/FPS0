@@ -26,14 +26,14 @@ MonoBehaviour:
   coverMinTargetDistance: 6
   retreatDistance: 10
   rangedMinRange: 4
-  rangedPreferredRange: 10
-  rangedBandShift: 0.35
+  rangedPreferredRange: 22
+  rangedBandShift: 0
   firingPointSearchRadius: 12
   firingPointRecheck: 0.75
   firingPointTolerance: 1.25
   allySpacing: 2.5
   fireWeights:
-    range: 1
+    range: 1.5
     travel: 0.4
     allySpacing: 1
     nearCover: 0.4
@@ -41,7 +41,7 @@ MonoBehaviour:
     keepCurrent: 0.6
   advanceSpeedFactor: 1
   faceWhileMoving: 1
-  aimErrorPerTargetSpeed: 0.6
+  aimErrorPerTargetSpeed: 0.2
   burstSeparationJitter: 0
   flinchDamageFraction: 0.1
   flinchRecovery: 0.6
@@ -55,7 +55,7 @@ MonoBehaviour:
   defDecay: 0.1
   aggressiveBelow: 0.33
   defensiveAbove: 0.66
-  walkSpeed: 1.6
+  walkSpeed: 2.2
   runSpeed: 4
   runDistance: 5
   faceWhileMoving: 1
@@ -70,6 +70,13 @@ MonoBehaviour:
   suppressTime: 1.5
   suppressSpread: 3
   useCover: 1
+  coverWeights:
+    range: 1.5
+    travel: 0.6
+    allySpacing: 1
+    nearCover: 0
+    exposure: 0.3
+    keepCurrent: 0.8
   coverHoldMin: 5
   coverHoldMax: 10
   hideMin: 0.6
@@ -84,3 +91,5 @@ MonoBehaviour:
   dodgeCooldown: 2.5
   dodgeDistance: 2.5
   dodgeSpeed: 7.5
+  closeFireRange: 7
+  farFireRange: 30

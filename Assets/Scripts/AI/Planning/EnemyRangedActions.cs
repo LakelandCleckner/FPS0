@@ -9,6 +9,9 @@ namespace Combat.AI.Goap
     // Walk to the brain's firing point (or advance point). Faces a visible target on the way when the profile says so.
     public class MoveToFiringPositionAction : GoapActionBase<MoveToFiringPositionAction.Data>
     {
+        private const float FaceLostTime = 2.5f;
+        private const float CoverRunDistance = 2.5f;
+
         public override float GetCost(IActionReceiver agent, IComponentReference references, ITarget target)
         {
             var b = references.GetCachedComponent<EnemyBrain>();
@@ -48,12 +51,14 @@ namespace Combat.AI.Goap
             UpdateGait(agent, data);
             UpdateFacing(data);
             UpdateFiring(data);
+            if (data.Brain != null && data.Brain.WaitingHidden) return ActionRunState.Continue;
             return context.IsInRange ? ActionRunState.Completed : ActionRunState.Continue;
         }
 
         protected virtual bool HasDestination(Data data) => data.Brain == null || data.Brain.HasFiringPoint;
 
         // Run long moves, walk short ones; 1 m of hysteresis so a move near the threshold doesn't flip gait.
+        // Walking is for a few steps with the gun up; it stops to shoot before any longer move.
         // Always run to a climb or drop: the top of a wall is close on the ground plan but a long way round.
         private static void UpdateGait(IMonoAgent agent, Data data)
         {
@@ -63,6 +68,8 @@ namespace Combat.AI.Goap
             float walk = (p != null ? p.walkSpeed : 1.5f) * pace;
             float run = (p != null ? p.runSpeed : 3.5f) * pace;
             float runAt = p != null ? p.runDistance : 6f;
+            // In the open on the way to cover: only the last steps are walked
+            if (data.ToCover) runAt = Mathf.Min(runAt, CoverRunDistance);
 
             float left = 0f;
             if (data.Target != null)
@@ -72,6 +79,8 @@ namespace Combat.AI.Goap
                 left = d.magnitude;
             }
             if (data.Mover.CrossingAhead) data.Running = true;
+            // The others keep the target busy, or it's running for its life: run the whole way
+            else if (data.Brain != null && (data.Brain.Pushing || data.Brain.Approaching || data.Brain.RunningForCover)) data.Running = true;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
@@ -88,17 +97,24 @@ namespace Combat.AI.Goap
                         && !data.Ranged.NeedsReload && (data.Brain == null || data.Brain.RangedAllowed);
             if (fire == data.Firing) return;
             data.Firing = fire;
-            if (fire) data.Ranged.Engage();
-            else data.Ranged.Disengage();
+            if (fire) { data.Ranged.Engage(); return; }
+            data.Ranged.Disengage();
+            if (data.Brain != null) data.Brain.ReleaseRangedToken();
         }
 
-        // Strafe facing a visible target while walking; running faces the way it's going
+        // Keeps facing a target it sees or just lost, walking or running; a longer run without one faces the way it's going.
+        // Shaken, it turns its back and runs
         private static void UpdateFacing(Data data)
         {
             if (data.Mover == null || data.Perception == null) return;
-            if (data.Face && !data.Running && data.Perception.TargetVisible)
+            bool fresh = data.Perception.TargetVisible
+                         || (data.Perception.HasTarget && data.Brain != null && data.Brain.TimeSinceClearShot < FaceLostTime);
+            // On the way in it looks where it runs, and turns to the target once it waits
+            if (data.Brain != null && data.Brain.Approaching) fresh = data.Brain.WaitingHidden;
+            bool fleeing = data.Brain != null && data.Brain.RunningForCover;
+            if (data.Face && fresh && !fleeing && !data.Mover.CrossingAhead)
             {
-                data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+                data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
                 data.Mover.RequestFace(data);
             }
             else
@@ -110,7 +126,11 @@ namespace Combat.AI.Goap
 
         public override void End(IMonoAgent agent, Data data)
         {
-            if (data.Firing && data.Ranged != null) data.Ranged.Disengage();
+            if (data.Firing)
+            {
+                if (data.Ranged != null) data.Ranged.Disengage();
+                if (data.Brain != null) data.Brain.ReleaseRangedToken();
+            }
             data.Firing = false;
             if (data.Mover == null) return;
             data.Mover.ReleaseFace(data);
@@ -131,6 +151,7 @@ namespace Combat.AI.Goap
             public bool Running;
             public float Factor;
             public bool FireWhileWalking;
+            public bool ToCover;
             public bool Firing;
         }
     }
@@ -152,6 +173,7 @@ namespace Combat.AI.Goap
             data.Brain = agent.Transform.GetComponent<EnemyBrain>();
             data.Perception = agent.Transform.GetComponent<EnemyPerception>();
             data.Ranged = agent.Transform.GetComponent<EnemyRangedAttack>();
+            data.Animator = agent.Transform.GetComponentInChildren<EnemyShooterAnimator>();
             var p = data.Brain != null ? data.Brain.Profile : null;
             data.Tolerance = p != null ? p.firingPointTolerance : 1.25f;
             data.Engaged = false;
@@ -176,14 +198,27 @@ namespace Combat.AI.Goap
             if (!data.Engaged)
             {
                 data.Engaged = true;
-                data.Mover.RequestPoint(data, data.Brain.FiringPoint);
+                data.Anchor = data.Brain.FiringPoint;
+                data.Mover.RequestPoint(data, data.Anchor);
                 data.Mover.RequestFace(data);
                 data.Ranged.Engage();
                 data.Brain.Raise(EnemyDecision.Engaging);
             }
 
-            data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
-            UpdateStrafe(data);
+            // The point moved a few steps (backing up): walk there without stopping the fire
+            if ((data.Brain.FiringPoint - data.Anchor).sqrMagnitude > 0.01f)
+            {
+                data.Anchor = data.Brain.FiringPoint;
+                data.StrafeOffset = 0f;
+                data.NextStrafe = Time.time + StrafeInterval(data.Brain);
+                data.Mover.RequestPoint(data, data.Anchor);
+            }
+
+            data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
+            // Shaken with no cover: gets down right there
+            bool down = data.Brain.StaysDown;
+            if (data.Animator != null) data.Animator.Crouched = down;
+            if (!down) UpdateStrafe(data);
 
             // A burst pins the plan; between bursts GOAP may pick something better
             return data.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting
@@ -191,6 +226,7 @@ namespace Combat.AI.Goap
         }
 
         private const float MinStrafeStep = 0.8f;
+        private const float SidestepPause = 0.8f;
 
         private static float StrafeInterval(EnemyBrain b)
         {
@@ -204,8 +240,11 @@ namespace Combat.AI.Goap
             var p = data.Brain.Profile;
             if (p == null || !p.strafe || !data.Perception.TargetVisible || data.Ranged.IsReloading) return;
             float now = Time.time;
-            if (now < data.NextStrafe) return;
+            // Another enemy in the line of fire: step out from behind it now
+            bool blocked = data.Ranged.LineBlocked && now >= data.NextSidestep;
+            if (now < data.NextStrafe && !blocked) return;
             data.NextStrafe = now + StrafeInterval(data.Brain);
+            data.NextSidestep = now + SidestepPause;
 
             Vector3 anchor = data.Brain.FiringPoint;
             Vector3 threat = data.Perception.BelievedPosition;
@@ -214,7 +253,7 @@ namespace Combat.AI.Goap
             if (to.sqrMagnitude < 0.01f) return;
             Vector3 side = Vector3.Cross(Vector3.up, to.normalized);
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < (blocked ? 6 : 3); i++)
             {
                 float off = Random.Range(-p.strafeDistance, p.strafeDistance);
                 if (Mathf.Abs(off - data.StrafeOffset) < MinStrafeStep) continue;
@@ -222,6 +261,7 @@ namespace Combat.AI.Goap
                 if (!data.Brain.InZone(hit.position)) continue;
                 if (NavMesh.Raycast(anchor, hit.position, out _, NavMesh.AllAreas)) continue;
                 if (!PositionScorer.HasLineOfSight(hit.position, threat, data.Brain.SizeScale)) continue;
+                if (blocked && PositionScorer.AllyInLine(hit.position + Vector3.up * PositionScorer.EyeHeight, threat + Vector3.up * PositionScorer.TargetHeight, data.Brain.transform)) continue;
                 data.StrafeOffset = off;
                 data.Mover.RequestPoint(data, hit.position);
                 return;
@@ -232,6 +272,7 @@ namespace Combat.AI.Goap
         {
             if (data.Ranged != null) data.Ranged.Disengage();
             if (data.Brain != null) data.Brain.ReleaseRangedToken();
+            if (data.Animator != null) data.Animator.Crouched = false;
             if (data.Mover == null) return;
             data.Mover.ReleasePoint(data);
             data.Mover.ReleaseSpeed(data);
@@ -246,10 +287,13 @@ namespace Combat.AI.Goap
             public EnemyBrain Brain;
             public EnemyPerception Perception;
             public EnemyRangedAttack Ranged;
+            public EnemyShooterAnimator Animator;
             public float Tolerance;
             public bool Engaged;
+            public Vector3 Anchor;
             public float StrafeOffset;
             public float NextStrafe;
+            public float NextSidestep;
         }
     }
 
@@ -274,7 +318,7 @@ namespace Combat.AI.Goap
         {
             if (data.Ranged == null) return ActionRunState.Stop;
             if (data.Mover != null && data.Perception != null && data.Perception.HasTarget)
-                data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+                data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
             if (data.Ranged.IsReloading) return ActionRunState.Continue;
             return data.Ranged.NeedsReload ? ActionRunState.Stop : ActionRunState.Completed;
         }
@@ -308,6 +352,7 @@ namespace Combat.AI.Goap
 
         public override void Start(IMonoAgent agent, Data data)
         {
+            data.ToCover = true;
             base.Start(agent, data);
             data.Tolerance = EnemyBrain.CoverTolerance;
             Steer(data);
@@ -388,7 +433,7 @@ namespace Combat.AI.Goap
                 return ActionRunState.Stop;
             data.Spot = b.CombatCover;
 
-            data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+            data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
             float now = Time.time;
 
             switch (data.State)
@@ -397,13 +442,14 @@ namespace Combat.AI.Goap
                     // Get down once actually behind the cover, not while still walking in
                     SetCrouch(data, data.Spot.Half && data.Mover.AtPoint(data.Spot.Point, EnemyBrain.CoverTolerance));
                     if (data.Ranged.NeedsReload) return ActionRunState.Stop;   // reload here, hidden
-                    if (now < data.HideUntil) return ActionRunState.ContinueOrResolve;
+                    if (now < data.HideUntil || b.StaysDown) return ActionRunState.ContinueOrResolve;
                     // Only step out holding a ranged token, so the group takes turns
                     if (!b.HasRangedToken && !b.AcquireRangedToken()) return ActionRunState.ContinueOrResolve;
                     EnterPeek(data, now);
                     return ActionRunState.Continue;
 
                 case State.Peek:
+                    if (b.StaysDown) { EnterReturn(data); return ActionRunState.Continue; }
                     if (data.Spot.Half) SetCrouch(data, false);
                     else data.Mover.RequestPoint(data, data.Spot.Peek);
 
@@ -435,7 +481,7 @@ namespace Combat.AI.Goap
             data.State = State.Peek;
             data.PeekStart = now;
             data.SawBurst = false;
-            data.BurstsLeft = (data.Profile != null ? Mathf.Max(1, data.Profile.peekBursts) : 1) + data.Brain.Tactics.extraPeekBursts;
+            data.BurstsLeft = (data.Profile != null ? Mathf.Max(1, data.Profile.peekBursts) : 1) + data.Brain.ExtraPeekBursts;
             data.Brain.Raise(EnemyDecision.Peeking);
         }
 
@@ -453,8 +499,8 @@ namespace Combat.AI.Goap
             if (data.Animator != null) data.Animator.Crouched = on;
         }
 
-        private static float HideMin(Data d) => (d.Profile != null ? d.Profile.hideMin : 0.8f) * d.Brain.Tactics.hideScale;
-        private static float HideMax(Data d) => (d.Profile != null ? Mathf.Max(d.Profile.hideMin, d.Profile.hideMax) : 2f) * d.Brain.Tactics.hideScale;
+        private static float HideMin(Data d) => (d.Profile != null ? d.Profile.hideMin : 0.8f) * d.Brain.HideScale;
+        private static float HideMax(Data d) => (d.Profile != null ? Mathf.Max(d.Profile.hideMin, d.Profile.hideMax) : 2f) * d.Brain.HideScale;
         private static float PeekMax(Data d) => d.Profile != null ? d.Profile.peekMaxTime : 3f;
 
         public override void End(IMonoAgent agent, Data data)

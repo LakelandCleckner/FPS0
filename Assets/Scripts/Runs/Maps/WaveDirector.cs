@@ -24,6 +24,8 @@ namespace Combat.Runs
         private const int BossRoom = 1;
         // Enemies sent back to their pool per frame when a boss fight starts or ends
         private const int LeavePerFrame = 8;
+        // A gunner without a clear shot this long gives up its turn (s)
+        private const float NoShotTime = 1.25f;
 
         private struct Incoming
         {
@@ -272,7 +274,7 @@ namespace Combat.Runs
             scratch.Clear();
         }
 
-        // Tells enemies where the player is and moves gunners' areas along; new enemies at once, the rest on the interval.
+        // Tells enemies roughly where the player is and moves gunners' areas along; new enemies at once, the rest on the interval.
         private void Guide(Vector3 feet)
         {
             bool all = Time.time >= nextGuide;
@@ -281,19 +283,19 @@ namespace Combat.Runs
             {
                 if (b.Perception == null) continue;
                 // Their own sight always wins
-                if (Settings.huntPlayer && (all || !b.Perception.HasTarget)) b.Perception.ShareContact(feet);
-                if (b.IsRangedProfile && b.Perception.HasTarget && (all || !b.HasCombatZone)) MoveArea(b, feet);
+                if (Settings.huntPlayer && (all || !b.Perception.HasTarget)) b.Perception.HintHunt(feet);
+                if (b.IsRangedProfile && b.Perception.HasTarget && (all || !b.HasCombatZone)) MoveArea(b, b.Perception.BelievedPosition);
             }
         }
 
-        // Keeps a gunner fighting from around the player instead of around its squad.
+        // Keeps a gunner fighting from around where it thinks the player is instead of around its squad.
         private void MoveArea(EnemyBrain b, Vector3 feet)
         {
             // The whole boss area during the boss fight
             var area = arena != null ? arenaZone : new Bounds(feet, new Vector3(Settings.gunnerArea, AreaHeight, Settings.gunnerArea));
             float follow = arena != null ? 0.1f : Settings.gunnerAreaFollow;
             if (b.HasCombatZone && (b.CombatZone.center - area.center).sqrMagnitude < follow * follow) return;
-            // A new area drops its firing point and cover: not mid-burst or halfway over a link
+            // A new area drops a firing point or cover outside it: not mid-burst or halfway over a link
             if (b.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
             if (b.TryGetComponent<EnemyMover>(out var mover) && mover.Traversing) return;
             b.SetCombatZone(area);
@@ -323,12 +325,15 @@ namespace Combat.Runs
             Gunners = gunners;
         }
 
-        // With the limit reached, a gunner whose turn is up lets another shoot once its burst is done.
+        // With the limit reached, a gunner whose turn is up or whose shot is gone lets another shoot once its burst is done.
         private void TakeTurns(EnemyBrain b, bool full)
         {
             if (!b.HasRangedToken) { turns.Remove(b); return; }
             if (!turns.TryGetValue(b, out float since)) { turns[b] = Time.time; return; }
-            if (!full || Time.time - since < Settings.gunnerTurn || b.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
+            if (!full || b.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
+            float held = Time.time - since;
+            bool noShot = held > NoShotTime && b.TimeSinceClearShot > NoShotTime;
+            if (held < Settings.gunnerTurn && !noShot) return;
             b.ReleaseRangedToken();
             turns.Remove(b);
         }

@@ -54,14 +54,16 @@ public static class MixamoClipSetup
     // Returns true if anything changed
     internal static bool Apply(ModelImporterClipAnimation c, bool loop)
     {
-        bool same = c.lockRootRotation && !c.keepOriginalOrientation
-                    && c.lockRootHeightY && c.keepOriginalPositionY
+        // An already baked clip keeps its facing setting. A new one keeps the way it was made: based upon body
+        // orientation would turn the legs of anything that stands side-on, like a rifle stance.
+        bool original = !c.lockRootRotation || c.keepOriginalOrientation;
+        bool same = c.lockRootRotation && c.lockRootHeightY && c.keepOriginalPositionY
                     && !c.lockRootPositionXZ
                     && c.loopTime == loop && c.loopPose == loop;
         if (same) return false;
 
         c.lockRootRotation = true;          // bake rotation
-        c.keepOriginalOrientation = false;  // based upon body orientation
+        c.keepOriginalOrientation = original;
         c.lockRootHeightY = true;           // bake Y
         c.keepOriginalPositionY = true;     // based upon original
         c.lockRootPositionXZ = false;       // XZ stays unbaked
