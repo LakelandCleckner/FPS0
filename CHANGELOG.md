@@ -8,6 +8,116 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Housekeeping c
 
 ---
 
+## [0.0.25] - 2026-12-22 to 2026-12-23
+
+Map runs come alive: a wave director, squads by tier, boss fights at boss points, and Hub runs on Industrial Yard.
+
+### Added
+- `WaveDirector` and `WaveSettingsSO`: map runs stay full of enemies. 50 alive near the player at tier 1, +3% per tier, never more than 75; squads come in 25 to 70 m away at spots the player can't see.
+- Squads through climb and drop-in entries and spawn doors, one enemy at a time; about 40% of squads use one when it is free nearby.
+- 13 squads in the map mix, each with a first tier (tier 1 to tier 30). Zombie Pack, Mixed Push and Gunner Patrol can roll Major, Elite or Miniboss members, with chances that grow up to tier 30. Squads set on a map asset join that map's mix.
+- Gunner limits on maps: at most 6 shoot at once in turns of about 4 s, from an area around the player that follows them. Both are settings.
+- `MapBoss` and `BossSeal`: a full bar puts the boss at a random boss point, unaware and unhurt until the player enters its area; a glowing wall then seals the area until the boss dies. The chest and exit appear at the boss point.
+- HUD marker with distance over the waiting boss, held at the screen edge when it is out of view; "The boss is here" and "Find the boss" messages.
+- Map Lab: Waves section (shooting limit, mix preview for any tier, live counts, squad picker, spots coloured by why a squad can't come in) and Boss section (boss point picker, area checks, walls in the Scene view, a fight button per point).
+- Industrial Yard: squads come out of the warehouses' own shutters, from closed rooms the player can't enter; all four warehouses can be walked into.
+- F8 dumps list live particle effects: copies, copies on screen, particles and estimated vertices per effect.
+- `MeshVfx` shader and `MeshVfxBuilder`, with a Build Shock VFX menu item: mesh particle layers drawn as static meshes.
+
+### Changed
+- Hub runs play on Industrial Yard instead of generated rooms. Rooms stay as a run setting.
+- The progress bar needs 300 on maps; rooms stay at 150.
+- Zombies rush straight in and swing, with no waiting for a turn and no circling. The attack limit now covers gunners only.
+- Enemies never move the player; an enemy pressed into the player is moved back.
+- Shock and Fire shield bubbles and the Shock blast and hit flash are drawn as meshes, so their geometry is no longer rebuilt on the CPU every frame. Frost shield hits throw ice shards.
+- A launched run whose map can't load goes back to the Hub.
+- Gunner decision, link crossing and enemy melee logs are off by default.
+
+### Fixed
+- The vault looked empty in the Hub after a run: the player had a second `PlayerVault` in five scenes, and saving used a different one from the inventory screen. The extra ones are gone, only one is allowed per object, and a scene with more than one logs a warning.
+- Hits on targets that can't be hurt no longer show numbers or apply statuses and perks.
+
+### Removed
+- Melee attack tokens, and hold distance and circle speed on behaviour profiles.
+
+## [0.0.24] - 2026-12-16 to 2026-12-21
+
+Hand-made run maps, the first one, and enemies that climb and drop.
+
+### Added
+- Run maps: `MapSO` (id, theme, scene, size, look), a map pool and a Rooms or Maps mode on the run settings, and markers for player starts, spawn points, entries, boss points and respawn points.
+- `RunMaps`: loads a map into the Dungeon behind the loading screen, places the player and unloads it at run end. `IRunSpace` lets rooms and maps share one run flow.
+- Safe respawns on maps: the nearest respawn point with no enemy within 20 m or in sight, else the run's player start.
+- Map Lab (FPS0 › Runs): map list, Make map, marker placing, NavMesh bake, validation, starting a run on a map, and test enemies at every spawn point or link.
+- Industrial Yard: a 250 m map with hills, warehouses and a truck court, a rail platform, an open yard with a dig site, a fenced lot and a crane landmark. 4 player starts, 39 spawn points, 12 entries, 4 spawn doors, 6 boss points, 8 respawn points and 62 climb and drop links.
+- `EnemyTraversal`: enemies drop off ledges, pull up onto them and climb walls over NavMesh links, several to a link in side by side lanes. On two-way walls they turn back mid-climb when the target moves.
+- `TraversalLink`: up, down or both per link, and drop or climb down.
+- Shooters carry the gun on their back while they climb or drop. Riflemen and Pistolers run at tall walls and jump onto them.
+- Traversal test course scene, with setup tools for its links and the animator states.
+- `PackImportMover`: moves newly imported asset packs into an ignored Packs folder.
+- ProBuilder.
+
+### Changed
+- All art (models, textures, audio, source animations, interface icons) moved to the private `fps0-kits` repository, a submodule at `Assets/Imports/Kits`. The repository history was rewritten on 2026-12-18 to take it out, so commit ids from before that date changed.
+- A crossing ends when the enemy dies, and melee attacks don't start during one.
+
+## [0.0.23] - 2026-12-07 to 2026-12-16
+
+A stress test for large fights, a loading screen that prepares everything ahead, and a performance pass.
+
+### Added
+- Stress test: StressTest scene, `EnemyStressTest`, a hands-free suite of 21 runs (enemy counts, statuses, shields), Profiler readouts and reports saved beside the project.
+- Loading screen with a progress bar. `SceneWarmup` and `WarmupPlan` make enemies, shields, blasts, effects, projectiles, tracers, ground pools, pickups, damage numbers, health bars and sounds before play starts.
+- Warm-up rehearsal: each effect played once and a few ragdolls dropped behind the loading screen, then a full garbage collection.
+- `CodeWarmup` (editor only): compiles game code during the loading screen.
+- `PoolStats`: ready, in use, peak and created counts for every pool, with a report after each run in the editor.
+- Shader warm-up from a recorded variant list (60 variants in 32 shaders), with a one-button recorder; pipeline state recording for DirectX 12 and Vulkan (no recording made yet).
+- `GraphicsApiSetting`: DirectX 12, DirectX 11 or Vulkan, applied by relaunching the game. No settings screen shows it yet.
+- Shader variant stripping build step with an editable keyword list. Not yet tested in a build.
+- Stress Test and Performance Live windows (FPS0 › Testing) and AI Live (FPS0 › Enemies); F8 saves Profiler frame dumps.
+- Corpse layer and `CorpseNudge`: bodies are pushed aside when the player walks through them.
+
+### Changed
+- Enemies plan 10 times a second within 30 m of the player, 5 up to 80 m and 2 beyond, instead of every frame.
+- Shield break blasts ripple: 0.05 s between chained blasts and at most 8 per frame.
+- Several blast hits on one target in a frame show one damage number.
+- Stacked blast pushes on a corpse are capped, corpses fall asleep sooner, and they sink and return to the pool 2 per frame.
+- Damage numbers, health bars, perk tiles, pickup messages and world pickups are reused instead of rebuilt.
+- Coins dropped within 2 m of each other merge into one pickup.
+- Autosaves write on a background thread.
+- Physics runs at most 2 catch-up steps in a slow frame.
+- Dungeon warm-up is sized for 100 enemies.
+- Unused rendering features (mixed lighting, light cookies, light layers, level of detail cross fade, lens flares) are off.
+
+### Fixed
+- Zombies had no economy settings, so they dropped no Gold and rolled gear at 30% instead of 2%.
+- Pooled effects destroyed themselves when they finished, draining their pools mid-fight.
+- The pellet pattern editor no longer breaks player builds.
+
+## [0.0.22] - 2026-12-04 to 2026-12-07
+
+An economy: Gold and rarity coins, scrap, and an upgrade bench in the Hub.
+
+### Added
+- `CurrencySO`, `CurrencyDatabaseSO` and `PlayerWallet`: Gold plus a coin per rarity from Uncommon up, saved with the profile and shown in the inventory header.
+- `EconomySettingsSO`: gear chance by rank (Minor 2%, Major 10%, Elite 20%, Miniboss 100%), Gold by rank and tier, chest rewards, scrap values and upgrade costs.
+- `CoinDrop`: walk-over coin pickups with a magnet pull inside 4 m, and merged coin messages.
+- Scrap: hold X turns a carried or vault item into Gold and rarity coins. Bulk scrap in the vault works on the filtered items, with a confirm card (`UIDialog`).
+- Upgrade bench in the Hub: raises item level up to the highest cleared tier, and rarity up to Legendary (keep and raise, or reroll at half price), with a preview of what changes.
+- Loot & Economy Lab: Economy tab with a per-tier run table and run simulation.
+- Progression Live: every progression control for play mode in one window. Alt+G grants currency.
+- Save Lab test profile: writes a levelled, geared save to a slot.
+
+### Changed
+- The run chest drops 5 gear (+1 deathless), Gold worth 30 Minor kills and a rarity coin.
+- Elite and Miniboss layers no longer guarantee a drop; the rank gear chance decides.
+- The Progression Lab is split into the Scaling Lab, Loot & Economy Lab and Runs & XP Lab.
+- Every weapon archetype has unlimited reserve ammo. Rooms place no ammo pickups, and the nine magazine refill perks no longer draw from reserves.
+
+### Removed
+- Deleting items; hold X scraps them instead.
+- The Progression Lab window.
+
 ## [0.0.21] - 2026-12-01 to 2026-12-03
 
 Saving, the hub with its target dummy, and rarity that grows with tier.

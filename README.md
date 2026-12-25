@@ -1,8 +1,8 @@
 # FPS0
 
-A first-person shooter built solo in Unity, focused on data-driven combat systems: a stat and modifier engine, a single damage pipeline, status effects, rolled loot with perks and affixes, GOAP enemy AI, and a hub-and-dungeon loop of timed runs up endless tiers.
+A first-person shooter built solo in Unity, focused on data-driven combat systems: a stat and modifier engine, a single damage pipeline, status effects, rolled loot with perks and affixes, GOAP enemy AI, and a loop of timed runs on hand-made maps, up endless tiers from a hub.
 
-Internal development builds only; nothing has been released. Current version: **0.0.21** (see [CHANGELOG.md](CHANGELOG.md)).
+Internal development builds only; nothing has been released. Current version: **0.0.25** (see [CHANGELOG.md](CHANGELOG.md)).
 
 ## Highlights
 
@@ -24,11 +24,17 @@ Internal development builds only; nothing has been released. Current version: **
 
 **Progression.** Six attributes feed character stats; the damage chain is an editable formula asset per side; items level up and scale their damage, enemies scale by tier; player, item and archetype mastery XP come from kills.
 
-**Runs and the hub.** From the Hub, the Run Stone launches any unlocked tier: a timer, endless generated rooms, a progress bar that opens a boss room, deaths that cost time, and a reward chest and exit on a clear, then back to the Hub. A target dummy there reads out DPS, the last hit's formula and time to kill per enemy. Everything owned and earned is saved to slot files with exact item restore.
+**Runs and the hub.** From the Hub, the Run Stone launches any unlocked tier: a timer, a large map with enemies around the player, a progress bar that brings out the boss, deaths that cost time, and a reward chest and exit on a clear, then back to the Hub. Runs can also use endless generated rooms, a setting. A target dummy there reads out DPS, the last hit's formula and time to kill per enemy. Everything owned and earned is saved to slot files with exact item restore.
+
+**Maps and the wave director.** Run maps load into the run scene behind a loading screen. The director keeps a set number of enemies near the player (50 at tier 1, up to 75) and refills it with whole squads that arrive out of sight, climb in at entries or come out of buildings. 13 squads unlock by tier from 1 to 30. The boss waits at a marked spot, and its area seals when the player walks in. The first map is Industrial Yard, 250 m across.
+
+**Economy.** Enemies drop Gold, and the run chest adds a rarity coin. Scrapping gear, one item or in bulk, turns it into Gold and rarity coins. The upgrade bench in the Hub spends them to raise an item's level, up to the best cleared tier, and its rarity.
+
+**Loading and performance.** Everything the coming fight needs is pooled and rehearsed behind the loading screen: enemies, effects, projectiles, pickups, code and shaders. Enemies far from the player plan less often. A stress test scene runs repeatable fights and writes reports.
 
 **Enemies.** An enemy is an archetype plus rank, element and trait layers composed at spawn, so any body can take any element, shield or death effect. Ranks scale stats and tactics and show on overhead health bars; shields absorb, overflow and break with element blasts.
 
-**Enemy AI.** CrashKonijn GOAP over NavMesh with planner-chosen goals and code-built capabilities from behaviour profiles: melee hordes with attack tokens, kamikazes, ranged shooters that use automatic cover, peek, strafe, suppress and dodge, and squads with leader, flanker and suppressor roles. Encounter rooms spawn squads through doors in budgeted waves, and can be generated procedurally. Hit reactions, staggers, pooling with a full reset contract and ragdoll deaths with persistent corpses.
+**Enemy AI.** CrashKonijn GOAP over NavMesh with planner-chosen goals and code-built capabilities from behaviour profiles: melee hordes that rush the player, kamikazes, ranged shooters that use automatic cover, peek, strafe, suppress and dodge, and squads with leader, flanker and suppressor roles. Enemies climb walls and drop off roofs through links in the NavMesh. Encounter rooms spawn squads through doors in budgeted waves, and can be generated procedurally. Hit reactions, staggers, pooling with a full reset contract and ragdoll deaths with persistent corpses.
 
 ## Systems
 
@@ -43,15 +49,18 @@ Internal development builds only; nothing has been released. Current version: **
 | Perks | Recipe and runtime split, listen scopes, timed buffs, 14 perk types including hit conditions, mag refills, armed buffs and status triggers; archetype and weapon intrinsics; rolled columns by rarity and element |
 | Loot | Loot tables, rarity bands by tier, affixes (Stat, Damage, Element, Defense groups), item level drop bands, world drops, pickup toasts, Common starter kit |
 | Progression | Item level and tier scaling curves, player levels with attribute points, item XP, archetype mastery tracks |
-| Runs | Run manager and timer, endless rooms, boss room and Boss rank, respawns with time penalties, clear XP, reward chest, run HUD |
-| Hub | Hub scene, interact, Run Stone tier picker, scene travel with fade, target dummy with resistance presets and a full readout |
+| Runs | Run manager and timer, runs on maps or in endless rooms, Boss rank, respawns with time penalties, clear XP, reward chest, run HUD |
+| Maps | Map scenes with markers, map loading, wave director, squads by tier, spawn doors and entries, sealed boss fights, respawn points |
+| Economy | Wallet with Gold and a coin per rarity, enemy Gold drops, chest payouts, scrapping one item or in bulk, upgrade bench |
+| Loading | Loading screen with real progress, pool fill, effect rehearsal, code and shader warm-up, graphics API choice |
+| Hub | Hub scene, interact, Run Stone tier picker, upgrade bench, scene travel with a loading screen, target dummy with resistance presets and a full readout |
 | Saving | Save registry by stable id, slot files with backups, autosave, exact item restore, orphaned items kept |
 | Enemies | Archetypes with rank, element and trait layers, zone recolour, overhead health bars, shields, death blasts and hazard pools, hit reactions and staggers, ragdolls, pooled spawning |
-| AI | GOAP with behaviour profiles, attack tokens, melee, kamikaze, ranged combat with cover, strafing, suppression and dodges, rank tactics, squads |
+| AI | GOAP with behaviour profiles, planning rate by distance, melee rush, kamikaze, climbing and dropping, ranged combat with cover, strafing, suppression and dodges, rank tactics, squads |
 | Encounters | Encounter rooms, waves, spawn doors, procedural room generator |
 | UI | Loot-card inventory screen with loadout, character and vault tabs, drag and drop, generated descriptions with keyword popups, stat tooltips, filters and search, gamepad navigation; health bar, perk tracker, damage indicator, XP bar, run HUD, boss bar, interact prompt; floating damage numbers |
 | Input | One input router for gameplay, menus, UI and debug actions, with saved binding overrides |
-| Tools | FPS0 menu: pellet pattern and recoil pattern editors, falloff test lane, zone editor, item, perk and pool batch editors, Perk Audit and Perk Lab, Enemy Workshop and gallery, Enemy Squads and Encounter Rooms windows, status and shield VFX builders, hitbox and third-person setup tools, Damage Formula Editor, Affix Library, Progression Lab (curves, loot bands, XP, runs, hub), Save Lab, setup tools for attributes, formula, item level, tiers, affixes, XP, runs, hub and saves |
+| Tools | FPS0 menu: pellet pattern and recoil pattern editors, falloff test lane, zone editor, item, perk and pool batch editors, Perk Audit and Perk Lab, Enemy Workshop and gallery, Enemy Squads and Encounter Rooms windows, status and shield VFX builders, hitbox and third-person setup tools, Damage Formula Editor, Affix Library, Scaling Lab, Loot & Economy Lab, Runs & XP Lab and Progression Live, Map Lab, Stress Test, Performance Live and AI Live, Save Lab, setup tools for attributes, formula, item level, tiers, affixes, XP, runs, hub and saves |
 
 ## Project layout
 
@@ -61,6 +70,9 @@ Assets/Scripts/AI         perception, mover, brain, cover, squads, GOAP planning
 Assets/Scripts/Enemies    definitions, melee and ranged attacks, shields, death effects, ragdoll
 Assets/Scripts/Encounters encounter rooms, waves, spawn doors, room generator
 Assets/Scripts/Runs       run manager, rooms, rewards, hub travel, target dummy
+Assets/Scripts/Runs/Maps  map loading, wave director, squads, boss areas, Map Lab
+Assets/Scripts/Economy    currencies, wallet, coin drops, item upgrades, upgrade bench
+Assets/Scripts/Loading    loading screen, warm-up, rehearsal, shader recording and stripping
 Assets/Scripts/Saving     save data, registry, slot files, Save Lab
 Assets/Scripts/Interaction interactables and the player interactor
 Assets/Scripts/Zones      zone sets and look presets shared by guns and enemies
@@ -77,11 +89,13 @@ Assets/Shaders            zone, enemy, status overlay and shield shaders
 - Unity 6000.0.84f1, URP
 - C#, new Input System, AI Navigation
 - [CrashKonijn GOAP](https://github.com/crashkonijn/GOAP) 3.1.1, installed from GitHub through the package manifest
+- ProBuilder 6.0.9 for map ground and buildings
 - Git LFS for large model files
+- Art lives in fps0-kits, a private submodule at `Assets/Imports/Kits`. Without access to it, the project opens with models, textures and sounds missing.
 
 ## Roadmap
 
-Mastery rewards and talent trees, currencies and crafting, hub stations (vault, upgrades), elemental enemy attacks, player-side status visuals, a debug panel, reflex sights, an item icon generator, a third-person camera with melee weapons, factions, and a settings and keybinds screen.
+More run maps, tuning for waves and squads, elemental run modifiers, further performance work and a first measured build, mastery rewards and talent trees, crafting, a vault station in the Hub, elemental enemy attacks, player-side status visuals, a debug panel, reflex sights, an item icon generator, a third-person camera with melee weapons, factions, and a settings and keybinds screen.
 
 ## Third-party assets
 
@@ -96,6 +110,7 @@ Mastery rewards and talent trees, currencies and crafting, hub stations (vault, 
 | Redaction | Forest Young and Jeremy Mickel | SIL Open Font License 1.1 |
 | Human Animations | Kevin Iglesias | Unity Asset Store EULA |
 | Elemental VFX and shields (bases for the element, status and shield effects) | PixPlays | Unity Asset Store EULA |
+| Low Poly Mega City (map pieces) | JustCreate | Unity Asset Store EULA |
 | CrashKonijn GOAP | [crashkonijn](https://github.com/crashkonijn/GOAP) | Apache License 2.0 |
 | Scene Ref Attribute | [KyleBanks](https://github.com/KyleBanks/scene-ref-attribute) | See package |
 | Sizzle cymbal (poison hitmarker) | [pjcohen](https://freesound.org/s/147039/) on Freesound | Freesound license (see link) |
