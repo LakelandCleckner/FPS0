@@ -534,7 +534,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a989a95d3004d35a12b051acdfc3817, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  DetectionRange: 25
+  DetectionRange: 80
   FieldOfViewAngle: 120
   SenseRadius: 10
   EyeHeight: 1.5
@@ -818,7 +818,7 @@ MonoBehaviour:
   baseTracking: 0.5
   baseLeading: 0.6
   baseProjectileSpeed: 1
-  baseMaxRange: 30
+  baseMaxRange: 60
   baseMagazine: 24
   baseReloadTime: 2.2
   baseWindup: 0.35

@@ -105,5 +105,5 @@ MonoBehaviour:
   respawnGrace: 3
   gunnersShooting: 6
   gunnerTurn: 4
-  gunnerArea: 60
+  gunnerArea: 130
   gunnerAreaFollow: 8

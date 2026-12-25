@@ -18,7 +18,7 @@ MonoBehaviour:
   config:
     speed: 40
     maxLifetime: 3
-    maxDistance: 60
+    maxDistance: 100
     impactMode: 0
     maxPierceCount: 0
     stopOnEnvironment: 1
