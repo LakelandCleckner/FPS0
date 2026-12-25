@@ -130,18 +130,25 @@ public sealed class NumberSetting : GameSetting<float>
     public float Step { get; }
     public string Unit { get; }
 
+    // For numbers where the low end means none: its own label, and the smallest number above it.
+    private readonly string noneLabel;
+    private readonly float smallest;
+
     public NumberSetting(string id, SettingsTab tab, string group, string name,
-        float defaultValue, float low, float high, float step, string unit, string note)
+        float defaultValue, float low, float high, float step, string unit, string note,
+        string noneLabel = null, float smallest = 0f)
         : base(id, tab, group, name, defaultValue, note)
     {
+        this.noneLabel = noneLabel;
+        this.smallest = smallest;
         Low = low;
         High = high;
         Step = step;
         Unit = unit;
     }
 
-    public string RangeLabel => Label(Low) + " to " + Label(High);
-    protected override string Label(float value) => value.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
+    public string RangeLabel => noneLabel == null ? Label(Low) + " to " + Label(High) : $"{Label(smallest)} to {Label(High)}, or {noneLabel.ToLowerInvariant()}";
+    protected override string Label(float value) => noneLabel != null && value == Low ? noneLabel : value.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
 
     // Nearest slider step. Rounded so 0.1 comes out as exactly 0.1 and still counts as the default.
     public float Snap(float value)
@@ -150,12 +157,26 @@ public sealed class NumberSetting : GameSetting<float>
         return Fit((float)Math.Round(Low + steps * Step, 4));
     }
 
-    protected override float Fit(float value) => float.IsNaN(value) ? Default : Mathf.Clamp(value, Low, High);
+    // One slider step up or down.
+    public float Stepped(int by)
+    {
+        if (noneLabel != null && by > 0 && ShownValue == Low) return smallest;
+        if (noneLabel != null && by < 0 && ShownValue <= smallest) return Low;
+        return Snap(ShownValue + by * Step);
+    }
+
+    protected override float Fit(float value)
+    {
+        if (float.IsNaN(value)) return Default;
+        value = Mathf.Clamp(value, Low, High);
+        if (noneLabel == null || value >= smallest) return value;
+        return value < (Low + smallest) * 0.5f ? Low : smallest;
+    }
 
     internal override string ToText() => ShownValue.ToString("R", CultureInfo.InvariantCulture);
 
     protected override bool TryParse(string text, out float value) =>
-        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && value >= Low && value <= High;
+        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && Fit(value) == value;
 }
 
 public sealed class SwitchSetting : GameSetting<bool>
@@ -208,4 +229,50 @@ public sealed class ChoiceSetting<T> : GameSetting<T>, IChoiceSetting where T : 
 
     protected override bool TryParse(string text, out T value) =>
         Enum.TryParse(text, out value) && Array.IndexOf(Values, value) >= 0;
+}
+
+// One of a list only known while the game runs, such as what the monitor supports. A saved value stays even when it isn't on the list right now.
+public sealed class ListSetting : GameSetting<string>, IChoiceSetting
+{
+    private readonly Func<IEnumerable<string>> choices;
+    private readonly Func<string, string> label;
+    private readonly Func<string, bool> allowed;
+
+    public ListSetting(string id, SettingsTab tab, string group, string name, string defaultValue,
+        Func<IEnumerable<string>> choices, Func<string, string> label, Func<string, bool> allowed, string note)
+        : base(id, tab, group, name, defaultValue, note)
+    {
+        this.choices = choices;
+        this.label = label;
+        this.allowed = allowed;
+    }
+
+    public IReadOnlyList<string> Labels => Values().ConvertAll(v => label(v));
+
+    public int Index
+    {
+        get => Values().IndexOf(ShownValue);
+        set
+        {
+            var values = Values();
+            Value = values[Mathf.Clamp(value, 0, values.Count - 1)];
+        }
+    }
+
+    private List<string> Values()
+    {
+        var values = new List<string>(choices());
+        if (!values.Contains(ShownValue)) values.Add(ShownValue);
+        return values;
+    }
+
+    protected override string Label(string value) => label(value);
+
+    internal override string ToText() => ShownValue;
+
+    protected override bool TryParse(string text, out string value)
+    {
+        value = text;
+        return value == Default || !string.IsNullOrEmpty(value) && allowed(value);
+    }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,6 +11,8 @@ namespace Combat.UI
         private static float timeScale = 1f;
 
         public static bool Paused => owners.Count > 0;
+        // The game just paused or went on.
+        public static event Action Changed;
 
         public static void Push(object owner)
         {
@@ -17,6 +20,7 @@ namespace Combat.UI
             timeScale = Time.timeScale;
             Time.timeScale = 0f;
             AudioListener.pause = true;
+            Changed?.Invoke();
         }
 
         public static void Pop(object owner)
@@ -24,6 +28,7 @@ namespace Combat.UI
             if (owner == null || !owners.Remove(owner) || owners.Count != 0) return;
             Time.timeScale = timeScale;
             AudioListener.pause = false;
+            Changed?.Invoke();
         }
 
         // Play mode stopped while paused: the next session starts running.
