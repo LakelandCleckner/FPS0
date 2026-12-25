@@ -30,10 +30,10 @@ namespace Combat.AI
             strafeIntervalScale = 1f, dodgeChanceScale = 1f, speedScale = 1f
         };
 
-        // Pushes in, takes cover loosely, peeks often
+        // Takes cover loosely, peeks often
         public static RankTactics Minor => new RankTactics
         {
-            coverPreference = 2f, rangeShift = -3f, hideScale = 0.7f, extraPeekBursts = 0, coverHoldScale = 0.7f,
+            coverPreference = 2f, rangeShift = 0f, hideScale = 0.7f, extraPeekBursts = 0, coverHoldScale = 0.7f,
             strafeIntervalScale = 0.8f, dodgeChanceScale = 1f, speedScale = 1.1f
         };
 
@@ -91,12 +91,12 @@ namespace Combat.AI
         public float retreatDistance = 10f;
 
         [Header("Ranged: range band")]
-        [Tooltip("Closer than this: melee if it has melee, otherwise back off. Max range comes from ranged_max_range.")]
+        [Tooltip("Closer than this: melee if it has melee, otherwise back up a few steps while shooting, then stand its ground. Max range comes from ranged_max_range.")]
         public float rangedMinRange = 5f;
         [Tooltip("Preferred distance at Normal defensiveness.")]
-        public float rangedPreferredRange = 14f;
-        [Tooltip("Preferred distance shift toward min (Aggressive) or max (Defensive), as a fraction of the band.")]
-        [Range(0f, 1f)] public float rangedBandShift = 0.35f;
+        public float rangedPreferredRange = 18f;
+        [Tooltip("Preferred distance shift toward min (Aggressive) or max (Defensive), as a fraction of the band. 0 = the same distance hurt or not.")]
+        [Range(0f, 1f)] public float rangedBandShift = 0f;
 
         [Header("Ranged: firing positions")]
         [Tooltip("How far from itself the enemy looks for firing points.")]
@@ -109,10 +109,10 @@ namespace Combat.AI
         public float allySpacing = 2.5f;
         public PointWeights fireWeights = PointWeights.Fire;
         [Tooltip("Speed for short repositions: a combat walk with the rifle up (m/s).")]
-        public float walkSpeed = 1.5f;
+        public float walkSpeed = 2f;
         [Tooltip("Speed for long moves and advances (m/s).")]
         public float runSpeed = 3.5f;
-        [Tooltip("Moves longer than this run, shorter ones walk (m).")]
+        [Tooltip("Moves longer than this run, shorter ones walk (m). With a clear shot it always walks.")]
         public float runDistance = 6f;
         [Tooltip("Face a visible target while walking (strafe). Running always faces the way it's going.")]
         public bool faceWhileMoving = true;

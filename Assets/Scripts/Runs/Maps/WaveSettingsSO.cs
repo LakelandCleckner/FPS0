@@ -95,7 +95,7 @@ namespace Combat.Runs
         [Tooltip("With the limit reached, seconds a gunner may shoot before another gets its turn.")]
         [Min(0.5f)] public float gunnerTurn = 4f;
         [Tooltip("Width of the area around the player that gunners fight from (m).")]
-        [Min(10f)] public float gunnerArea = 30f;
+        [Min(10f)] public float gunnerArea = 60f;
         [Tooltip("The area follows once the player is this far from its middle (m).")]
         [Min(1f)] public float gunnerAreaFollow = 8f;
 

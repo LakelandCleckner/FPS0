@@ -111,6 +111,8 @@ namespace Combat.AI
         public const float FlankWeight = 0.8f;
         // Pull toward the squad's anchor, at the leash edge
         public const float CohesionWeight = 0.5f;
+        // Against points on the far side of the threat, which lead past it
+        public const float FarSideWeight = 0.8f;
 
         private static readonly Dictionary<object, Vector3> reserved = new Dictionary<object, Vector3>();
         private static readonly List<Vector3> candidates = new List<Vector3>(64);
@@ -157,6 +159,15 @@ namespace Combat.AI
             return off.sqrMagnitude > 0.01f ? FlankWeight * Vector3.Dot(off.normalized, flankDir) : 0f;
         }
 
+        // 0 on our side of the threat, up to FarSideWeight straight behind it
+        public static float FarSidePenalty(Vector3 from, Vector3 threat, Vector3 p)
+        {
+            Vector3 us = Flat(from - threat);
+            Vector3 there = Flat(p - threat);
+            if (us.sqrMagnitude < 0.01f || there.sqrMagnitude < 0.01f) return 0f;
+            return FarSideWeight * Mathf.Max(0f, -Vector3.Dot(us.normalized, there.normalized));
+        }
+
         // Inside the zone's footprint (height ignored)
         public static bool InZone(in Bounds zone, Vector3 p)
         {
@@ -198,8 +209,10 @@ namespace Combat.AI
             if (q.HasCurrent) candidates.Add(q.Current);
 
             // Leashed: search around the squad's anchor; outside our zone (e.g. still in a doorway): around the zone
-            Vector3 center = q.Leash.Active ? q.Leash.Anchor : q.HasZone && !InZone(q.Zone, q.From) ? q.Zone.center : q.From;
-            float reach = q.Leash.Active ? Mathf.Min(q.SearchRadius, q.Leash.Radius) : q.SearchRadius;
+            bool outside = !q.Leash.Active && q.HasZone && !InZone(q.Zone, q.From);
+            Vector3 center = q.Leash.Active ? q.Leash.Anchor : outside ? q.Zone.center : q.From;
+            float reach = q.Leash.Active ? Mathf.Min(q.SearchRadius, q.Leash.Radius)
+                        : outside ? Mathf.Max(q.SearchRadius, q.PreferredRange + 1f) : q.SearchRadius;
 
             for (int r = 0; r < Rings.Length; r++)
             {
@@ -211,7 +224,7 @@ namespace Combat.AI
                 }
             }
 
-            Vector3 fromThreat = Flat(center - q.Threat);
+            Vector3 fromThreat = Flat(q.From - q.Threat);
             float baseAngle = fromThreat.sqrMagnitude > 0.01f ? Mathf.Atan2(fromThreat.x, fromThreat.z) : 0f;
             for (int d = 0; d < ThreatDirections; d++)
             {
@@ -255,6 +268,7 @@ namespace Combat.AI
 
             if (q.HasCurrent && Flat(p - q.Current).sqrMagnitude < 1f) score += w.keepCurrent;
             score += FlankBonus(q.FlankDir, q.Threat, p);
+            score -= FarSidePenalty(q.From, q.Threat, p);
             score -= CohesionWeight * q.Leash.Stretch(p);
             return true;
         }

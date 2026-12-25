@@ -293,7 +293,7 @@ namespace Combat.Runs
             var area = arena != null ? arenaZone : new Bounds(feet, new Vector3(Settings.gunnerArea, AreaHeight, Settings.gunnerArea));
             float follow = arena != null ? 0.1f : Settings.gunnerAreaFollow;
             if (b.HasCombatZone && (b.CombatZone.center - area.center).sqrMagnitude < follow * follow) return;
-            // A new area drops its firing point and cover: not mid-burst or halfway over a link
+            // A new area drops a firing point or cover outside it: not mid-burst or halfway over a link
             if (b.Ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
             if (b.TryGetComponent<EnemyMover>(out var mover) && mover.Traversing) return;
             b.SetCombatZone(area);

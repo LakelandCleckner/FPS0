@@ -26,8 +26,8 @@ MonoBehaviour:
   coverMinTargetDistance: 6
   retreatDistance: 10
   rangedMinRange: 4
-  rangedPreferredRange: 10
-  rangedBandShift: 0.35
+  rangedPreferredRange: 12
+  rangedBandShift: 0
   firingPointSearchRadius: 12
   firingPointRecheck: 0.75
   firingPointTolerance: 1.25
@@ -55,7 +55,7 @@ MonoBehaviour:
   defDecay: 0.1
   aggressiveBelow: 0.33
   defensiveAbove: 0.66
-  walkSpeed: 1.6
+  walkSpeed: 2.2
   runSpeed: 4
   runDistance: 5
   faceWhileMoving: 1

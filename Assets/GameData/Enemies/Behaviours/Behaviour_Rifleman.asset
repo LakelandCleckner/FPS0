@@ -26,8 +26,8 @@ MonoBehaviour:
   coverMinTargetDistance: 6
   retreatDistance: 10
   rangedMinRange: 5
-  rangedPreferredRange: 14
-  rangedBandShift: 0.35
+  rangedPreferredRange: 18
+  rangedBandShift: 0
   firingPointSearchRadius: 14
   firingPointRecheck: 0.75
   firingPointTolerance: 1.25
@@ -39,7 +39,7 @@ MonoBehaviour:
     nearCover: 0.4
     exposure: 0.3
     keepCurrent: 0.6
-  walkSpeed: 1.5
+  walkSpeed: 2
   runSpeed: 3.5
   runDistance: 6
   faceWhileMoving: 1
@@ -83,7 +83,7 @@ MonoBehaviour:
   useRankTactics: 1
   minorTactics:
     coverPreference: 2
-    rangeShift: -3
+    rangeShift: 0
     hideScale: 0.7
     extraPeekBursts: 0
     coverHoldScale: 0.7

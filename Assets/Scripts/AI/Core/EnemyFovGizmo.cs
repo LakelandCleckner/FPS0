@@ -17,7 +17,7 @@ namespace Combat.AI
 
             bool alert = Application.isPlaying && (p.HasTarget || p.HasLastKnown);
             Vector3 origin = transform.position + Vector3.up * p.EyeHeight;
-            float range = p.DetectionRange;
+            float range = p.SightRange;
             float half = p.FieldOfViewAngle * 0.5f;
 
             Gizmos.color = alert ? AlertColor : IdleColor;

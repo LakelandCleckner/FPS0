@@ -128,11 +128,11 @@ namespace Combat.AI
             return found;
         }
 
-        // The spot still hides from the threat, is in the band, and its peek still sees the threat
-        public static bool StillCovers(in CoverSpot s, Vector3 threat, float minRange, float maxRange, float size)
+        // The spot still hides from the threat, is in reach, and its peek still sees the threat
+        public static bool StillCovers(in CoverSpot s, Vector3 threat, float maxRange, float size)
         {
             float d = Flat(s.Point - threat).magnitude;
-            if (d < minRange || d > maxRange) return false;
+            if (d > maxRange) return false;
             Vector3 eye = EyeOf(threat);
             if (!Blocked(eye, s.Point + Vector3.up * CrouchHeight * size)) return false;
             if (!s.Half && !Blocked(eye, s.Point + Vector3.up * HeadHeight * size)) return false;
@@ -241,6 +241,7 @@ namespace Combat.AI
             if (q.HasCurrent && Flat(p - q.Current).sqrMagnitude < SameSpot * SameSpot) score += w.keepCurrent;
             if (spot.Half) score += HalfCoverBonus;
             score += PositionScorer.FlankBonus(q.FlankDir, q.Threat, p);
+            score -= PositionScorer.FarSidePenalty(q.From, q.Threat, p);
             score -= PositionScorer.CohesionWeight * q.Leash.Stretch(p);
             return true;
         }

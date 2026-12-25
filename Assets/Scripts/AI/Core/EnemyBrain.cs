@@ -93,6 +93,22 @@ namespace Combat.AI
         private float nextCombatCoverCheck;
         private float coverHoldUntil = -1f;   // < 0: not yet settled at the current cover
 
+        // Stopping for the first clear shot, and backing up from a close target
+        private const float ClearShotTime = 0.15f;
+        private const float ClearShotReset = 1.5f;   // out of sight this long: stop again at the next clear shot
+        private const float NewPointReach = 0.9f;    // of the gun's range, so a fresh point isn't lost at the next step
+        private const float FallBack = 3f;           // a new spot is never farther from the target than this beyond where we are (m)
+        private const float BackUpStep = 2.5f;
+        private const float BackUpInterval = 1.2f;
+        private const int MaxBackUps = 2;
+        private const float BackUpReset = 2f;        // target this far outside the min range: may back up again (m)
+        private static readonly float[] BackUpAngles = { 0f, 35f, -35f, 70f, -70f };
+        private float clearSince = -1f;
+        private float lastClear = float.NegativeInfinity;
+        private bool stoppedForShot;
+        private int backUps;
+        private float nextBackUp;
+
         private readonly DecisionRecord[] recent = new DecisionRecord[RecentSize];
         private int recentCount;
         private int recentHead;
@@ -153,8 +169,9 @@ namespace Combat.AI
         {
             CombatZone = zone;
             HasCombatZone = true;
-            if (hasFiringPoint) ClearFiringPoint();
-            if (hasCombatCover) ClearCombatCover();
+            // Spots still inside it stay good
+            if (hasFiringPoint && !InZone(firingPoint)) ClearFiringPoint();
+            if (hasCombatCover && !InZone(combatCover.Point)) ClearCombatCover();
         }
 
         public void ClearCombatZone() => HasCombatZone = false;
@@ -183,6 +200,8 @@ namespace Combat.AI
         public bool RangedAllowed => IsRangedProfile && !WantsCover && !(insideMinRange && Profile.melee && melee != null);
 
         public bool NeedsReload => ranged != null && ranged.NeedsReload;
+        // The target is in sight and in the gun's reach
+        public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
         public bool HasFiringPoint => hasFiringPoint;
         public bool FiringPointValid => firingPointValid;
         public Vector3 FiringPoint => firingPoint;
@@ -276,6 +295,11 @@ namespace Combat.AI
             ClearCombatCover();
             HasCombatZone = false;
             nextDodge = 0f;
+            clearSince = -1f;
+            lastClear = float.NegativeInfinity;
+            stoppedForShot = false;
+            backUps = 0;
+            nextBackUp = 0f;
             recentCount = 0;
             recentHead = 0;
             ReleaseToken();
@@ -459,6 +483,18 @@ namespace Combat.AI
                 Replan();
             }
 
+            float now = Time.time;
+            if (TargetDistance > Profile.rangedMinRange + BackUpReset) backUps = 0;
+            StopForClearShot(now);
+
+            // Target right here and in sight, no cover to use: stand and shoot, backing up a few steps
+            if (inside && perception.TargetVisible && !hasCombatCover && !mover.Traversing)
+            {
+                if (!InFiringArea) HoldHere(now);
+                BackUp(now);
+                return;
+            }
+
             // Fighting from cover: no firing point needed
             if (UsesCover && UpdateCombatCover()) return;
 
@@ -467,7 +503,6 @@ namespace Combat.AI
                 nextFiringCheck = 0f;
 
             // Settled at the point: hold it a while before looking for a better one
-            float now = Time.time;
             if (holdUntil < 0f && InFiringPosition)
                 holdUntil = now + UnityEngine.Random.Range(Profile.pointHoldMin, Mathf.Max(Profile.pointHoldMin, Profile.pointHoldMax));
 
@@ -487,6 +522,73 @@ namespace Combat.AI
             EvaluateFiringPoint();
         }
 
+        // On the way in: stop at the first clear shot instead of running on to the chosen spot
+        private void StopForClearShot(float now)
+        {
+            if (!HasClearShot || TargetDistance > ranged.MaxRange * NewPointReach)
+            {
+                clearSince = -1f;
+                if (now - lastClear > ClearShotReset) stoppedForShot = false;
+                return;
+            }
+            lastClear = now;
+            if (clearSince < 0f) clearSince = now;
+            if (stoppedForShot || now - clearSince < ClearShotTime || mover.Traversing) return;
+
+            // Nearly at its spot: walk the rest, firing
+            bool nearCover = hasCombatCover && Flat(transform.position - combatCover.Point).magnitude <= Profile.runDistance;
+            bool nearPoint = !hasCombatCover && hasFiringPoint && firingPointValid
+                             && Flat(transform.position - firingPoint).magnitude <= Profile.runDistance;
+            if (nearCover || nearPoint) { stoppedForShot = true; return; }
+            // Keep going until clear of the others, so a squad doesn't pile up in a doorway
+            if (Crowded() || !InZone(transform.position)) return;
+            stoppedForShot = true;
+            HoldHere(now);
+        }
+
+        // Fight from where it stands for a while before looking for cover or a better point
+        private void HoldHere(float now)
+        {
+            bool hadCover = hasCombatCover;
+            if (hadCover) ClearCombatCover();
+            nextCombatCoverCheck = now + UnityEngine.Random.Range(Profile.pointHoldMin, Mathf.Max(Profile.pointHoldMin, Profile.pointHoldMax));
+            Vector3 here = NavMesh.SamplePosition(transform.position, out var hit, 1f, NavMesh.AllAreas) ? hit.position : transform.position;
+            SetFiringPoint(here, true, true);
+            holdUntil = -1f;
+            nextFiringCheck = now + Profile.firingPointRecheck;
+            if (hadCover) Replan();
+        }
+
+        // A few steps straight back, still facing the target and shooting; then it stands its ground
+        private void BackUp(float now)
+        {
+            if (now < nextBackUp || backUps >= MaxBackUps || mover.Stunned || mover.Dodging) return;
+            nextBackUp = now + BackUpInterval;
+            Vector3 threat = perception.BelievedPosition;
+            Vector3 away = Flat(transform.position - threat);
+            if (away.sqrMagnitude < 0.01f) away = -transform.forward;
+            away.Normalize();
+            for (int i = 0; i < BackUpAngles.Length; i++)
+            {
+                Vector3 to = transform.position + Quaternion.AngleAxis(BackUpAngles[i], Vector3.up) * away * BackUpStep;
+                if (!NavMesh.SamplePosition(to, out var hit, 0.6f, NavMesh.AllAreas) || !InZone(hit.position)) continue;
+                if (NavMesh.Raycast(transform.position, hit.position, out _, NavMesh.AllAreas)) continue;
+                if (!PositionScorer.HasLineOfSight(hit.position, threat, SizeScale)) continue;
+                backUps++;
+                SetFiringPoint(hit.position, true, true);
+                return;
+            }
+        }
+
+        // Another enemy is standing within the spacing
+        private bool Crowded()
+        {
+            float r2 = Profile.allySpacing * Profile.allySpacing;
+            for (int i = 0; i < Active.Count; i++)
+                if (Active[i] != this && Flat(Active[i].transform.position - transform.position).sqrMagnitude < r2) return true;
+            return false;
+        }
+
         // Keeps the cover while it hides and its hold lasts; true while there is cover to fight from
         private bool UpdateCombatCover()
         {
@@ -498,13 +600,21 @@ namespace Combat.AI
 
             bool valid = hasCombatCover
                          && SquadLeash.Holds(combatCover.Point) && InZone(combatCover.Point)
-                         && CoverFinder.StillCovers(combatCover, perception.BelievedPosition, Profile.rangedMinRange, ranged.MaxRange, SizeScale);
+                         && CoverFinder.StillCovers(combatCover, perception.BelievedPosition, ranged.MaxRange, SizeScale);
             bool holding = coverHoldUntil < 0f || now < coverHoldUntil;
             if (valid && holding)
             {
                 nextCombatCoverCheck = now + CoverRecheck;
                 return true;
             }
+            // Outflanked, but there's a shot: fight from here before moving to new cover
+            if (hasCombatCover && !valid && HasClearShot && InZone(transform.position) && !mover.Traversing)
+            {
+                HoldHere(now);
+                return false;
+            }
+            // Cover near us can't be in reach yet
+            if (!hasCombatCover && TargetDistance > ranged.MaxRange + Profile.firingPointSearchRadius) return false;
             if (!PositionScorer.TryBeginEvaluation()) return hasCombatCover;   // over budget: keep what we have, retry next frame
             EvaluateCombatCover(now);
             return hasCombatCover;
@@ -516,7 +626,7 @@ namespace Combat.AI
             var cam = Camera.main;
             Vector3 threat = perception.BelievedPosition;
             float min = p.rangedMinRange;
-            float max = Mathf.Max(min + 1f, ranged.MaxRange);
+            float max = NewPointRange(min);
 
             var q = new CoverQuery
             {
@@ -581,8 +691,8 @@ namespace Combat.AI
         private bool ValidPoint(Vector3 p)
         {
             Vector3 threat = perception.BelievedPosition;
-            float d = Flat(p - threat).magnitude;
-            if (d < Profile.rangedMinRange || d > ranged.MaxRange) return false;
+            // Too close is no reason to leave: BackUp deals with that
+            if (Flat(p - threat).magnitude > ranged.MaxRange) return false;
             if (!SquadLeash.Holds(p) || !InZone(p)) return false;
             return PositionScorer.HasLineOfSight(p, threat, SizeScale);
         }
@@ -593,7 +703,7 @@ namespace Combat.AI
             Vector3 threat = perception.BelievedPosition;
             var cam = Camera.main;
             float min = p.rangedMinRange;
-            float max = Mathf.Max(min + 1f, ranged.MaxRange);
+            float max = NewPointRange(min);
 
             var q = new PointQuery
             {
@@ -629,8 +739,14 @@ namespace Combat.AI
                 return;
             }
 
-            // Nowhere has sight of the target: advance along the line toward it and look again from there
+            // Nowhere near has sight of the target: head for it, and stop at the first clear shot
             LastPointSearchFailed = true;
+            if (!q.Leash.Active && NavMesh.SamplePosition(threat, out var at, 3f, NavMesh.AllAreas) && InZone(at.position))
+            {
+                SetFiringPoint(at.position, false);
+                return;
+            }
+            // Leashed, or the target is off the NavMesh: a step along the line toward it
             Vector3 dir = Flat(threat - transform.position);
             float step = Mathf.Min(p.firingPointSearchRadius * 0.5f, Mathf.Max(1f, dir.magnitude - min));
             Vector3 ahead = transform.position + (dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward) * step;
@@ -647,17 +763,21 @@ namespace Combat.AI
             else ClearFiringPoint();
         }
 
-        // Aggressive leans toward the min range, Defensive toward the max
+        // Farthest a new spot may be from the target: in the gun's reach, and never a long way back from where we are
+        private float NewPointRange(float min)
+            => Mathf.Clamp(TargetDistance + FallBack, min + 1f, Mathf.Max(min + 1f, ranged.MaxRange * NewPointReach));
+
+        // Aggressive leans toward the min range, Defensive toward the max. Already closer: content with where it is
         private float PreferredRange(float min, float max)
         {
             float shift = Profile.rangedBandShift * (max - min);
             float pref = Profile.rangedPreferredRange + Tactics.rangeShift;
             if (Band == DefensiveBand.Aggressive) pref -= shift;
             else if (Band == DefensiveBand.Defensive) pref += shift;
-            return Mathf.Clamp(pref, min, max);
+            return Mathf.Min(Mathf.Clamp(pref, min, max), Mathf.Max(min, TargetDistance));
         }
 
-        private void SetFiringPoint(Vector3 point, bool valid)
+        private void SetFiringPoint(Vector3 point, bool valid, bool keepAim = false)
         {
             bool moved = !hasFiringPoint || Flat(point - firingPoint).magnitude > Profile.firingPointTolerance;
             bool hadPoint = hasFiringPoint;
@@ -665,7 +785,7 @@ namespace Combat.AI
             hasFiringPoint = true;
             firingPointValid = valid;
             if (!moved) return;
-            if (ranged != null) ranged.ResetAim();
+            if (ranged != null && !keepAim) ranged.ResetAim();
             if (!valid) Raise(EnemyDecision.Advancing);
             else if (hadPoint) Raise(EnemyDecision.Repositioning);
             Replan();

@@ -25,7 +25,7 @@ namespace Combat.Runs.EditorTools
         private const float Reach = 2f;
         private const float ContactInterval = 1f;
         // Gunners pick firing points inside this square around the player (m)
-        private const float ZoneSize = 30f;
+        private const float ZoneSize = 60f;
         // The player walks this far from the middle of a gunner's zone before it moves (m)
         private const float ZoneMove = 8f;
 

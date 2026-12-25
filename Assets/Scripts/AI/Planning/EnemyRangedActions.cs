@@ -54,6 +54,7 @@ namespace Combat.AI.Goap
         protected virtual bool HasDestination(Data data) => data.Brain == null || data.Brain.HasFiringPoint;
 
         // Run long moves, walk short ones; 1 m of hysteresis so a move near the threshold doesn't flip gait.
+        // With a clear shot it always walks, facing the target and firing.
         // Always run to a climb or drop: the top of a wall is close on the ground plan but a long way round.
         private static void UpdateGait(IMonoAgent agent, Data data)
         {
@@ -72,6 +73,7 @@ namespace Combat.AI.Goap
                 left = d.magnitude;
             }
             if (data.Mover.CrossingAhead) data.Running = true;
+            else if (data.FireWhileWalking && data.Brain != null && data.Brain.HasClearShot) data.Running = false;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
@@ -88,8 +90,9 @@ namespace Combat.AI.Goap
                         && !data.Ranged.NeedsReload && (data.Brain == null || data.Brain.RangedAllowed);
             if (fire == data.Firing) return;
             data.Firing = fire;
-            if (fire) data.Ranged.Engage();
-            else data.Ranged.Disengage();
+            if (fire) { data.Ranged.Engage(); return; }
+            data.Ranged.Disengage();
+            if (data.Brain != null) data.Brain.ReleaseRangedToken();
         }
 
         // Strafe facing a visible target while walking; running faces the way it's going
@@ -110,7 +113,11 @@ namespace Combat.AI.Goap
 
         public override void End(IMonoAgent agent, Data data)
         {
-            if (data.Firing && data.Ranged != null) data.Ranged.Disengage();
+            if (data.Firing)
+            {
+                if (data.Ranged != null) data.Ranged.Disengage();
+                if (data.Brain != null) data.Brain.ReleaseRangedToken();
+            }
             data.Firing = false;
             if (data.Mover == null) return;
             data.Mover.ReleaseFace(data);
@@ -176,10 +183,20 @@ namespace Combat.AI.Goap
             if (!data.Engaged)
             {
                 data.Engaged = true;
-                data.Mover.RequestPoint(data, data.Brain.FiringPoint);
+                data.Anchor = data.Brain.FiringPoint;
+                data.Mover.RequestPoint(data, data.Anchor);
                 data.Mover.RequestFace(data);
                 data.Ranged.Engage();
                 data.Brain.Raise(EnemyDecision.Engaging);
+            }
+
+            // The point moved a few steps (backing up): walk there without stopping the fire
+            if ((data.Brain.FiringPoint - data.Anchor).sqrMagnitude > 0.01f)
+            {
+                data.Anchor = data.Brain.FiringPoint;
+                data.StrafeOffset = 0f;
+                data.NextStrafe = Time.time + StrafeInterval(data.Brain);
+                data.Mover.RequestPoint(data, data.Anchor);
             }
 
             data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
@@ -248,6 +265,7 @@ namespace Combat.AI.Goap
             public EnemyRangedAttack Ranged;
             public float Tolerance;
             public bool Engaged;
+            public Vector3 Anchor;
             public float StrafeOffset;
             public float NextStrafe;
         }

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using Combat.Enemies;
 using Combat.Spawning;
 
 namespace Combat.AI
@@ -77,7 +78,12 @@ namespace Combat.AI
         // Our own sight, hearing or a hit put the target here (not shared contact)
         public event Action<Vector3> Contact;
 
+        // Shooters see at least as far as their gun reaches
+        public float SightRange => ranged != null ? Mathf.Max(DetectionRange, ranged.MaxRange + GunSightMargin) : DetectionRange;
+        private const float GunSightMargin = 2f;
+
         private CombatantHealth health;
+        private EnemyRangedAttack ranged;
         private int sightMask;
         private float nextPerception;
         private float lastContactTime = float.NegativeInfinity;
@@ -92,6 +98,7 @@ namespace Combat.AI
         private void Awake()
         {
             health = GetComponent<CombatantHealth>();
+            ranged = GetComponent<EnemyRangedAttack>();
             sightMask = LayerMask.GetMask("Default", "Ground", "Player");
         }
 
@@ -233,7 +240,7 @@ namespace Combat.AI
 
             SampleTargetVelocity();
 
-            TargetVisible = distance <= DetectionRange && HasLineOfSight(eye, to, distance);
+            TargetVisible = distance <= SightRange && HasLineOfSight(eye, to, distance);
             if (!TargetVisible) return;
 
             Vector3 flatTo = to; flatTo.y = 0f;
