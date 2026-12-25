@@ -5,6 +5,7 @@ using UnityEngine.AI;
 namespace Combat.AI
 {
     // The way into gun range: the next spot hidden from the target, reached with as little of the way in its sight as possible.
+    // Closer means less way to go along its route, so walking round through a gate counts.
     // Or a short sprint off to one side, when there is none.
     public static class ApproachFinder
     {
@@ -29,6 +30,13 @@ namespace Combat.AI
         private static readonly Vector3[] points = new Vector3[Finalists];
         private static readonly float[] scores = new float[Finalists];
         private static NavMeshPath path;
+
+        // Points along the route to the target and the way left from each
+        private static readonly float[] RouteSteps = { 0f, 6f, 12f, 18f, 24f, 40f };
+        private static readonly Vector3[] routePoints = new Vector3[RouteSteps.Length + 1];
+        private static readonly float[] routeLeft = new float[RouteSteps.Length + 1];
+        private static int routeCount;
+        private static float routeLength;
         private static readonly Vector3[] corners = new Vector3[64];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -41,7 +49,7 @@ namespace Combat.AI
         {
             spot = from;
             Vector3 eye = CoverFinder.EyeOf(threat);
-            float now = Flat(from - threat).magnitude;
+            Route(from, threat);
             Vector3 across = Vector3.Cross(Vector3.up, Flat(from - threat).normalized) * side;
 
             int count = 0;
@@ -56,11 +64,12 @@ namespace Combat.AI
                     if (NavMesh.FindClosestEdge(p, out var edge, NavMesh.AllAreas) && edge.distance < EdgeReach) p = edge.position;
 
                     float dist = Flat(p - threat).magnitude;
-                    float progress = now - dist;
-                    if (dist < minDistance || progress < (exposed ? -BreakSightLoss : MinProgress)) continue;
+                    if (dist < minDistance) continue;
                     if (Flat(p - from).sqrMagnitude < SameSpot * SameSpot || Taken(p, owner)) continue;
                     if (!leash.Holds(p) || (hasZone && !PositionScorer.InZone(zone, p))) continue;
                     if (!CoverFinder.Hidden(p, eye, size)) continue;
+                    float progress = Progress(p);
+                    if (progress < (exposed ? -BreakSightLoss : MinProgress)) continue;
 
                     float score = progress - LengthCost * Flat(p - from).magnitude + SideWeight * Vector3.Dot(Flat(p - from).normalized, across);
                     Place(p, score, ref count);
@@ -87,9 +96,10 @@ namespace Combat.AI
         public static bool FindDash(Vector3 from, Vector3 threat, int side, float minDistance, object owner, out Vector3 spot)
         {
             spot = from;
-            Vector3 to = Flat(threat - from);
-            float length = Mathf.Min(DashLength, to.magnitude - minDistance);
-            if (length < 1f) return false;
+            float length = Mathf.Min(DashLength, Flat(threat - from).magnitude - minDistance);
+            Route(from, threat);
+            Vector3 to = Flat(routePoints[Mathf.Min(1, routeCount - 1)] - from);
+            if (length < 1f || to.sqrMagnitude < 0.01f) return false;
             to.Normalize();
             for (int s = 0; s < 2; s++)
                 for (int i = 0; i < DashAngles.Length; i++)
@@ -105,6 +115,53 @@ namespace Combat.AI
         }
 
         public static void Release(object owner) => reserved.Remove(owner);
+
+        // Works out the way to the target; a straight line when it can't be walked
+        private static void Route(Vector3 from, Vector3 threat)
+        {
+            if (path == null) path = new NavMeshPath();
+            int n = 0;
+            if (NavMesh.SamplePosition(threat, out var on, 4f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(from, on.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
+                n = path.GetCornersNonAlloc(corners);
+            if (n < 2)
+            {
+                corners[0] = from;
+                corners[1] = threat;
+                n = 2;
+            }
+
+            routeLength = 0f;
+            for (int i = 1; i < n; i++) routeLength += Vector3.Distance(corners[i - 1], corners[i]);
+            routeCount = 0;
+            float before = 0f;
+            for (int i = 1; i < n && routeCount < RouteSteps.Length; i++)
+            {
+                float part = Vector3.Distance(corners[i - 1], corners[i]);
+                while (part > 0.01f && routeCount < RouteSteps.Length && RouteSteps[routeCount] <= before + part)
+                {
+                    float at = RouteSteps[routeCount];
+                    routePoints[routeCount] = Vector3.Lerp(corners[i - 1], corners[i], (at - before) / part);
+                    routeLeft[routeCount++] = routeLength - at;
+                }
+                before += part;
+            }
+            routePoints[routeCount] = corners[n - 1];
+            routeLeft[routeCount++] = 0f;
+        }
+
+        // How much less way is left from this point: straight to a point of the route, then along it
+        private static float Progress(Vector3 p)
+        {
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < routeCount; i++)
+            {
+                float progress = routeLength - routeLeft[i] - Vector3.Distance(p, routePoints[i]);
+                if (progress <= best || NavMesh.Raycast(p, routePoints[i], out _, NavMesh.AllAreas)) continue;
+                best = progress;
+            }
+            return best;
+        }
 
         // Length of the walk and how much of it the target can see; false when it can't get there
         private static bool Walk(Vector3 from, Vector3 to, Vector3 eye, float size, out float length, out float seen)
