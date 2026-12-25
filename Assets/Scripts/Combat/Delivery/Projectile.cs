@@ -214,8 +214,7 @@ namespace Combat.Delivery
 
         private void HandleHit(RaycastHit hit)
         {
-            var playerHitbox = hit.collider.GetComponent<PlayerHitbox>();
-            if (playerHitbox != null)
+            if (hit.collider.TryGetComponent<PlayerHitbox>(out var playerHitbox))
             {
                 HandlePlayerHit(hit, playerHitbox);
                 return;

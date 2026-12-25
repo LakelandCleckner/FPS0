@@ -37,8 +37,7 @@ namespace Combat.Delivery
                 return;
             }
 
-            var playerHitbox = hit.collider.GetComponent<PlayerHitbox>();
-            if (playerHitbox != null)
+            if (hit.collider.TryGetComponent<PlayerHitbox>(out var playerHitbox))
             {
                 // No impact spark in the player's face
                 TracerVfx.Fire(start, hit.point, type, false, round);

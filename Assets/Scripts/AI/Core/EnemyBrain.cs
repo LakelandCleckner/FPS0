@@ -57,7 +57,6 @@ namespace Combat.AI
         private EnemyPerception perception;
         private EnemyDefinitionApplier definition;
         private CombatantHealth health;
-        private EnemyShield shield;
         private EnemyRangedAttack ranged;
         private EnemyMeleeAttack melee;
         private bool bound;
@@ -346,7 +345,8 @@ namespace Combat.AI
 
         private void UpdateShield()
         {
-            if (shield == null) shield = GetComponent<EnemyShield>();
+            // The definition knows this life's shield; most enemies have none
+            var shield = definition != null ? definition.Shield : null;
             bool down = ShieldDown;
             if (shield == null || shield.MaxShield <= 0f) down = false;
             else if (shield.CurrentShield <= 0f) down = true;

@@ -324,8 +324,7 @@ namespace Combat.Enemies
                 Collider fallback = null;
                 for (int k = 0; k < n; k++)
                 {
-                    var hb = overlap[k].GetComponent<PlayerHitbox>();
-                    if (hb != null && hb.Hurtbox != null)
+                    if (overlap[k].TryGetComponent<PlayerHitbox>(out var hb) && hb.Hurtbox != null)
                     {
                         float d = (overlap[k].ClosestPoint(from) - from).sqrMagnitude;
                         if (d < bestDist) { bestDist = d; best = hb; }
