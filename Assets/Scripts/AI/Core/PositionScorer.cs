@@ -131,6 +131,10 @@ namespace Combat.AI
         private const float AllyHeight = 1.9f;
         private static readonly Vector3[] finalPoints = new Vector3[Finalists];
         private static readonly float[] finalScores = new float[Finalists];
+
+        // Where a hidden target may step out
+        private static readonly float[] ExitRings = { 1.5f, 3f, 5f };
+        private const int ExitDirections = 8;
         private static int frame = -1;
         private static int evaluations;
         private static int geometryMask = -1;
@@ -286,6 +290,34 @@ namespace Combat.AI
                 if (y > at.y - 0.2f && y < at.y + AllyHeight * b.SizeScale) return true;
             }
             return false;
+        }
+
+        // Where a hidden target should come into view of an enemy here: the nearest spot it can walk straight to
+        // that we can see, favouring the way it was heading
+        public static bool FindExit(Vector3 from, Vector3 target, Vector3 heading, float size, out Vector3 exit)
+        {
+            exit = target;
+            if (!NavMesh.SamplePosition(target, out var start, 2f, NavMesh.AllAreas)) return false;
+            heading = Flat(heading);
+            heading = heading.sqrMagnitude > 0.04f ? heading.normalized : Vector3.zero;
+
+            float best = float.MaxValue;
+            for (int r = 0; r < ExitRings.Length; r++)
+            {
+                for (int d = 0; d < ExitDirections; d++)
+                {
+                    float a = (d + r * 0.5f) * Mathf.PI * 2f / ExitDirections;
+                    Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    float score = ExitRings[r] - 2f * Vector3.Dot(dir, heading);
+                    if (score >= best) continue;
+                    if (!NavMesh.SamplePosition(start.position + dir * ExitRings[r], out var hit, 1f, NavMesh.AllAreas)) continue;
+                    if (NavMesh.Raycast(start.position, hit.position, out _, NavMesh.AllAreas)) continue;
+                    if (!HasLineOfSight(from, hit.position, size)) continue;
+                    best = score;
+                    exit = hit.position;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         // Rings around the enemy, a ring around the threat at the preferred range, and the current point

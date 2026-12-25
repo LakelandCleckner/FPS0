@@ -109,8 +109,17 @@ namespace Combat.AI
         private int backUps;
         private float nextBackUp;
 
+        // Target out of sight: some keep their gun on where it should come out, the rest go for another angle
+        private const float WatchInterval = 1f;
+        private const float LostSightTime = 1f;      // lost this recently counts as just now
+        private const float LoneHoldChance = 0.6f;
         private const float LookAheadTime = 1.5f;
         private const float LookAheadMax = 6f;
+        private bool anglePicked;
+        private bool holdsAngle;
+        private bool watchTried;
+        private float holdAngleUntil;
+        private float nextWatch;
 
         private readonly DecisionRecord[] recent = new DecisionRecord[RecentSize];
         private int recentCount;
@@ -205,6 +214,8 @@ namespace Combat.AI
         public bool NeedsReload => ranged != null && ranged.NeedsReload;
         // The target is in sight and in the gun's reach
         public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
+        // Keeping its gun on where the target should come out
+        public bool HoldsAngle => holdsAngle && !perception.TargetVisible && Time.time < holdAngleUntil;
         public float TimeSinceClearShot => HasClearShot ? 0f : Time.time - lastClear;
         public bool HasFiringPoint => hasFiringPoint;
         public bool FiringPointValid => firingPointValid;
@@ -304,6 +315,8 @@ namespace Combat.AI
             stoppedForShot = false;
             backUps = 0;
             nextBackUp = 0f;
+            anglePicked = holdsAngle = watchTried = false;
+            holdAngleUntil = nextWatch = 0f;
             recentCount = 0;
             recentHead = 0;
             ReleaseToken();
@@ -477,6 +490,8 @@ namespace Combat.AI
             {
                 if (hasFiringPoint) ClearFiringPoint();
                 if (hasCombatCover) ClearCombatCover();
+                anglePicked = holdsAngle = false;
+                if (perception.Watching) perception.StopWatching();
                 return;
             }
 
@@ -490,6 +505,7 @@ namespace Combat.AI
             float now = Time.time;
             if (TargetDistance > Profile.rangedMinRange + BackUpReset) backUps = 0;
             StopForClearShot(now);
+            UpdateWatch(now);
 
             // Target right here and in sight, no cover to use: stand and shoot, backing up a few steps
             if (inside && perception.TargetVisible && !hasCombatCover && !mover.Traversing)
@@ -498,6 +514,9 @@ namespace Combat.AI
                 BackUp(now);
                 return;
             }
+
+            // Keep the gun on the corner instead of leaving the moment the target ducks away
+            if (HoldsAngle && !hasCombatCover && InFiringArea && (perception.Watching || !watchTried)) return;
 
             // Fighting from cover: no firing point needed
             if (UsesCover && UpdateCombatCover()) return;
@@ -524,6 +543,49 @@ namespace Combat.AI
             nextFiringCheck = now + Profile.firingPointRecheck;
             holdUntil = -1f;
             EvaluateFiringPoint();
+        }
+
+        // Out of sight: works out where the target should come out, and who waits for it there
+        private void UpdateWatch(float now)
+        {
+            if (perception.TargetVisible)
+            {
+                anglePicked = holdsAngle = watchTried = false;
+                nextWatch = 0f;
+                if (perception.Watching) perception.StopWatching();
+                return;
+            }
+            if (!anglePicked)
+            {
+                anglePicked = true;
+                holdsAngle = now - lastClear <= LostSightTime && TakesTheAngle();
+                holdAngleUntil = now + UnityEngine.Random.Range(Profile.holdAngleMin, Mathf.Max(Profile.holdAngleMin, Profile.holdAngleMax));
+            }
+
+            bool inCover = InCover;
+            if (!inCover && !InFiringArea)
+            {
+                if (perception.Watching) perception.StopWatching();
+                return;
+            }
+            if (now < nextWatch || !PositionScorer.TryBeginEvaluation()) return;
+            nextWatch = now + WatchInterval;
+            watchTried = true;
+            Vector3 from = inCover ? combatCover.Peek : transform.position;
+            if (PositionScorer.FindExit(from, perception.BelievedPosition, perception.LastSeenVelocity, SizeScale, out var exit)) perception.Watch(exit);
+            else perception.StopWatching();
+        }
+
+        // Flankers never wait; at most half of a squad does
+        private bool TakesTheAngle()
+        {
+            if (Squad == null || Squad.Members.Count < 2) return UnityEngine.Random.value < LoneHoldChance;
+            if (Role == SquadRole.Flanker) return false;
+            int waiting = 0;
+            var members = Squad.Members;
+            for (int i = 0; i < members.Count; i++)
+                if (members[i] != this && members[i].HoldsAngle) waiting++;
+            return (waiting + 1) * 2 <= members.Count;
         }
 
         // Where the target will be shortly if it keeps going, stopping at walls and ledges
@@ -624,6 +686,17 @@ namespace Combat.AI
             if (hasCombatCover && !valid && HasClearShot && InZone(transform.position) && !mover.Traversing)
             {
                 HoldHere(now);
+                return false;
+            }
+            // The target left the cover's view: step out and wait for it with the gun up
+            if (hasCombatCover && !valid && HoldsAngle && InCover && perception.Watching)
+            {
+                Vector3 peek = combatCover.Peek;
+                ClearCombatCover();
+                nextCombatCoverCheck = holdAngleUntil;
+                SetFiringPoint(peek, true);
+                holdUntil = -1f;
+                Replan();
                 return false;
             }
             // Cover near us can't be in reach yet
@@ -875,11 +948,14 @@ namespace Combat.AI
         // Flankers favour points off to one side of the target, away from the squad's line
         public Vector3 FlankDirection(Vector3 threat)
         {
-            if (Role != SquadRole.Flanker || Squad == null) return Vector3.zero;
-            Vector3 d = Flat(Squad.Center - threat);
+            // Whoever isn't waiting for a hidden target goes for another angle too
+            bool newAngle = anglePicked && !holdsAngle;
+            if (Role != SquadRole.Flanker && !newAngle) return Vector3.zero;
+            int side = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
+            Vector3 d = Flat((Squad != null ? Squad.Center : transform.position) - threat);
             if (d.sqrMagnitude < 0.01f) d = Flat(transform.position - threat);
             if (d.sqrMagnitude < 0.01f) return Vector3.zero;
-            return Vector3.Cross(Vector3.up, d.normalized) * FlankSide;
+            return Vector3.Cross(Vector3.up, d.normalized) * side;
         }
 
         // Leader down: shaken; Minors break and fall back

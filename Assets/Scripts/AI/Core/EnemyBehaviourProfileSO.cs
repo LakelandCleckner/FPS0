@@ -137,6 +137,10 @@ namespace Combat.AI
         [Tooltip("Extra aim cone while suppressing (degrees).")]
         public float suppressSpread = 3f;
 
+        [Tooltip("Seconds some of them keep the gun on where a hidden target should come out before moving on (random between min and max).")]
+        public float holdAngleMin = 3f;
+        public float holdAngleMax = 6f;
+
         [Header("Ranged: cover")]
         [Tooltip("Fight from cover when there is some in the range band: hide, peek out, burst, duck back. Falls back to firing points.")]
         public bool useCover = true;

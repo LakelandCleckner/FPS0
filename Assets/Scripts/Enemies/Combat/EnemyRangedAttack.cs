@@ -260,7 +260,7 @@ namespace Combat.Enemies
             }
 
             float lowerAfter = (profile != null ? profile.lowerAfter : 2.5f) * SuppressScale;
-            bool wantAim = Engaged && perception != null && perception.HasTarget && now - lastVisibleTime <= lowerAfter;
+            bool wantAim = Engaged && perception != null && perception.HasTarget && (now - lastVisibleTime <= lowerAfter || perception.Watching);
             SetAiming(wantAim);
             if (!aiming) { if (CurrentPhase == Phase.Bursting) EndBurst(); CurrentPhase = Phase.Lowered; return; }
 
@@ -324,7 +324,7 @@ namespace Combat.Enemies
         private bool WaitForLine(float now)
         {
             blockedCheck = now;
-            if (!PositionScorer.AllyInLine(MuzzlePosition, perception.BelievedPosition + Vector3.up * targetAimHeight, transform))
+            if (!PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * targetAimHeight, transform))
             {
                 blockedSince = -1f;
                 return false;
@@ -342,7 +342,7 @@ namespace Combat.Enemies
             // Far shots are aimed first
             if (visible && profile != null && SettleProgress < profile.farSettle * FarShare) return false;
 
-            Vector3 to = perception.BelievedPosition - transform.position;
+            Vector3 to = perception.AimSpot - transform.position;
             to.y = 0f;
             if (to.magnitude > MaxRange) return false;
             if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
@@ -393,7 +393,7 @@ namespace Combat.Enemies
         // Believed position at chest height, led by the target's speed for projectiles
         private Vector3 PredictAimPoint()
         {
-            Vector3 p = perception.BelievedPosition + Vector3.up * targetAimHeight;
+            Vector3 p = perception.AimSpot + Vector3.up * targetAimHeight;
             float speed = ProjectileSpeed();
             if (speed > 0f && perception.TargetVisible)
             {

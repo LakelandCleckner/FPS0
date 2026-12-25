@@ -65,6 +65,11 @@ namespace Combat.AI
 
         // Where the enemy thinks the target is: its real position only while visible
         public Vector3 BelievedPosition => TargetVisible && Target != null ? TargetFeet : lastSeenPosition;
+        // Where to look and aim: the target while visible, then where it should come out, else where it was last
+        public Vector3 AimSpot => !TargetVisible && Watching ? watchPoint : BelievedPosition;
+        // Out of sight, but the spot it should come out at is known
+        public bool Watching { get; private set; }
+        public Vector3 LastSeenVelocity => lastSeenVelocity;
         public Vector3 TargetVelocity => TargetVisible ? currentVelocity : Vector3.zero;
         public float TimeSinceContact => Time.time - lastContactTime;
         public Vector3 EyePosition => transform.position + Vector3.up * EyeHeight;
@@ -88,6 +93,7 @@ namespace Combat.AI
         private float nextPerception;
         private float lastContactTime = float.NegativeInfinity;
         private Vector3 lastSeenPosition;
+        private Vector3 watchPoint;
         private Vector3 lastSeenVelocity;
         private Vector3 currentVelocity;
         private Transform view;
@@ -125,7 +131,8 @@ namespace Combat.AI
             TargetVisible = false;
             TargetSeesMe = false;
             AimedAt = false;
-            currentVelocity = Vector3.zero;
+            currentVelocity = lastSeenVelocity = Vector3.zero;
+            Watching = false;
             Set(false, false);
             SetStatus(CombatStatus.Idle);
         }
@@ -321,6 +328,15 @@ namespace Combat.AI
             LastKnownHeading = lastSeenVelocity.sqrMagnitude > 0.01f ? lastSeenVelocity.normalized : toPos.normalized;
             Set(false, true);
         }
+
+        // Keep looking and aiming at this spot while the target is hidden
+        public void Watch(Vector3 point)
+        {
+            watchPoint = point;
+            Watching = true;
+        }
+
+        public void StopWatching() => Watching = false;
 
         // The search reached the last known position and looked around.
         public void ClearLastKnown() => Set(HasTarget, false);

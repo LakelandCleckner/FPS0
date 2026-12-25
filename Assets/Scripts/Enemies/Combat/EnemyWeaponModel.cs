@@ -226,7 +226,7 @@ namespace Combat.Enemies
 
             Vector3 point = phase == EnemyRangedAttack.Phase.Bursting && ranged.LastAimPoint != Vector3.zero
                 ? ranged.LastAimPoint
-                : perception.BelievedPosition + Vector3.up * targetAimHeight;
+                : perception.AimSpot + Vector3.up * targetAimHeight;
             var gun = Gun.transform;
             Vector3 dir = point - gun.position;
             if (dir.sqrMagnitude < 0.01f) return;

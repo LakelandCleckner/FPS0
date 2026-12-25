@@ -101,7 +101,7 @@ namespace Combat.AI.Goap
             if (data.Mover == null || data.Perception == null) return;
             if (data.Face && !data.Running && data.Perception.TargetVisible)
             {
-                data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+                data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
                 data.Mover.RequestFace(data);
             }
             else
@@ -199,7 +199,7 @@ namespace Combat.AI.Goap
                 data.Mover.RequestPoint(data, data.Anchor);
             }
 
-            data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+            data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
             UpdateStrafe(data);
 
             // A burst pins the plan; between bursts GOAP may pick something better
@@ -298,7 +298,7 @@ namespace Combat.AI.Goap
         {
             if (data.Ranged == null) return ActionRunState.Stop;
             if (data.Mover != null && data.Perception != null && data.Perception.HasTarget)
-                data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+                data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
             if (data.Ranged.IsReloading) return ActionRunState.Continue;
             return data.Ranged.NeedsReload ? ActionRunState.Stop : ActionRunState.Completed;
         }
@@ -412,7 +412,7 @@ namespace Combat.AI.Goap
                 return ActionRunState.Stop;
             data.Spot = b.CombatCover;
 
-            data.Mover.RequestLook(data, data.Perception.BelievedPosition + Vector3.up * 1.4f);
+            data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
             float now = Time.time;
 
             switch (data.State)
