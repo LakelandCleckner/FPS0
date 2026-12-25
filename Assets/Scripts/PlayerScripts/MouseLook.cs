@@ -7,13 +7,6 @@ public class MouseLook : MonoBehaviour
     [SerializeField] private Transform playerBody;   // Yaw (left/right)
     [SerializeField] private Camera playerCamera;    // Pitch (up/down)
 
-    [Header("Settings")]
-    [Tooltip("Hip sensitivity comes from here when assigned.")]
-    [SerializeField] private GameSettingsSO settings;
-
-    [Header("Sensitivity (degrees per mouse unit) - fallback when no settings asset")]
-    [SerializeField] private float hipSensitivity = 0.1f;
-
     [Header("Pitch Clamp")]
     [SerializeField] private float upDownRange = 85f;
 
@@ -56,7 +49,7 @@ public class MouseLook : MonoBehaviour
 
     private void ApplyLook()
     {
-        float sens = GetHipSensitivity() * SensitivityScale;
+        float sens = GameSettings.MouseSensitivity.Value * SensitivityScale;
 
         float mouseX = lookInput.x * sens;
         float mouseY = lookInput.y * sens;
@@ -74,18 +67,5 @@ public class MouseLook : MonoBehaviour
         Vector2 kick = recoil != null ? recoil.Offset : Vector2.zero;
         playerCamera.transform.localRotation =
             Quaternion.Euler(Mathf.Clamp(verticalRotation - kick.x, -upDownRange, upDownRange), kick.y, 0f);
-    }
-
-    // ===== UI / Settings hooks =====
-
-    public void SetHipSensitivity(float value)
-    {
-        if (settings != null) settings.hipSensitivity = value;
-        else hipSensitivity = value;
-    }
-
-    public float GetHipSensitivity()
-    {
-        return settings != null ? settings.hipSensitivity : hipSensitivity;
     }
 }

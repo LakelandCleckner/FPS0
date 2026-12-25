@@ -13,7 +13,6 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
     public string StatSourceLabel => "Crouching";
 
     [Header("Refs")]
-    [SerializeField] private GameSettingsSO settings;
     [SerializeField] private PlayerMovement movement;
     [SerializeField] private Transform cameraRoot;
 
@@ -64,11 +63,9 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
 
     private void Update()
     {
-        if (settings == null) return;
-
         if (input == null) input = PlayerInputRouter.For(this);
         bool crouchHeld = input != null && input.Player.Crouch.IsPressed();
-        latch.Update(crouchHeld, settings.crouchInputMode, settings.hybridHoldThreshold);
+        latch.Update(crouchHeld, GameSettings.CrouchMode.Value, GameSettings.HybridPressTime.Value);
 
         // Crouching drops a sprint.
         if (latch.PressedThisFrame && movement != null && movement.IsSprinting)

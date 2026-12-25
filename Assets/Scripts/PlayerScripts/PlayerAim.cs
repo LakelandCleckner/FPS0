@@ -17,7 +17,6 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
     public string StatSourceLabel => "Aiming";
 
     [Header("Refs")]
-    [SerializeField] private GameSettingsSO settings;
     [SerializeField] private WeaponLoadout loadout;
     [SerializeField] private PlayerMovement movement;
     [SerializeField] private MouseLook mouseLook;
@@ -66,11 +65,9 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
 
     private void Update()
     {
-        if (settings == null) return;
-
         if (input == null) input = PlayerInputRouter.For(this);
         bool aimHeld = input != null && input.Player.Aim.IsPressed();
-        latch.Update(aimHeld, settings.aimInputMode, settings.hybridHoldThreshold);
+        latch.Update(aimHeld, GameSettings.AimMode.Value, GameSettings.HybridPressTime.Value);
 
         // Pressing aim during a sprint drops the sprint.
         if (latch.PressedThisFrame && movement != null && movement.IsSprinting)
@@ -116,12 +113,12 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
     {
         if (worldCamera == null) return;
 
-        float hipV = settings.WorldVerticalFov(worldCamera.aspect) * Mathf.Deg2Rad;
+        float hipV = GameSettings.WorldVerticalFov(worldCamera.aspect) * Mathf.Deg2Rad;
         float tanHip = Mathf.Tan(hipV * 0.5f);
         float tanCur = Mathf.Lerp(tanHip, tanHip / zoom, blend);
 
         worldCamera.fieldOfView = 2f * Mathf.Atan(tanCur) * Mathf.Rad2Deg;
-        if (viewmodelCamera != null) viewmodelCamera.fieldOfView = settings.viewmodelFov;
+        if (viewmodelCamera != null) viewmodelCamera.fieldOfView = GameSettings.WeaponFieldOfView.Value;
 
         if (mouseLook != null)
             mouseLook.SensitivityScale = SensitivityScale(tanHip, tanCur, blend);
@@ -130,19 +127,20 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
     private float SensitivityScale(float tanHip, float tanCur, float blend)
     {
         float scale;
-        if (settings.adsSensitivityMode == GameSettingsSO.AdsSensitivityMode.MatchFov)
+        if (GameSettings.AimSensitivity.Value == GameSettings.AimSensitivityMode.MatchFieldOfView)
         {
-            float md = settings.monitorDistance;
+            // Percent of screen height; 0 matches at the center
+            float md = GameSettings.AimMatchPoint.Value / 100f;
             scale = md <= 0f
                 ? tanCur / tanHip
                 : Mathf.Atan(md * tanCur) / Mathf.Atan(md * tanHip);
         }
         else
         {
-            scale = Mathf.Lerp(1f, settings.adsFlatMultiplier, blend);
+            scale = Mathf.Lerp(1f, GameSettings.AimFlatMultiplier.Value, blend);
         }
 
-        return scale * Mathf.Lerp(1f, settings.adsSensitivityMultiplier, blend);
+        return scale * Mathf.Lerp(1f, GameSettings.AimExtraMultiplier.Value, blend);
     }
 
     private void SetMovePenalty(bool on, float multiplier)

@@ -1352,8 +1352,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerBody: {fileID: 3353619507588852826}
   playerCamera: {fileID: 6539351932102364891}
-  settings: {fileID: 11400000, guid: 5c7e8c49baed9f34f87685efd3325195, type: 2}
-  hipSensitivity: 0.1
   upDownRange: 85
 --- !u!114 &5668753119110060874
 MonoBehaviour:
@@ -1503,7 +1501,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0776cb983f448c4ea5d80f179296e7d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  settings: {fileID: 11400000, guid: 5c7e8c49baed9f34f87685efd3325195, type: 2}
   loadout: {fileID: 3516509819376779916}
   movement: {fileID: 2501316767126194405}
   mouseLook: {fileID: 361837227482591087}
@@ -1525,7 +1522,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba2f3ba0784155f4ba3482fe2caf8ea0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  settings: {fileID: 11400000, guid: 5c7e8c49baed9f34f87685efd3325195, type: 2}
   movement: {fileID: 2501316767126194405}
   cameraRoot: {fileID: 8813181839292147455}
   combatantStats: {fileID: 3694005707256881966}
