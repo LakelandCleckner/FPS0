@@ -89,6 +89,8 @@ namespace Combat.Enemies
         public Transform Muzzle => muzzle;
         // Another enemy stands in front of the gun
         public bool LineBlocked => blockedSince >= 0f && Time.time - blockedCheck < 0.2f;
+        // Ready to fire, but enough others are shooting
+        public bool WaitingForTurn => Time.time - turnDenied < 0.1f;
         // Mid-stagger: the weapon is off the aim line
         public bool Staggered => Time.time < staggeredUntil;
 
@@ -132,6 +134,7 @@ namespace Combat.Enemies
         private const float AllyWait = 1f;
         private float blockedSince = -1f;
         private float blockedCheck;
+        private float turnDenied = float.NegativeInfinity;
         private float joltSettle = 0.4f;
         private float reloadUntil;
         private float nextShotAt;
@@ -200,6 +203,7 @@ namespace Combat.Enemies
             targetDelayUntil = cooldownUntil = holdFireUntil = staggeredUntil = reloadUntil = nextShotAt = 0f;
             jolt = 0f;
             blockedSince = -1f;
+            turnDenied = float.NegativeInfinity;
             shotsLeft = 0;
             SetAiming(false);
         }
@@ -339,15 +343,17 @@ namespace Combat.Enemies
         {
             if ((!visible && !CanSuppress(now)) || NeedsReload) return false;
             if (now < targetDelayUntil || now < cooldownUntil || now < holdFireUntil) return false;
-            // Far shots are aimed first
-            if (visible && profile != null && SettleProgress < profile.farSettle * FarShare) return false;
+            // Far shots are aimed first, except the very first burst
+            if (visible && profile != null && (brain == null || !brain.Opening) && SettleProgress < profile.farSettle * FarShare) return false;
 
             Vector3 to = perception.AimSpot - transform.position;
             to.y = 0f;
             if (to.magnitude > MaxRange) return false;
             if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
             if (WaitForLine(now)) return false;
-            return brain == null || brain.HasRangedToken || brain.AcquireRangedToken();
+            if (brain == null || brain.HasRangedToken || brain.AcquireRangedToken()) return true;
+            turnDenied = now;
+            return false;
         }
 
         private void StartBurst(float now)
@@ -382,6 +388,8 @@ namespace Combat.Enemies
         {
             shotsLeft = 0;
             CurrentPhase = aiming ? Phase.Ready : Phase.Lowered;
+            // The turn is over with the burst, so others get to shoot during the pause
+            if (brain != null) brain.ReleaseRangedToken();
             float jitter = profile != null ? profile.burstSeparationJitter : 0f;
             float pause = profile != null ? Mathf.Lerp(profile.closePauseScale, 1f, FarShare) : 1f;
             if (brain != null) pause *= brain.BurstPauseScale;

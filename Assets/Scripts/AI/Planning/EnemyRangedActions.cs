@@ -10,6 +10,7 @@ namespace Combat.AI.Goap
     public class MoveToFiringPositionAction : GoapActionBase<MoveToFiringPositionAction.Data>
     {
         private const float FaceLostTime = 2.5f;
+        private const float CoverRunDistance = 2.5f;
 
         public override float GetCost(IActionReceiver agent, IComponentReference references, ITarget target)
         {
@@ -56,7 +57,7 @@ namespace Combat.AI.Goap
         protected virtual bool HasDestination(Data data) => data.Brain == null || data.Brain.HasFiringPoint;
 
         // Run long moves, walk short ones; 1 m of hysteresis so a move near the threshold doesn't flip gait.
-        // With a clear shot it always walks, facing the target and firing.
+        // Walking is for a few steps with the gun up; it stops to shoot before any longer move.
         // Always run to a climb or drop: the top of a wall is close on the ground plan but a long way round.
         private static void UpdateGait(IMonoAgent agent, Data data)
         {
@@ -66,6 +67,8 @@ namespace Combat.AI.Goap
             float walk = (p != null ? p.walkSpeed : 1.5f) * pace;
             float run = (p != null ? p.runSpeed : 3.5f) * pace;
             float runAt = p != null ? p.runDistance : 6f;
+            // In the open on the way to cover: only the last steps are walked
+            if (data.ToCover) runAt = Mathf.Min(runAt, CoverRunDistance);
 
             float left = 0f;
             if (data.Target != null)
@@ -77,7 +80,6 @@ namespace Combat.AI.Goap
             if (data.Mover.CrossingAhead) data.Running = true;
             // The others keep the target busy: run the whole way
             else if (data.Brain != null && data.Brain.Pushing) data.Running = true;
-            else if (data.FireWhileWalking && data.Brain != null && data.Brain.HasClearShot) data.Running = false;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
@@ -144,6 +146,7 @@ namespace Combat.AI.Goap
             public bool Running;
             public float Factor;
             public bool FireWhileWalking;
+            public bool ToCover;
             public bool Firing;
         }
     }
@@ -338,6 +341,7 @@ namespace Combat.AI.Goap
 
         public override void Start(IMonoAgent agent, Data data)
         {
+            data.ToCover = true;
             base.Start(agent, data);
             data.Tolerance = EnemyBrain.CoverTolerance;
             Steer(data);

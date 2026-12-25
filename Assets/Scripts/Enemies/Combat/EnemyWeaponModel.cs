@@ -21,6 +21,8 @@ namespace Combat.Enemies
         [SerializeField, Min(0.01f)] private float aimBlend = 0.2f;
         [Tooltip("Share of the aim turn per bone: spine, chest, upper chest.")]
         [SerializeField] private Vector3 spineWeights = new Vector3(0.3f, 0.3f, 0.4f);
+        [Tooltip("How far the back bends to aim up or down (degrees). The right arm and the head take the rest.")]
+        [SerializeField, Range(0f, 90f)] private float maxSpinePitch = 15f;
         [Tooltip("Height on the target the barrel points at between bursts (m).")]
         [SerializeField] private float targetAimHeight = 1.2f;
 
@@ -61,7 +63,7 @@ namespace Combat.Enemies
         private EnemyMover mover;
         private readonly Transform[] spine = new Transform[3];
         private float aimWeight;
-        private Transform rightHand, leftUpper, leftLower, leftHand, leftMiddle;
+        private Transform rightHand, rightUpper, neck, leftUpper, leftLower, leftHand, leftMiddle;
         private float kickClock = -1f, tilt;
         private Vector3 glueLocalPos;
         private Quaternion glueLocalRot = Quaternion.identity;
@@ -102,6 +104,8 @@ namespace Combat.Enemies
             if (animator == null || !animator.isHuman) return null;
 
             rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            neck = animator.GetBoneTransform(HumanBodyBones.Neck);
             leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             leftLower = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -233,7 +237,22 @@ namespace Combat.Enemies
             var gun = Gun.transform;
             Vector3 dir = point - gun.position;
             if (dir.sqrMagnitude < 0.01f) return;
-            ThirdPersonWeapon.AimSpine(gun, Gun.TpAimAxis, spine, spineWeights, dir.normalized, aimWeight);
+            dir.Normalize();
+            Vector3 flat = new Vector3(dir.x, 0f, dir.z);
+            float pitch = Mathf.Asin(Mathf.Clamp(dir.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float bend = Mathf.Clamp(pitch, -maxSpinePitch, maxSpinePitch);
+            if (Mathf.Approximately(pitch, bend) || flat.sqrMagnitude < 0.0001f || rightUpper == null)
+            {
+                ThirdPersonWeapon.AimSpine(gun, Gun.TpAimAxis, spine, spineWeights, dir, aimWeight);
+                return;
+            }
+
+            // Steep aim: the back bends a little, the shoulder raises the gun the rest of the way and the left hand follows it
+            Vector3 right = Vector3.Cross(Vector3.up, flat.normalized);
+            ThirdPersonWeapon.AimSpine(gun, Gun.TpAimAxis, spine, spineWeights, Quaternion.AngleAxis(-bend, right) * flat.normalized, aimWeight);
+            var rest = Quaternion.AngleAxis(-(pitch - bend) * aimWeight, right);
+            rightUpper.rotation = rest * rightUpper.rotation;
+            if (neck != null) neck.rotation = Quaternion.Slerp(Quaternion.identity, rest, 0.6f) * neck.rotation;
         }
 
         // Spawned gun's muzzle, or the prefab's before play

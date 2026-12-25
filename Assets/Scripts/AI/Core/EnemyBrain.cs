@@ -96,6 +96,10 @@ namespace Combat.AI
         // Stopping for the first clear shot, and backing up from a close target
         private const float ClearShotTime = 0.15f;
         private const float ClearShotReset = 1.5f;   // out of sight this long: stop again at the next clear shot
+        private const float OpeningTime = 3f;        // longest it stands in the open for its first burst (s)
+        private const float MaxCloseIn = 3f;         // with a clear shot, a new spot is at most this much closer (m)
+        private const float MaxCloseInCover = 6f;    // same, for cover
+        private const float ShortWalk = 3f;          // a spot this near is worth walking to with a clear shot (m)
         private const float NewPointReach = 0.9f;    // of the gun's range, so a fresh point isn't lost at the next step
         private const float FallBack = 3f;           // a new spot is never farther from the target than this beyond where we are (m)
         private const float BackUpStep = 2.5f;
@@ -106,6 +110,9 @@ namespace Combat.AI
         private float clearSince = -1f;
         private float lastClear = float.NegativeInfinity;
         private bool stoppedForShot;
+        private bool hasOpened;                      // has had its chance to shoot at this target
+        private bool openingBurst;
+        private float openingUntil = -1f;
         private int backUps;
         private float nextBackUp;
 
@@ -230,6 +237,8 @@ namespace Combat.AI
         public bool NeedsReload => ranged != null && ranged.NeedsReload;
         // The target is in sight and in the gun's reach
         public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
+        // Firing its first burst from where it saw the target
+        public bool Opening => openingUntil >= 0f;
         // Keeping its gun on where the target should come out
         public bool HoldsAngle => holdsAngle && !Pushing && !perception.TargetVisible && Time.time < holdAngleUntil;
         public float TimeSinceClearShot => HasClearShot ? 0f : Time.time - lastClear;
@@ -328,7 +337,8 @@ namespace Combat.AI
             nextDodge = 0f;
             clearSince = -1f;
             lastClear = float.NegativeInfinity;
-            stoppedForShot = false;
+            stoppedForShot = hasOpened = openingBurst = false;
+            openingUntil = -1f;
             backUps = 0;
             nextBackUp = 0f;
             anglePicked = holdsAngle = watchTried = false;
@@ -507,7 +517,8 @@ namespace Combat.AI
             {
                 if (hasFiringPoint) ClearFiringPoint();
                 if (hasCombatCover) ClearCombatCover();
-                anglePicked = holdsAngle = false;
+                anglePicked = holdsAngle = hasOpened = false;
+                openingUntil = -1f;
                 if (perception.Watching) perception.StopWatching();
                 return;
             }
@@ -533,6 +544,8 @@ namespace Combat.AI
                 BackUp(now);
                 return;
             }
+
+            if (UpdateOpening(now)) return;
 
             if (Pushing)
             {
@@ -623,10 +636,10 @@ namespace Combat.AI
             return stop.position;
         }
 
-        // On the way in: stop at the first clear shot instead of running on to the chosen spot
+        // Sees the target in gun range: stops right there and opens fire, wherever it was going
         private void StopForClearShot(float now)
         {
-            if (!HasClearShot || TargetDistance > ranged.MaxRange * NewPointReach)
+            if (!HasClearShot)
             {
                 clearSince = -1f;
                 if (now - lastClear > ClearShotReset) stoppedForShot = false;
@@ -636,15 +649,29 @@ namespace Combat.AI
             if (clearSince < 0f) clearSince = now;
             if (Pushing || stoppedForShot || now - clearSince < ClearShotTime || mover.Traversing) return;
 
-            // Nearly at its spot: walk the rest, firing
-            bool nearCover = hasCombatCover && Flat(transform.position - combatCover.Point).magnitude <= Profile.runDistance;
-            bool nearPoint = !hasCombatCover && hasFiringPoint && firingPointValid
-                             && Flat(transform.position - firingPoint).magnitude <= Profile.runDistance;
-            if (nearCover || nearPoint) { stoppedForShot = true; return; }
-            // Keep going until clear of the others, so a squad doesn't pile up in a doorway
-            if (Crowded() || !InZone(transform.position)) return;
             stoppedForShot = true;
+            // A step or two from its spot: walk there, firing
+            bool nearCover = hasCombatCover && Flat(transform.position - combatCover.Point).magnitude <= ShortWalk;
+            bool nearPoint = !hasCombatCover && hasFiringPoint && firingPointValid
+                             && Flat(transform.position - firingPoint).magnitude <= ShortWalk;
+            if (nearCover || nearPoint) { hasOpened = true; return; }
             HoldHere(now);
+            openingUntil = now + OpeningTime;
+            openingBurst = false;
+        }
+
+        // Stands and fires its first burst, then goes for cover. Without a shooting turn it goes straight away.
+        private bool UpdateOpening(float now)
+        {
+            if (openingUntil < 0f) return false;
+            bool bursting = ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting;
+            openingBurst |= bursting;
+            bool done = (openingBurst && !bursting) || ranged.WaitingForTurn || now >= openingUntil || !InFiringArea;
+            if (!done) return true;
+            openingUntil = -1f;
+            hasOpened = true;
+            nextCombatCoverCheck = 0f;
+            return false;
         }
 
         // Fight from where it stands for a while before looking for cover or a better point
@@ -679,15 +706,6 @@ namespace Combat.AI
                 SetFiringPoint(hit.position, true);
                 return;
             }
-        }
-
-        // Another enemy is standing within the spacing
-        private bool Crowded()
-        {
-            float r2 = Profile.allySpacing * Profile.allySpacing;
-            for (int i = 0; i < Active.Count; i++)
-                if (Active[i] != this && Flat(Active[i].transform.position - transform.position).sqrMagnitude < r2) return true;
-            return false;
         }
 
         // Keeps the cover while it hides and its hold lasts; true while there is cover to fight from
@@ -737,7 +755,7 @@ namespace Combat.AI
             var p = Profile;
             var cam = Camera.main;
             Vector3 threat = perception.BelievedPosition;
-            float min = p.rangedMinRange;
+            float min = NewPointMin(MaxCloseInCover);
             float max = NewPointRange(min);
 
             var q = new CoverQuery
@@ -814,7 +832,7 @@ namespace Combat.AI
             var p = Profile;
             Vector3 threat = perception.BelievedPosition;
             var cam = Camera.main;
-            float min = p.rangedMinRange;
+            float min = NewPointMin(MaxCloseIn);
             float max = NewPointRange(min);
 
             var q = new PointQuery
@@ -852,6 +870,13 @@ namespace Combat.AI
                 return;
             }
 
+            // It can already shoot from here: stay
+            if (HasClearShot)
+            {
+                HoldHere(Time.time);
+                return;
+            }
+
             // Nowhere near has sight of the target: head for it, and stop at the first clear shot
             LastPointSearchFailed = true;
             if (!q.Leash.Active && NavMesh.SamplePosition(threat, out var at, 3f, NavMesh.AllAreas) && InZone(at.position))
@@ -876,6 +901,10 @@ namespace Combat.AI
             else ClearFiringPoint();
         }
 
+        // Nearest a new spot may be to the target: with a clear shot it doesn't walk in, unless its squad covers a push
+        private float NewPointMin(float closeIn)
+            => HasClearShot && !Pushing ? Mathf.Max(Profile.rangedMinRange, Mathf.Min(TargetDistance, ranged.MaxRange * NewPointReach) - closeIn) : Profile.rangedMinRange;
+
         // Farthest a new spot may be from the target: in the gun's reach, and never a long way back from where we are
         private float NewPointRange(float min)
             => Mathf.Clamp(TargetDistance + FallBack, min + 1f, Mathf.Max(min + 1f, ranged.MaxRange * NewPointReach));
@@ -888,6 +917,8 @@ namespace Combat.AI
             if (Band == DefensiveBand.Aggressive) pref -= shift;
             else if (Band == DefensiveBand.Defensive) pref += shift;
             pref = Mathf.Min(Mathf.Clamp(pref, min, max), Mathf.Max(min, TargetDistance));
+            // It can shoot from here, so there's no reason to walk in
+            if (HasClearShot && !Pushing) pref = Mathf.Clamp(TargetDistance, pref, max);
             // Pushing: a step closer, down to a floor
             if (Pushing) pref = Mathf.Min(pref, Mathf.Max(pref - PushStep, Profile.rangedPreferredRange * PushFloor));
             return pref;
@@ -953,8 +984,8 @@ namespace Combat.AI
         // Shooting at the target or on the way to do so
         public bool InGunfight => isActiveAndEnabled && RangedAllowed && perception.HasTarget && !insideMinRange;
 
-        // Free to run: settled, loaded and on its feet
-        public bool CanPush => (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
+        // Free to run: has shot at the target, settled, loaded and on its feet
+        public bool CanPush => hasOpened && UsesCover && (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
 
         // Can keep the target's head down while others run
         public bool CanPin => !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= ranged.MaxRange
@@ -987,10 +1018,9 @@ namespace Combat.AI
             {
                 if (!PositionScorer.TryBeginEvaluation()) return;
                 pushPicked = true;
-                if (UsesCover) EvaluateCombatCover(now);
-                if (!hasCombatCover) EvaluateFiringPoint();
-                bool found = hasCombatCover || (hasFiringPoint && firingPointValid);
-                if (!found || Flat((hasCombatCover ? combatCover.Point : firingPoint) - transform.position).magnitude < PushMinMove)
+                // From cover to cover only, never into the open
+                EvaluateCombatCover(now);
+                if (!hasCombatCover || Flat(combatCover.Point - transform.position).magnitude < PushMinMove)
                 {
                     pushUntil = 0f;
                     return;
@@ -999,8 +1029,7 @@ namespace Combat.AI
                 Raise(EnemyDecision.Pushing);
                 return;
             }
-            bool there = hasCombatCover ? Flat(transform.position - combatCover.Point).magnitude <= CoverTolerance : InFiringPosition;
-            if (there || (!hasCombatCover && !hasFiringPoint)) pushUntil = 0f;
+            if (!hasCombatCover || Flat(transform.position - combatCover.Point).magnitude <= CoverTolerance) pushUntil = 0f;
         }
 
         // Rank tactics, then the role: leaders push in, suppressors hang back in cover
