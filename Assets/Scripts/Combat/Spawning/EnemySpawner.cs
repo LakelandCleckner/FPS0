@@ -85,12 +85,12 @@ namespace Combat.Spawning
             if (pool.Count < total) pool.Prewarm(total - pool.Count, shields || def.HasShield ? ReadyShield : null);
         }
 
-        // The body's corpse cap: instances a corpse holds on to after death. 0 without a ragdoll.
+        // The corpse cap: instances a corpse holds on to after death. 0 without a ragdoll.
         public static int CorpseRoom(EnemySpawnDef def)
         {
             var prefab = def.Prefab;
             var ragdoll = prefab != null ? prefab.GetComponent<EnemyRagdoll>() : null;
-            return ragdoll != null ? ragdoll.MaxCorpses : 0;
+            return ragdoll != null ? EnemyRagdoll.MaxCorpses : 0;
         }
 
         // Free and total instances in this definition's body pool; false when it has no pool yet.

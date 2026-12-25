@@ -20,8 +20,6 @@ namespace Combat.Enemies
         [Header("Corpses")]
         [Tooltip("Seconds a corpse stays before sinking (0 = until the cap recycles it).")]
         [SerializeField] private float lifetime = 0f;
-        [Tooltip("Most corpses at once; past this the oldest sinks and returns to the pool.")]
-        [SerializeField] private int maxCorpses = 50;
         [Tooltip("Seconds to sink through the floor.")]
         [SerializeField] private float sinkTime = 1f;
         [Tooltip("How far the body sinks (m).")]
@@ -71,7 +69,8 @@ namespace Combat.Enemies
         [SerializeField] private Behaviour[] extraDisable;
 
         public bool IsDead { get; private set; }
-        public int MaxCorpses => Mathf.Max(1, maxCorpses);
+        // Past this the oldest corpse sinks and returns to the pool; the player's choice
+        public static int MaxCorpses => Mathf.RoundToInt(GameSettings.BodiesKept.Value);
 
         // Corpses lying on the floor right now (stress test readout)
         public static int CorpseCount => corpses.Count;
@@ -129,6 +128,8 @@ namespace Combat.Enemies
             blasts.Clear();
             releaseSlots = default;
             sinkSlots = default;
+            GameSettings.BodiesKept.Changed -= SinkPastCap;
+            GameSettings.BodiesKept.Changed += SinkPastCap;
         }
 
         private struct ColliderState { public Collider col; public bool enabled; public bool trigger; public int layer; }
@@ -321,7 +322,7 @@ namespace Combat.Enemies
             using (BlastsMarker.Auto()) TakeRecentBlasts();
 
             corpses.Add(this);
-            SinkPastCap(Mathf.Max(1, maxCorpses));
+            SinkPastCap();
 
             if (lifetime > 0f) lifeRoutine = StartCoroutine(Lifetime());
         }
@@ -386,10 +387,10 @@ namespace Combat.Enemies
         }
 
         // Queues the oldest corpses past the cap; one that gets its turn at once leaves the list here
-        private static void SinkPastCap(int cap)
+        private static void SinkPastCap()
         {
             int i = 0;
-            for (int over = corpses.Count - cap; over > 0; over--)
+            for (int over = corpses.Count - MaxCorpses; over > 0; over--)
             {
                 var c = corpses[i];
                 c.BeginSink();

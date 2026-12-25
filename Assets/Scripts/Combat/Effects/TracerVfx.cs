@@ -178,8 +178,9 @@ namespace Combat.Effects
             t.Core.sharedMaterial = mat;
             t.Glow.sharedMaterial = mat;
             SetStreak(t, from, from, 1f);
-            t.Core.gameObject.SetActive(type.tracerStreak);
-            t.Glow.gameObject.SetActive(type.tracerStreak);
+            bool streak = type.tracerStreak && GameSettings.Tracers.Value;
+            t.Core.gameObject.SetActive(streak);
+            t.Glow.gameObject.SetActive(streak);
 
             // Body spawns once the shot clears the start distance (see Update)
             t.BodyScale = type.tracerScale * (round != null ? round.elementBodyScale : 1f);
@@ -198,6 +199,7 @@ namespace Combat.Effects
             ElementTrail.Tick();
             float now = Time.time;
             float dt = Time.deltaTime;
+            bool trails = GameSettings.Tracers.Value;
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var t = live[i];
@@ -240,7 +242,7 @@ namespace Combat.Effects
                 if (t.Body != null) t.Body.transform.position = headPos;
 
                 // Element particle trail follows the head until the shot lands
-                if (t.Trail == null && clear && !t.Arrived && type.trailStyle != TrailStyle.None)
+                if (trails && t.Trail == null && clear && !t.Arrived && type.trailStyle != TrailStyle.None)
                     t.Trail = ElementTrail.Get(type.trailStyle, headPos, t.Hue,
                         type.trailDensity * (t.Round != null ? t.Round.trailDensity : 1f), type.trailSize, transform);
                 if (t.Trail != null)
