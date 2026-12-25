@@ -5,12 +5,11 @@ using UnityEngine.Rendering;
 using Process = System.Diagnostics.Process;
 using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 
-// Graphics API the game runs on (Windows players only). Saved, and applied by relaunching with the matching launch flag.
+// Graphics API the game runs on (Windows players only). Applied by relaunching with the matching launch flag.
 public static class GraphicsApiSetting
 {
     public enum Api { DirectX12, DirectX11, Vulkan }
 
-    private const string PrefKey = "FPS0.GraphicsApi";
     // Added to our own relaunch so it can never loop
     private const string RelaunchFlag = "-fps0-relaunched";
 
@@ -28,20 +27,8 @@ public static class GraphicsApiSetting
         }
     }
 
-    // The player's choice; DirectX 12 until they pick one
-    public static Api Saved
-    {
-        get
-        {
-            int v = PlayerPrefs.GetInt(PrefKey, (int)Api.DirectX12);
-            return Enum.IsDefined(typeof(Api), v) ? (Api)v : Api.DirectX12;
-        }
-        private set
-        {
-            PlayerPrefs.SetInt(PrefKey, (int)value);
-            PlayerPrefs.Save();
-        }
-    }
+    // The player's choice, from the settings screen
+    public static Api Saved => GameSettings.GraphicsSystem.Value;
 
     // Saved choice differs from the running API, so it applies after a restart
     public static bool NeedsRestart => Saved != Running;
@@ -49,11 +36,10 @@ public static class GraphicsApiSetting
     // Only a Windows player can relaunch itself
     public static bool CanRestart => Application.platform == RuntimePlatform.WindowsPlayer;
 
-    // Saves the choice; restart = relaunch on it now
-    public static void Choose(Api api, bool restart)
+    // Relaunches on the saved choice
+    public static void Restart()
     {
-        Saved = api;
-        if (restart && CanRestart && NeedsRestart) Relaunch(api);
+        if (CanRestart && NeedsRestart) Relaunch(Saved);
     }
 
     // A launch flag the player typed wins; otherwise relaunch once on the saved choice
@@ -65,7 +51,11 @@ public static class GraphicsApiSetting
         if (HasArg(RelaunchFlag))
         {
             // Relaunched but the API still differs: the machine can't run it, so keep what works
-            if (NeedsRestart) Saved = Running;
+            if (NeedsRestart)
+            {
+                GameSettings.GraphicsSystem.Value = Running;
+                GameSettings.SaveNow();
+            }
             return;
         }
         if (HasForceFlag()) return;
