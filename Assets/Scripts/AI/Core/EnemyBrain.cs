@@ -116,6 +116,27 @@ namespace Combat.AI
         private int backUps;
         private float nextBackUp;
 
+        // Past the gun's best range: comes in out of sight, from one hidden spot to the next. Without a hidden way it
+        // fights from where it is, and looks for a way in again later.
+        private const float RangeSlack = 5f;         // the target may be this far past its best range before it leaves its spot (m)
+        private const float FarFightMin = 5f;        // fights from afar this long before it looks for a way in again (s)
+        private const float FarFightMax = 10f;
+        private const float ApproachRecheck = 0.75f;
+        private const float RegroupMin = 0.3f;       // catches its breath at a hidden spot this long (s)
+        private const float RegroupMax = 1f;
+        private const float NoWayMin = 2f;           // hidden, but no hidden way on: waits this long before it fights from afar (s)
+        private const float NoWayMax = 5f;
+        private const float ApproachMinDistance = 8f;
+        private bool approaching;
+        private bool approachHidden;                 // the spot it's heading for is out of the target's sight
+        private int approachSide;
+        private float approachWait = -1f;            // waiting at a hidden spot until then
+        private float farFightAfter = -1f;           // < 0: hasn't run out of hidden ways
+        private bool farFight;
+        private float farFightUntil;
+        private int dashSide;
+        private float nextApproach;
+
         // Target out of sight: some keep their gun on where it should come out, the rest go for another angle
         private const float WatchInterval = 1f;
         private const float LostSightTime = 1f;      // lost this recently counts as just now
@@ -236,7 +257,15 @@ namespace Combat.AI
 
         public bool NeedsReload => ranged != null && ranged.NeedsReload;
         // The target is in sight and in the gun's reach
-        public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
+        public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= GunReach;
+        // How far it shoots: a bit past its best range, or as far as it sees when there is no hidden way closer
+        public float GunReach => ranged == null ? 0f
+            : farFight ? Mathf.Max(ranged.MaxRange, perception.SightRange)
+            : ranged.MaxRange + (approaching ? 0f : RangeSlack);
+        // Past its best range and on its way in: always at a run
+        public bool Approaching => approaching || (farFight && hasFiringPoint && !firingPointValid);
+        // Behind something on the way in, waiting for the right moment
+        public bool WaitingHidden => approaching && approachWait >= 0f && Time.time < approachWait;
         // Firing its first burst from where it saw the target
         public bool Opening => openingUntil >= 0f;
         // Keeping its gun on where the target should come out
@@ -310,6 +339,7 @@ namespace Combat.AI
             ReleaseToken();
             CoverFinder.Release(this);
             PositionScorer.Release(this);
+            ApproachFinder.Release(this);
             LeaveSquad();
         }
 
@@ -339,6 +369,7 @@ namespace Combat.AI
             lastClear = float.NegativeInfinity;
             stoppedForShot = hasOpened = openingBurst = false;
             openingUntil = -1f;
+            EndApproach();
             backUps = 0;
             nextBackUp = 0f;
             anglePicked = holdsAngle = watchTried = false;
@@ -519,6 +550,7 @@ namespace Combat.AI
                 if (hasCombatCover) ClearCombatCover();
                 anglePicked = holdsAngle = hasOpened = false;
                 openingUntil = -1f;
+                EndApproach();
                 if (perception.Watching) perception.StopWatching();
                 return;
             }
@@ -553,6 +585,20 @@ namespace Combat.AI
                 return;
             }
 
+            if (farFight) UpdateFarFight(now);
+            // Too far: come in out of sight
+            if (!farFight && TargetDistance > GunReach)
+            {
+                if (UpdateApproach(now)) return;
+                StartFarFight(now);
+            }
+            else if (approaching)
+            {
+                EndApproach();
+                nextFiringCheck = 0f;
+                nextCombatCoverCheck = 0f;
+            }
+
             // Keep the gun on the corner instead of leaving the moment the target ducks away
             if (HoldsAngle && !hasCombatCover && InFiringArea && (perception.Watching || !watchTried)) return;
 
@@ -581,6 +627,111 @@ namespace Combat.AI
             nextFiringCheck = now + Profile.firingPointRecheck;
             holdUntil = -1f;
             EvaluateFiringPoint();
+        }
+
+        // From one hidden spot to the next until the target is in its best range. With no hidden way on it waits out of
+        // sight for a squadmate to start shooting or the target to move. False: it has to fight from here.
+        private bool UpdateApproach(float now)
+        {
+            if (hasCombatCover) ClearCombatCover();
+            if (!approaching)
+            {
+                approaching = true;
+                approachSide = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
+                approachWait = farFightAfter = -1f;
+                nextApproach = 0f;
+                ClearFiringPoint();
+            }
+            if (mover.Traversing || now < nextApproach) return true;
+
+            bool there = !hasFiringPoint || Flat(transform.position - firingPoint).magnitude <= Profile.firingPointTolerance;
+            Vector3 threat = perception.BelievedPosition;
+            Vector3 eye = CoverFinder.EyeOf(threat);
+            if (!there)
+            {
+                // Still a good place to run to
+                if (!approachHidden || CoverFinder.Hidden(firingPoint, eye, SizeScale)) { nextApproach = now + ApproachRecheck; return true; }
+            }
+            else if (hasFiringPoint && approachHidden && approachWait < 0f && CoverFinder.Hidden(transform.position, eye, SizeScale))
+            {
+                approachWait = now + UnityEngine.Random.Range(RegroupMin, RegroupMax);
+                nextApproach = approachWait;
+                return true;
+            }
+
+            if (!PositionScorer.TryBeginEvaluation()) return true;
+            nextApproach = now + ApproachRecheck;
+            bool exposed = !CoverFinder.Hidden(transform.position, eye, SizeScale);
+            if (FindWayIn(exposed, approachSide, out var spot))
+            {
+                farFightAfter = -1f;
+                GoOn(spot);
+                return true;
+            }
+            if (exposed) return false;
+
+            if (farFightAfter < 0f) farFightAfter = now + UnityEngine.Random.Range(NoWayMin, NoWayMax);
+            if (now >= farFightAfter || SquadShooting()) return false;
+            GoOn(transform.position);
+            approachWait = nextApproach + 0.1f;
+            return true;
+        }
+
+        private bool FindWayIn(bool exposed, int side, out Vector3 spot)
+            => ApproachFinder.FindHidden(transform.position, perception.BelievedPosition, exposed, side, Mathf.Max(ApproachMinDistance, Profile.rangedMinRange),
+                                         SizeScale, this, SquadLeash, HasCombatZone && InZone(transform.position), CombatZone, out spot);
+
+        private void GoOn(Vector3 spot)
+        {
+            approachWait = -1f;
+            approachHidden = true;
+            SetFiringPoint(spot, false);
+        }
+
+        private void EndApproach()
+        {
+            approaching = farFight = false;
+            approachWait = farFightAfter = -1f;
+            ApproachFinder.Release(this);
+        }
+
+        // No way closer without being seen: shoots from out here, cover first where there is some
+        private void StartFarFight(float now)
+        {
+            dashSide = approachSide;
+            EndApproach();
+            farFight = true;
+            farFightUntil = now + UnityEngine.Random.Range(FarFightMin, FarFightMax);
+            ClearFiringPoint();
+            nextFiringCheck = 0f;
+            nextCombatCoverCheck = 0f;
+        }
+
+        // Back in its best range: fights as usual. Otherwise looks for a hidden way in now and then, between bursts
+        private void UpdateFarFight(float now)
+        {
+            if (TargetDistance <= ranged.MaxRange) { farFight = false; return; }
+            if (now < farFightUntil || Pinning || mover.Traversing || ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return;
+            if (!PositionScorer.TryBeginEvaluation()) return;
+            farFightUntil = now + UnityEngine.Random.Range(FarFightMin, FarFightMax);
+            bool exposed = !CoverFinder.Hidden(transform.position, CoverFinder.EyeOf(perception.BelievedPosition), SizeScale);
+            if (!FindWayIn(exposed, dashSide, out var spot)) return;
+            farFight = false;
+            approaching = true;
+            approachSide = dashSide;
+            nextApproach = now + ApproachRecheck;
+            if (hasCombatCover) ClearCombatCover();
+            GoOn(spot);
+        }
+
+        // Somebody else keeps the target busy
+        private bool SquadShooting()
+        {
+            if (Squad == null) return false;
+            var members = Squad.Members;
+            for (int i = 0; i < members.Count; i++)
+                if (members[i] != this && members[i].ranged != null && members[i].ranged.CurrentPhase == EnemyRangedAttack.Phase.Bursting) return true;
+            return false;
         }
 
         // Out of sight: works out where the target should come out, and who waits for it there
@@ -719,7 +870,7 @@ namespace Combat.AI
 
             bool valid = hasCombatCover
                          && SquadLeash.Holds(combatCover.Point) && InZone(combatCover.Point)
-                         && CoverFinder.StillCovers(combatCover, perception.BelievedPosition, ranged.MaxRange, SizeScale);
+                         && CoverFinder.StillCovers(combatCover, perception.BelievedPosition, GunReach, SizeScale);
             bool holding = Pinning || coverHoldUntil < 0f || now < coverHoldUntil;
             if (valid && holding)
             {
@@ -744,7 +895,7 @@ namespace Combat.AI
                 return false;
             }
             // Cover near us can't be in reach yet
-            if (!hasCombatCover && TargetDistance > ranged.MaxRange + Profile.firingPointSearchRadius) return false;
+            if (!hasCombatCover && TargetDistance > GunReach + Profile.firingPointSearchRadius) return false;
             if (!PositionScorer.TryBeginEvaluation()) return hasCombatCover;   // over budget: keep what we have, retry next frame
             EvaluateCombatCover(now);
             return hasCombatCover;
@@ -822,7 +973,7 @@ namespace Combat.AI
         {
             Vector3 threat = perception.BelievedPosition;
             // Too close is no reason to leave: BackUp deals with that
-            if (Flat(p - threat).magnitude > ranged.MaxRange) return false;
+            if (Flat(p - threat).magnitude > GunReach) return false;
             if (!SquadLeash.Holds(p) || !InZone(p)) return false;
             return PositionScorer.HasLineOfSight(p, threat, SizeScale);
         }
@@ -877,8 +1028,23 @@ namespace Combat.AI
                 return;
             }
 
-            // Nowhere near has sight of the target: head for it, and stop at the first clear shot
+            // Nowhere near has sight of the target: closer without being seen, if there's a way
+            int side = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
             LastPointSearchFailed = true;
+            if (FindWayIn(false, side, out var hidden))
+            {
+                SetFiringPoint(hidden, false);
+                return;
+            }
+            // Still a long way off: a short run to one side, then to the other, never straight at it
+            if (farFight && !q.Leash.Active && ApproachFinder.FindDash(transform.position, threat, dashSide, ApproachMinDistance, this, out var dash))
+            {
+                dashSide = -dashSide;
+                SetFiringPoint(dash, false);
+                return;
+            }
+
+            // Head for it, and stop at the first clear shot
             if (!q.Leash.Active && NavMesh.SamplePosition(threat, out var at, 3f, NavMesh.AllAreas) && InZone(at.position))
             {
                 SetFiringPoint(at.position, false);
@@ -903,11 +1069,13 @@ namespace Combat.AI
 
         // Nearest a new spot may be to the target: with a clear shot it doesn't walk in, unless its squad covers a push
         private float NewPointMin(float closeIn)
-            => HasClearShot && !Pushing ? Mathf.Max(Profile.rangedMinRange, Mathf.Min(TargetDistance, ranged.MaxRange * NewPointReach) - closeIn) : Profile.rangedMinRange;
+            => HasClearShot && !Pushing ? Mathf.Max(Profile.rangedMinRange, Mathf.Min(TargetDistance, NewPointLimit) - closeIn) : Profile.rangedMinRange;
 
         // Farthest a new spot may be from the target: in the gun's reach, and never a long way back from where we are
         private float NewPointRange(float min)
-            => Mathf.Clamp(TargetDistance + FallBack, min + 1f, Mathf.Max(min + 1f, ranged.MaxRange * NewPointReach));
+            => Mathf.Clamp(TargetDistance + FallBack, min + 1f, Mathf.Max(min + 1f, NewPointLimit));
+
+        private float NewPointLimit => (farFight ? GunReach : ranged.MaxRange) * NewPointReach;
 
         // Aggressive leans toward the min range, Defensive toward the max. Already closer: content with where it is
         private float PreferredRange(float min, float max)
@@ -945,6 +1113,7 @@ namespace Combat.AI
             nextFiringCheck = 0f;
             holdUntil = -1f;
             PositionScorer.Release(this);
+            ApproachFinder.Release(this);
         }
 
         // The firing point for the FiringTarget sensor (valid or an advance point)
@@ -988,7 +1157,7 @@ namespace Combat.AI
         public bool CanPush => hasOpened && UsesCover && (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
 
         // Can keep the target's head down while others run
-        public bool CanPin => !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= ranged.MaxRange
+        public bool CanPin => !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= GunReach
                               && (TimeSinceClearShot < PinMemory || HoldsAngle);
 
         // Run to a closer spot, off to the side it's already on

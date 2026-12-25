@@ -51,6 +51,7 @@ namespace Combat.AI.Goap
             UpdateGait(agent, data);
             UpdateFacing(data);
             UpdateFiring(data);
+            if (data.Brain != null && data.Brain.WaitingHidden) return ActionRunState.Continue;
             return context.IsInRange ? ActionRunState.Completed : ActionRunState.Continue;
         }
 
@@ -79,7 +80,7 @@ namespace Combat.AI.Goap
             }
             if (data.Mover.CrossingAhead) data.Running = true;
             // The others keep the target busy: run the whole way
-            else if (data.Brain != null && data.Brain.Pushing) data.Running = true;
+            else if (data.Brain != null && (data.Brain.Pushing || data.Brain.Approaching)) data.Running = true;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
             float factor = (data.Running ? run : walk) / Mathf.Max(0.01f, data.Mover.BaseMoveSpeed);
@@ -107,6 +108,8 @@ namespace Combat.AI.Goap
             if (data.Mover == null || data.Perception == null) return;
             bool fresh = data.Perception.TargetVisible
                          || (data.Perception.HasTarget && data.Brain != null && data.Brain.TimeSinceClearShot < FaceLostTime);
+            // On the way in it looks where it runs, and turns to the target once it waits
+            if (data.Brain != null && data.Brain.Approaching) fresh = data.Brain.WaitingHidden;
             if (data.Face && fresh && !data.Mover.CrossingAhead)
             {
                 data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);

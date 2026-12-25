@@ -13,7 +13,7 @@ using Combat.Weapons;
 namespace Combat.Enemies
 {
     // Bursts at the believed target position through a DeliverySO; aim settles over time on target, raising the weapon is the wind-up.
-    public class EnemyRangedAttack : MonoBehaviour, IDamageSource, IPoolable, IRoundSource
+    public class EnemyRangedAttack : MonoBehaviour, IDamageSource, IRangeFalloffSource, IPoolable, IRoundSource
     {
         public enum Phase { Lowered, Raising, Ready, Bursting, Reloading }
 
@@ -43,6 +43,8 @@ namespace Combat.Enemies
         [SerializeField] private float baseLeading = 0.6f;
         [SerializeField] private float baseProjectileSpeed = 1f;
         [SerializeField] private float baseMaxRange = 30f;
+        [Tooltip("Share of its damage left at the edge of its sight. Full damage within its best range, dropping off from there.")]
+        [Range(0f, 1f)] [SerializeField] private float farDamage = 0.5f;
         [SerializeField] private float baseMagazine = 24f;
         [SerializeField] private float baseReloadTime = 2.2f;
         [SerializeField] private float baseWindup = 0.35f;
@@ -348,7 +350,7 @@ namespace Combat.Enemies
 
             Vector3 to = perception.AimSpot - transform.position;
             to.y = 0f;
-            if (to.magnitude > MaxRange) return false;
+            if (to.magnitude > (brain != null ? brain.GunReach : MaxRange)) return false;
             if (Vector3.Angle(Flat(transform.forward), to) > maxStartAngle) return false;
             if (WaitForLine(now)) return false;
             if (brain == null || brain.HasRangedToken || brain.AcquireRangedToken()) return true;
@@ -424,7 +426,7 @@ namespace Combat.Enemies
             dir = Scatter(dir.normalized, AimCone);
             if (burstIndex > 0) dir = Scatter(dir, BurstSpread);
 
-            var shot = new ShotInfo(++shotId, burstIndex, burstCount);
+            var shot = new ShotInfo(++shotId, burstIndex, burstCount).WithOrigin(origin, 1f);
             if (projectileDelivery != null) FireProjectile(origin, dir, shot);
             else if (hitscanDelivery != null) hitscanDelivery.Fire(origin, dir, this, shot);
 
@@ -432,6 +434,13 @@ namespace Combat.Enemies
             if (animator != null && hasFire) animator.SetTrigger(fireHash);
             Fired?.Invoke();
             if (logShots) Debug.Log($"[EnemyRangedAttack] {name} shot {burstIndex + 1}/{burstCount} cone {AimCone:F1}", this);
+        }
+
+        public float FalloffMultiplier(float distance, float aimBlend)
+        {
+            float best = MaxRange;
+            float far = Mathf.Max(best + 1f, perception != null ? perception.SightRange : best);
+            return Mathf.Lerp(1f, farDamage, Mathf.InverseLerp(best, far, distance));
         }
 
         private void FireProjectile(Vector3 origin, Vector3 dir, in ShotInfo shot)

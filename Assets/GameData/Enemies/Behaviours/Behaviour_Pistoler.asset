@@ -41,7 +41,7 @@ MonoBehaviour:
     keepCurrent: 0.6
   advanceSpeedFactor: 1
   faceWhileMoving: 1
-  aimErrorPerTargetSpeed: 0.6
+  aimErrorPerTargetSpeed: 0.2
   burstSeparationJitter: 0
   flinchDamageFraction: 0.1
   flinchRecovery: 0.6
