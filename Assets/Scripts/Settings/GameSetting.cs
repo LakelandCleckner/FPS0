@@ -27,6 +27,9 @@ public abstract class GameSetting
     public abstract string DefaultLabel { get; }
     // The current value as a settings screen shows it.
     public abstract string ShownLabel { get; }
+    // False while a change waits for Apply on the settings screen.
+    public abstract bool IsApplied { get; }
+    public abstract string AppliedLabel { get; }
 
     protected GameSetting(string id, SettingsTab tab, string group, string name, string note)
     {
@@ -41,6 +44,10 @@ public abstract class GameSetting
     }
 
     public abstract void Reset();
+    // Makes the current value the applied one.
+    internal abstract void Keep();
+    // Goes back to the applied value.
+    internal abstract void PutBack();
 
     // The value as written in the settings file.
     internal abstract string ToText();
@@ -60,10 +67,12 @@ public abstract class GameSetting
 public abstract class GameSetting<T> : GameSetting
 {
     private T current;
+    // Only means something while the settings screen holds changes
+    private T applied;
 
     public T Default { get; }
 
-    // What the game reads. Setting it saves shortly after and raises Changed.
+    // What the game reads. Setting it raises Changed and saves shortly after, or on Apply while the settings screen is open.
     public T Value
     {
         get { MarkRead(); return current; }
@@ -80,6 +89,11 @@ public abstract class GameSetting<T> : GameSetting
     public T ShownValue => current;
 
     public override bool IsDefault => Same(current, Default);
+    public override bool IsApplied => !GameSettings.HoldingChanges || Same(current, applied);
+
+    public override string DefaultLabel => Label(Default);
+    public override string ShownLabel => Label(current);
+    public override string AppliedLabel => Label(GameSettings.HoldingChanges ? applied : current);
 
     protected GameSetting(string id, SettingsTab tab, string group, string name, T defaultValue, string note)
         : base(id, tab, group, name, note)
@@ -89,6 +103,8 @@ public abstract class GameSetting<T> : GameSetting
     }
 
     public override void Reset() => Value = Default;
+    internal override void Keep() => applied = current;
+    internal override void PutBack() => Value = applied;
 
     internal override bool TryLoad(string text)
     {
@@ -97,6 +113,7 @@ public abstract class GameSetting<T> : GameSetting
         return true;
     }
 
+    protected abstract string Label(T value);
     // Brings a new value into the allowed range.
     protected virtual T Fit(T value) => value;
     // False for text that isn't an allowed value.
@@ -123,10 +140,8 @@ public sealed class NumberSetting : GameSetting<float>
         Unit = unit;
     }
 
-    public override string DefaultLabel => Label(Default);
-    public override string ShownLabel => Label(ShownValue);
     public string RangeLabel => Label(Low) + " to " + Label(High);
-    private string Label(float value) => value.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
+    protected override string Label(float value) => value.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
 
     // Nearest slider step. Rounded so 0.1 comes out as exactly 0.1 and still counts as the default.
     public float Snap(float value)
@@ -148,8 +163,7 @@ public sealed class SwitchSetting : GameSetting<bool>
     public SwitchSetting(string id, SettingsTab tab, string group, string name, bool defaultValue, string note)
         : base(id, tab, group, name, defaultValue, note) { }
 
-    public override string DefaultLabel => Default ? "On" : "Off";
-    public override string ShownLabel => ShownValue ? "On" : "Off";
+    protected override string Label(bool value) => value ? "On" : "Off";
 
     internal override string ToText() => ShownValue ? "on" : "off";
 
@@ -188,8 +202,7 @@ public sealed class ChoiceSetting<T> : GameSetting<T>, IChoiceSetting where T : 
         set => Value = Values[Mathf.Clamp(value, 0, Values.Length - 1)];
     }
 
-    public override string DefaultLabel => Labels[Array.IndexOf(Values, Default)];
-    public override string ShownLabel => Labels[Index];
+    protected override string Label(T value) => Labels[Array.IndexOf(Values, value)];
 
     internal override string ToText() => ShownValue.ToString();
 

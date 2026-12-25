@@ -18,6 +18,10 @@ public static partial class GameSettings
 
     public static bool SaveWaiting { get; private set; }
 
+    // True while the settings screen is open: changes work right away, but only Apply keeps and saves them.
+    public static bool HoldingChanges { get; private set; }
+    public static IEnumerable<GameSetting> Unapplied => All.Where(s => !s.IsApplied);
+
     // Saved values this version has no setting for. Written back so switching branches loses nothing.
     private static readonly List<SettingsFile.Entry> unknown = new List<SettingsFile.Entry>();
     private static int lastChange;
@@ -58,9 +62,35 @@ public static partial class GameSettings
         foreach (var s in All) s.Reset();
     }
 
+    public static void HoldChanges()
+    {
+        if (HoldingChanges) return;
+        // Changes from before still save as usual
+        SaveNow();
+        foreach (var s in All) s.Keep();
+        HoldingChanges = true;
+    }
+
+    public static void ApplyChanges()
+    {
+        if (!Unapplied.Any()) return;
+        foreach (var s in All) s.Keep();
+        SaveWaiting = true;
+        SaveNow();
+    }
+
+    // Puts back every change that wasn't applied.
+    public static void StopHoldingChanges()
+    {
+        if (!HoldingChanges) return;
+        foreach (var s in All) s.PutBack();
+        HoldingChanges = false;
+    }
+
     // Saves half a second after the last change, so dragging a slider writes once.
     internal static async void SaveSoon()
     {
+        if (HoldingChanges) return;
         SaveWaiting = true;
         int change = ++lastChange;
         await Task.Delay(SaveDelayMilliseconds);

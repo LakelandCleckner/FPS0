@@ -162,7 +162,8 @@ public class SettingsLabWindow : EditorWindow
     {
         EditorGUILayout.LabelField("Settings file", EditorStyles.boldLabel);
         bool exists = File.Exists(SettingsFile.FilePath), backup = File.Exists(SettingsFile.BackupPath);
-        EditorGUILayout.LabelField(GameSettings.SaveWaiting ? "Changes waiting to save"
+        EditorGUILayout.LabelField(GameSettings.HoldingChanges && GameSettings.Unapplied.Any() ? "Changes waiting for Apply on the settings screen"
+            : GameSettings.SaveWaiting ? "Changes waiting to save"
             : !exists ? "No file yet; it is made on the first change"
             : "Saved " + File.GetLastWriteTime(SettingsFile.FilePath).ToString("g") + (backup ? ", with a backup" : ", no backup until the next save"));
 

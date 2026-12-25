@@ -59,9 +59,6 @@ public sealed class KeySetting : GameSetting<KeyPair>
         When = when;
     }
 
-    public override string DefaultLabel => Label(Default);
-    public override string ShownLabel => Label(ShownValue);
-
     public void SetKey(int slot, string path)
     {
         var keys = ShownValue;
@@ -86,7 +83,7 @@ public sealed class KeySetting : GameSetting<KeyPair>
 
     private bool Overlaps(KeySetting other) => When == other.When || When == KeyTime.Always || other.When == KeyTime.Always;
 
-    private static string Label(KeyPair keys)
+    protected override string Label(KeyPair keys)
     {
         if (keys.IsEmpty) return KeyNames.NotSet;
         if (keys.First.Length == 0) return KeyNames.Of(keys.Second);

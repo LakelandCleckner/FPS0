@@ -29,7 +29,7 @@ public static partial class GameSettings
     public static readonly KeySetting KeyPause = new KeySetting("keys.pause", MenuKeys, "Pause", "Menu/Pause", null, KeyTime.Playing, "<Keyboard>/escape", "Always keeps at least one key. Escape also closes menus, whatever is set here.");
     public static readonly KeySetting KeyStore = new KeySetting("keys.store_item", MenuKeys, "Store item", "UI/Store", null, KeyTime.InMenus, "<Keyboard>/v", "In settings, this key shows only what you changed.");
     public static readonly KeySetting KeyScrap = new KeySetting("keys.scrap_item", MenuKeys, "Scrap item", "UI/Delete", null, KeyTime.InMenus, "<Keyboard>/x", "Held to scrap an item. In settings, this key resets one setting.");
-    public static readonly KeySetting KeyCompare = new KeySetting("keys.compare_item", MenuKeys, "Compare item", "UI/Compare", null, KeyTime.InMenus, "<Keyboard>/c", "");
+    public static readonly KeySetting KeyCompare = new KeySetting("keys.compare_item", MenuKeys, "Compare item", "UI/Compare", null, KeyTime.InMenus, "<Keyboard>/c", "In settings, this key applies your changes.");
     public static readonly KeySetting KeyPreviousTab = new KeySetting("keys.previous_tab", MenuKeys, "Previous tab", "UI/PrevTab", null, KeyTime.InMenus, "<Keyboard>/q", "");
     public static readonly KeySetting KeyNextTab = new KeySetting("keys.next_tab", MenuKeys, "Next tab", "UI/NextTab", null, KeyTime.InMenus, "<Keyboard>/e", "");
     public static readonly KeySetting KeyDummyReset = new KeySetting("keys.dummy_reset", MenuKeys, "Dummy: reset", "Player/ResetDummy", null, KeyTime.Playing, "<Keyboard>/backspace", "Clears the target dummy's damage record.");
