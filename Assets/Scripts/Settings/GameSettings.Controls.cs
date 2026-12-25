@@ -6,7 +6,13 @@ public static partial class GameSettings
     private static readonly string[] InputModeLabels = { "Hold", "Toggle", "Hybrid" };
 
     public static readonly NumberSetting MouseSensitivity = new NumberSetting("controls.mouse_sensitivity", SettingsTab.Controls, "Mouse",
-        "Mouse sensitivity", 0.1f, 0.01f, 1f, 0.005f, "", "Degrees turned per mouse count.");
+        "Mouse sensitivity", 0.1f, 0.01f, 1f, 0.005f, "", "Degrees turned per mouse count. Click the number to type an exact value.");
+
+    public static readonly NumberSetting VerticalSensitivity = new NumberSetting("controls.vertical_sensitivity", SettingsTab.Controls, "Mouse",
+        "Vertical sensitivity", 100f, 25f, 200f, 1f, " %", "Up and down speed compared with left and right.");
+
+    public static readonly SwitchSetting InvertVerticalLook = new SwitchSetting("controls.invert_vertical_look", SettingsTab.Controls, "Mouse",
+        "Invert vertical look", false, "Moving the mouse up looks down.");
 
     public static readonly ChoiceSetting<AimSensitivityMode> AimSensitivity = new ChoiceSetting<AimSensitivityMode>("controls.aim_sensitivity", SettingsTab.Controls, "Aiming",
         "Aiming sensitivity", AimSensitivityMode.MatchFieldOfView, new[] { "Match field of view", "Flat" }, "Match keeps the same feel at every zoom. Flat uses one multiplier.");
@@ -25,6 +31,12 @@ public static partial class GameSettings
 
     public static readonly ChoiceSetting<InputMode> CrouchMode = new ChoiceSetting<InputMode>("controls.crouch_mode", SettingsTab.Controls, "Movement",
         "Crouch", InputMode.Hold, InputModeLabels, "Hybrid: a quick press toggles, a longer press holds.");
+
+    public static readonly ChoiceSetting<InputMode> SprintMode = new ChoiceSetting<InputMode>("controls.sprint_mode", SettingsTab.Controls, "Movement",
+        "Sprint", InputMode.Hold, InputModeLabels, "Hybrid: a quick press toggles, a longer press holds. A toggled sprint ends when you stop.");
+
+    public static readonly SwitchSetting AlwaysSprint = new SwitchSetting("controls.always_sprint", SettingsTab.Controls, "Movement",
+        "Always sprint", false, "Moving forward sprints on its own, except around shooting, aiming and reloading. The sprint key walks instead.");
 
     public static readonly NumberSetting HybridPressTime = new NumberSetting("controls.hybrid_press_time", SettingsTab.Controls, "Movement",
         "Hybrid press time", 0.2f, 0.05f, 0.5f, 0.01f, " s", "Presses shorter than this toggle; longer ones hold.");

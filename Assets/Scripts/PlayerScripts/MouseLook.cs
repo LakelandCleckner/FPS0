@@ -52,7 +52,8 @@ public class MouseLook : MonoBehaviour
         float sens = GameSettings.MouseSensitivity.Value * SensitivityScale;
 
         float mouseX = lookInput.x * sens;
-        float mouseY = lookInput.y * sens;
+        float mouseY = lookInput.y * sens * GameSettings.VerticalSensitivity.Value / 100f;
+        if (GameSettings.InvertVerticalLook.Value) mouseY = -mouseY;
 
         // Pulling against recoil counters it before it moves the look
         if (recoil != null) recoil.Absorb(ref mouseX, ref mouseY);

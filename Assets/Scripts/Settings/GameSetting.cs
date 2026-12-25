@@ -25,6 +25,8 @@ public abstract class GameSetting
 
     public abstract bool IsDefault { get; }
     public abstract string DefaultLabel { get; }
+    // The current value as a settings screen shows it.
+    public abstract string ShownLabel { get; }
 
     protected GameSetting(string id, SettingsTab tab, string group, string name, string note)
     {
@@ -121,7 +123,10 @@ public sealed class NumberSetting : GameSetting<float>
         Unit = unit;
     }
 
-    public override string DefaultLabel => Default.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
+    public override string DefaultLabel => Label(Default);
+    public override string ShownLabel => Label(ShownValue);
+    public string RangeLabel => Label(Low) + " to " + Label(High);
+    private string Label(float value) => value.ToString("0.####", CultureInfo.InvariantCulture) + Unit;
 
     // Nearest slider step. Rounded so 0.1 comes out as exactly 0.1 and still counts as the default.
     public float Snap(float value)
@@ -144,6 +149,7 @@ public sealed class SwitchSetting : GameSetting<bool>
         : base(id, tab, group, name, defaultValue, note) { }
 
     public override string DefaultLabel => Default ? "On" : "Off";
+    public override string ShownLabel => ShownValue ? "On" : "Off";
 
     internal override string ToText() => ShownValue ? "on" : "off";
 
@@ -183,6 +189,7 @@ public sealed class ChoiceSetting<T> : GameSetting<T>, IChoiceSetting where T : 
     }
 
     public override string DefaultLabel => Labels[Array.IndexOf(Values, Default)];
+    public override string ShownLabel => Labels[Index];
 
     internal override string ToText() => ShownValue.ToString();
 

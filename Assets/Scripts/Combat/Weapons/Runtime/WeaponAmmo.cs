@@ -42,7 +42,6 @@ namespace Combat.Weapons
         [Header("Reload")]
         [Range(0f, 1f)]
         [SerializeField] private float refillPoint = 1f;
-        [SerializeField] private bool autoReloadOnEmpty = false;
 
         private WeaponInstance instance;
         private AmmoPoolSO pool;
@@ -239,7 +238,7 @@ namespace Combat.Weapons
 
             if (magazine <= 0)
             {
-                if (autoReloadOnEmpty && IsHeld && state != ReloadState.Reloading)
+                if (GameSettings.ReloadWhenEmpty.Value && IsHeld && state != ReloadState.Reloading)
                     BeginReload();
                 return false;
             }
@@ -255,7 +254,7 @@ namespace Combat.Weapons
             if (magazine <= 0)
             {
                 Publish(WeaponEventType.MagEmpty);
-                if (autoReloadOnEmpty && IsHeld)
+                if (GameSettings.ReloadWhenEmpty.Value && IsHeld)
                     BeginReload();
             }
             return true;

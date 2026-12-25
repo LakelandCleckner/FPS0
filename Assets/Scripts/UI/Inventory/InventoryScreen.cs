@@ -66,10 +66,7 @@ namespace Combat.UI
 
         [Header("Behaviour")]
         [SerializeField] private float messageTime = 2.5f;
-        [Tooltip("Seconds to hold scrap on an item.")]
-        [Min(0.1f)] [SerializeField] private float deleteHoldTime = 1f;
-        [Tooltip("Seconds to hold scrap on items of Long Hold From rarity and up.")]
-        [Min(0.1f)] [SerializeField] private float longDeleteHoldTime = 2f;
+        [Tooltip("Items of this rarity and up use the longer scrap hold time from the settings.")]
         [SerializeField] private Rarity longHoldFrom = Rarity.Legendary;
 
         [Header("Edit-mode preview")]
@@ -399,7 +396,7 @@ namespace Combat.UI
         private float HoldTime(object item)
         {
             var r = ItemText.RarityOf(item);
-            return r.HasValue && r.Value >= longHoldFrom ? longDeleteHoldTime : deleteHoldTime;
+            return r.HasValue && r.Value >= longHoldFrom ? GameSettings.ScrapHoldTimeBest.Value : GameSettings.ScrapHoldTime.Value;
         }
 
         // 0..1 for the item being held, else 0.
