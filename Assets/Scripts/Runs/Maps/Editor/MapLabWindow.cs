@@ -631,7 +631,10 @@ namespace Combat.Runs.EditorTools
             MapEnemyTest.ProtectPlayer = EditorGUILayout.Toggle(new GUIContent("Player takes no damage", "Only while test enemies are out."), MapEnemyTest.ProtectPlayer);
             if (GUILayout.Button("Spawn one at every spawn point and entry")) MapEnemyTest.SpawnAtSpawnPoints(map);
             if (GUILayout.Button("Spawn one at the top of every link")) MapEnemyTest.SpawnAtLinks(map);
-            using (new EditorGUI.DisabledScope(MapEnemyTest.Alive + MapEnemyTest.Waiting == 0))
+            if (GUILayout.Button(new GUIContent("Walk a rifleman and a pistoler in all 8 directions", "They face you and walk, then run, each way in turn. Look at open ground first. The text over them says which way they should be moving.")))
+                MapEnemyTest.WalkGunners();
+            if (GunnerWalkTest.Count > 0) GUILayout.Label(GunnerWalkTest.Now, EditorStyles.miniLabel);
+            using (new EditorGUI.DisabledScope(MapEnemyTest.Alive + MapEnemyTest.Waiting + GunnerWalkTest.Count == 0))
                 if (GUILayout.Button("Clear test enemies")) MapEnemyTest.Clear();
             GUILayout.Label($"{map.Map.Label}: {MapEnemyTest.Alive} alive, {MapEnemyTest.Crossing} crossing a link now", EditorStyles.miniLabel);
         }

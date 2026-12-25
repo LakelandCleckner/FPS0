@@ -256,7 +256,7 @@ public class RangedEnemySetup : EditorWindow
             {
                 c.name = s.Role;
                 c.lockRootRotation = true;          // bake rotation
-                c.keepOriginalOrientation = false;
+                c.keepOriginalOrientation = true;    // rifle stances stand side-on
                 c.lockRootHeightY = true;           // bake Y
                 c.keepOriginalPositionY = true;
                 c.lockRootPositionXZ = false;       // XZ goes to root motion, which is off: no drift and snap on loop
