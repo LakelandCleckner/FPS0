@@ -23,6 +23,21 @@ MonoBehaviour:
   - stat: {fileID: 11400000, guid: 4b85464f9cc196e40ba282e7b615bfbc, type: 2}
     op: 2
     value: 1.25
+  - stat: {fileID: 11400000, guid: 2f32ba3d3b366414384fec4f38178d65, type: 2}
+    op: 2
+    value: 0.8
+  - stat: {fileID: 11400000, guid: d0910ac5f3f5eb3469bb9693ede7a533, type: 2}
+    op: 2
+    value: 0.9
+  - stat: {fileID: 11400000, guid: 217d2c633b9225441a60fb30325cd9f8, type: 2}
+    op: 2
+    value: 0.85
+  - stat: {fileID: 11400000, guid: 67749c7b1f41c034aa6dbcf1ca518966, type: 2}
+    op: 2
+    value: 0.87
+  - stat: {fileID: 11400000, guid: 11da4a4a04f7dfb4ba7c2473e8582076, type: 2}
+    op: 2
+    value: 1.25
   meleeDamageType: {fileID: 0}
   meleeHitEffects: []
   deathEffects: []
