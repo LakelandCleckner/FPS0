@@ -40,7 +40,11 @@ namespace Combat.Loading
         private const int MaxPlayerTracers = 64;
         private const int MaxTrailsPerStyle = 128;
         private const int MaxTracerBodiesPerType = 64;
-        private const int ReferenceArcs = 64;
+        private const int ReferenceArcs = 96;
+        // Hit effects and blasts per damage type at the reference; the Conductive element also sparks where every arc lands
+        private const int ReferenceHits = 36;
+        private const int ReferenceArcHits = 112;
+        private const int ReferenceBlasts = 80;
 
         // One kind of thing to make; Make builds item i of Total
         public sealed class Step
@@ -200,11 +204,13 @@ namespace Combat.Loading
             if (status != null && statuses.Add(status)) status.AddWarmup(this);
         }
 
-        // The type's hit sound and the status it applies
+        // The type's hit sound, hit effect, blast and the status it applies
         public void AddDamageType(DamageTypeSO type)
         {
             if (type == null || !types.Add(type)) return;
             AddClip(type.hitSound);
+            AddVfx("Hits", type.hitVfx, type.color, type.status is ConductiveStatusSO ? ReferenceArcHits : ReferenceHits, type.colorizeVfx);
+            AddVfx("Blasts", type.blastVfx, type.color, ReferenceBlasts, type.colorizeVfx);
             AddStatus(type.status);
         }
 

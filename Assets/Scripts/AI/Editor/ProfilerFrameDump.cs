@@ -19,6 +19,9 @@ namespace Combat.AI.EditorTools
     {
         private const int TopFlat = 40;
         private const int TopRender = 15;
+        private const int TopGarbage = 40;
+        // Unity opens an empty collection sample on idle frames; less than this isn't collecting
+        private const double MinCollectMs = 0.05;
         private const int MaxDepth = 10;
         private const int MaxChildren = 10;
         private const double MinTreeMs = 0.3;
@@ -34,7 +37,7 @@ namespace Combat.AI.EditorTools
         private struct FrameInfo
         {
             public int Frame, PhysicsSteps;
-            public double GameMs, TotalMs, PhysicsMs, CollectMs, GcKb, ParticleMs;
+            public double GameMs, TotalMs, PhysicsMs, CollectMs, FinalCollectMs, GcKb, ParticleMs, ManagedMb;
         }
 
         private class Stat
@@ -43,6 +46,24 @@ namespace Combat.AI.EditorTools
             public double Self, Total, Calls, Gc;
         }
 
+        // Garbage made under one marker over every frame read
+        private class Garbage
+        {
+            public string Name;
+            public double Kb;
+            public int Allocations, Frames, LastFrame = -1;
+            public bool EditorOnly;
+        }
+
+        // A sample still open around the current one; its name is read only when garbage needs it
+        private struct OpenSample
+        {
+            public int Index, End;
+            public string Name;
+        }
+
+        private static readonly Dictionary<string, Garbage> garbage = new Dictionary<string, Garbage>();
+        private static readonly List<OpenSample> open = new List<OpenSample>();
         private static readonly List<int> children = new List<int>();
         private static readonly Stack<int> stack = new Stack<int>();
 
@@ -141,6 +162,7 @@ namespace Combat.AI.EditorTools
             int first = ProfilerDriver.firstFrameIndex, last = ProfilerDriver.lastFrameIndex;
             if (dumpedThrough > last + FreezeFrames) dumpedThrough = -1;
             var frames = new List<FrameInfo>();
+            garbage.Clear();
             if (first >= 0)
                 for (int f = System.Math.Max(first, dumpedThrough + 1); f <= last; f++)
                     if (Scan(f, out var info)) frames.Add(info);
@@ -170,16 +192,18 @@ namespace Combat.AI.EditorTools
             var sb = new StringBuilder();
             sb.AppendLine("FPS0 profiler spike dump");
             Header(sb);
-            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it. Geom = particle geometry on the main thread.");
+            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it. Geom = particle geometry on the main thread. Collect = all garbage collection; Final = the part of it in GC.Collect, mostly the last step of a collection. Managed MB = managed memory in use, - when the Profiler's Memory module is off.");
             sb.AppendLine();
+            WriteCollections(sb, frames);
+            WriteGarbage(sb, frames.Count);
             sb.AppendLine("Every frame");
-            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8} {"Geom",8}");
+            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8} {"Final",8} {"Managed MB",11} {"Geom",8}");
             var geometryMs = new Dictionary<int, double>();
             foreach (var f in frames)
             {
                 string note = picked.TryGetValue(f.Frame, out string label) ? "  " + label : "";
                 geometryMs[f.Frame] = f.ParticleMs;
-                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00} {f.ParticleMs,8:0.00}{note}");
+                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00} {f.FinalCollectMs,8:0.00} {(f.ManagedMb > 0 ? f.ManagedMb.ToString("0.0") : "-"),11} {f.ParticleMs,8:0.00}{note}");
             }
             sb.AppendLine();
             ParticleSampler.Write(sb, frames[0].Frame, frames[frames.Count - 1].Frame, geometryMs);
@@ -207,12 +231,27 @@ namespace Combat.AI.EditorTools
                 int incremental = view.GetMarkerId("GarbageCollector.CollectIncremental");
                 int collect = view.GetMarkerId("GC.Collect");
                 int geometry = view.GetMarkerId("ParticleSystem.ScheduleGeometryJobs");
+                int managed = view.GetMarkerId("GC Used Memory");
+                if (managed != FrameDataView.invalidMarkerId && view.HasCounterValue(managed))
+                    info.ManagedMb = view.GetCounterValueAsLong(managed) / (1024.0 * 1024.0);
                 // Last sample inside the current PlayerLoop and collection, so nested ones aren't counted twice
-                int playerEnd = -1, collectEnd = -1;
+                int playerEnd = -1, collectEnd = -1, finalEnd = -1;
+                open.Clear();
                 for (int i = 0; i < view.sampleCount; i++)
                 {
                     int id = view.GetSampleMarkerId(i);
+                    if (i <= playerEnd)
+                    {
+                        while (open.Count > 0 && open[open.Count - 1].End < i) open.RemoveAt(open.Count - 1);
+                        int inside = view.GetSampleChildrenCountRecursive(i);
+                        if (inside > 0) open.Add(new OpenSample { Index = i, End = i + inside });
+                    }
                     if (id == FrameDataView.invalidMarkerId) continue;
+                    if (id == collect && i > finalEnd)
+                    {
+                        info.FinalCollectMs += view.GetSampleTimeMs(i);
+                        finalEnd = i + view.GetSampleChildrenCountRecursive(i);
+                    }
                     if (id == player && i > playerEnd)
                     {
                         info.GameMs += view.GetSampleTimeMs(i);
@@ -230,10 +269,95 @@ namespace Combat.AI.EditorTools
                         collectEnd = i + view.GetSampleChildrenCountRecursive(i);
                     }
                     else if (id == alloc && i <= playerEnd && view.GetSampleMetadataCount(i) > 0)
-                        info.GcKb += view.GetSampleMetadataAsLong(i, 0) / 1024.0;
+                    {
+                        double kb = view.GetSampleMetadataAsLong(i, 0) / 1024.0;
+                        info.GcKb += kb;
+                        CountGarbage(view, frame, kb);
+                    }
                 }
             }
             return info.GameMs > 0;
+        }
+
+        // Adds one allocation to the marker it was made in, named with the script method around it
+        private static void CountGarbage(RawFrameDataView view, int frame, double kb)
+        {
+            string direct = null, method = null;
+            bool editorOnly = false;
+            for (int i = open.Count - 1; i >= 0 && method == null; i--)
+            {
+                var sample = open[i];
+                if (sample.Name == null)
+                {
+                    sample.Name = view.GetSampleName(sample.Index);
+                    open[i] = sample;
+                }
+                direct ??= sample.Name;
+                if (EditorOnly(sample.Name)) editorOnly = true;
+                if (sample.Name.EndsWith("[Invoke]", System.StringComparison.Ordinal) || sample.Name.Contains("[Coroutine")) method = sample.Name;
+            }
+
+            string name = direct ?? "PlayerLoop";
+            if (method != null && method != direct) name = direct + " in " + method;
+            if (!garbage.TryGetValue(name, out var g)) garbage[name] = g = new Garbage { Name = name, EditorOnly = editorOnly };
+            g.Kb += kb;
+            g.Allocations++;
+            if (g.LastFrame == frame) return;
+            g.LastFrame = frame;
+            g.Frames++;
+        }
+
+        // Unity's own editor-only markers, and the message GetComponent builds in the editor when it finds nothing
+        private static bool EditorOnly(string marker) =>
+            marker.StartsWith("EditorOnly", System.StringComparison.Ordinal) || marker.StartsWith("GetComponentNullError", System.StringComparison.Ordinal);
+
+        // How many collections ran, how long they took and the worst frame of them
+        private static void WriteCollections(StringBuilder sb, List<FrameInfo> frames)
+        {
+            int runs = 0, collecting = 0, previous = -2;
+            double total = 0;
+            var worst = frames[0];
+            foreach (var f in frames)
+            {
+                if (f.CollectMs < MinCollectMs) continue;
+                if (f.Frame != previous + 1) runs++;
+                previous = f.Frame;
+                collecting++;
+                total += f.CollectMs;
+                if (f.CollectMs > worst.CollectMs) worst = f;
+            }
+
+            sb.AppendLine("Garbage collection (frames in a row that collect count as one collection)");
+            if (collecting == 0) sb.AppendLine("  No collection ran in these frames.");
+            else
+            {
+                sb.AppendLine($"  Collections: {runs}, over {collecting} frames, {total:0.0} ms in all.");
+                sb.AppendLine($"  Worst frame: {worst.Frame}, {worst.CollectMs:0.00} ms collecting, {worst.FinalCollectMs:0.00} ms of it in the final step.");
+            }
+            sb.AppendLine();
+        }
+
+        // What made the most garbage over every frame read
+        private static void WriteGarbage(StringBuilder sb, int frameCount)
+        {
+            var list = new List<Garbage>(garbage.Values);
+            list.Sort((a, b) => b.Kb.CompareTo(a.Kb));
+            double total = 0, editorOnly = 0;
+            foreach (var g in list)
+            {
+                total += g.Kb;
+                if (g.EditorOnly) editorOnly += g.Kb;
+            }
+
+            sb.AppendLine("Garbage by script, all frames read");
+            sb.AppendLine($"  {total:0.0} KB in all, {total / frameCount:0.0} KB per frame. Editor only, so not in a build: {editorOnly:0.0} KB.");
+            sb.AppendLine($"  {"Total KB",10} {"KB/frame",9} {"Allocations",12} {"Frames",7}  Made in");
+            for (int i = 0; i < list.Count && i < TopGarbage; i++)
+            {
+                var g = list[i];
+                sb.AppendLine($"  {g.Kb,10:0.0} {g.Kb / frameCount,9:0.00} {g.Allocations,12} {g.Frames,7}  {g.Name}");
+            }
+            sb.AppendLine();
         }
 
         private static void Header(StringBuilder sb)

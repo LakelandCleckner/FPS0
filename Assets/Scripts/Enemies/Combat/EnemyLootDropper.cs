@@ -21,9 +21,9 @@ namespace Combat.Enemies
 
         [Header("Prewarm (per scene)")]
         [Tooltip("Gear pickups made ahead of time, so a multikill doesn't create them mid-fight.")]
-        [Min(0)] [SerializeField] private int prewarmDrops = 16;
+        [Min(0)] [SerializeField] private int prewarmDrops = 32;
         [Tooltip("Coin pickups made ahead of time.")]
-        [Min(0)] [SerializeField] private int prewarmCoins = 64;
+        [Min(0)] [SerializeField] private int prewarmCoins = 128;
 
         private CombatantHealth health;
         private EnemyDefinitionApplier definition;
