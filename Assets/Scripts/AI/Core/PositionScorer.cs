@@ -199,6 +199,7 @@ namespace Combat.AI
         // Best point for the query; record (optional) receives every candidate for debugging.
         public static bool Find(in PointQuery q, out Vector3 best, List<ScoredPoint> record = null)
         {
+            using var marker = AIProfiling.FiringPoint.Auto();
             best = q.From;
             record?.Clear();
             Gather(q);
@@ -296,6 +297,7 @@ namespace Combat.AI
         // that we can see, favouring the way it was heading
         public static bool FindExit(Vector3 from, Vector3 target, Vector3 heading, float size, out Vector3 exit)
         {
+            using var marker = AIProfiling.Exit.Auto();
             exit = target;
             if (!NavMesh.SamplePosition(target, out var start, 2f, NavMesh.AllAreas)) return false;
             heading = Flat(heading);

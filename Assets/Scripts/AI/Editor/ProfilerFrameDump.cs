@@ -37,7 +37,7 @@ namespace Combat.AI.EditorTools
         private struct FrameInfo
         {
             public int Frame, PhysicsSteps;
-            public double GameMs, TotalMs, PhysicsMs, CollectMs, FinalCollectMs, GcKb, ParticleMs, ManagedMb;
+            public double GameMs, TotalMs, PhysicsMs, CollectMs, FinalCollectMs, GcKb, ParticleMs, ManagedMb, EnemyMs;
         }
 
         private class Stat
@@ -163,6 +163,7 @@ namespace Combat.AI.EditorTools
             if (dumpedThrough > last + FreezeFrames) dumpedThrough = -1;
             var frames = new List<FrameInfo>();
             garbage.Clear();
+            EnemyCostTable.Clear();
             if (first >= 0)
                 for (int f = System.Math.Max(first, dumpedThrough + 1); f <= last; f++)
                     if (Scan(f, out var info)) frames.Add(info);
@@ -186,24 +187,28 @@ namespace Combat.AI.EditorTools
             var most = frames[0];
             foreach (var f in frames) if (f.GcKb > most.GcKb) most = f;
             picked[most.Frame] = picked.TryGetValue(most.Frame, out string had) ? had + ", most garbage" : "most garbage";
+            var enemy = frames[0];
+            foreach (var f in frames) if (f.EnemyMs > enemy.EnemyMs) enemy = f;
+            if (enemy.EnemyMs > 0) picked[enemy.Frame] = picked.TryGetValue(enemy.Frame, out had) ? had + ", most enemy AI" : "most enemy AI";
             var typical = bySpeed[bySpeed.Count / 2];
             if (!picked.ContainsKey(typical.Frame)) picked[typical.Frame] = "typical";
 
             var sb = new StringBuilder();
             sb.AppendLine("FPS0 profiler spike dump");
             Header(sb);
-            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it. Geom = particle geometry on the main thread. Collect = all garbage collection; Final = the part of it in GC.Collect, mostly the last step of a collection. Managed MB = managed memory in use, - when the Profiler's Memory module is off.");
+            sb.AppendLine($"Frames {frames[0].Frame}-{frames[frames.Count - 1].Frame}, {frames.Count} read. Game ms = PlayerLoop only, without the editor; slow frames are ranked by it. Enemy AI = enemy scripts. Geom = particle geometry on the main thread. Collect = all garbage collection; Final = the part of it in GC.Collect, mostly the last step of a collection. Managed MB = managed memory in use, - when the Profiler's Memory module is off.");
             sb.AppendLine();
             WriteCollections(sb, frames);
+            EnemyCostTable.Write(sb);
             WriteGarbage(sb, frames.Count);
             sb.AppendLine("Every frame");
-            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8} {"Final",8} {"Managed MB",11} {"Geom",8}");
+            sb.AppendLine($"  {"Frame",8} {"Game ms",8} {"Frame ms",9} {"Enemy AI",9} {"Physics",8} {"Steps",6} {"GC KB",8} {"Collect",8} {"Final",8} {"Managed MB",11} {"Geom",8}");
             var geometryMs = new Dictionary<int, double>();
             foreach (var f in frames)
             {
                 string note = picked.TryGetValue(f.Frame, out string label) ? "  " + label : "";
                 geometryMs[f.Frame] = f.ParticleMs;
-                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00} {f.FinalCollectMs,8:0.00} {(f.ManagedMb > 0 ? f.ManagedMb.ToString("0.0") : "-"),11} {f.ParticleMs,8:0.00}{note}");
+                sb.AppendLine($"  {f.Frame,8} {f.GameMs,8:0.00} {f.TotalMs,9:0.00} {f.EnemyMs,9:0.00} {f.PhysicsMs,8:0.00} {f.PhysicsSteps,6} {f.GcKb,8:0.0} {f.CollectMs,8:0.00} {f.FinalCollectMs,8:0.00} {(f.ManagedMb > 0 ? f.ManagedMb.ToString("0.0") : "-"),11} {f.ParticleMs,8:0.00}{note}");
             }
             sb.AppendLine();
             ParticleSampler.Write(sb, frames[0].Frame, frames[frames.Count - 1].Frame, geometryMs);
@@ -237,6 +242,7 @@ namespace Combat.AI.EditorTools
                 // Last sample inside the current PlayerLoop and collection, so nested ones aren't counted twice
                 int playerEnd = -1, collectEnd = -1, finalEnd = -1;
                 open.Clear();
+                EnemyCostTable.BeginFrame(frame);
                 for (int i = 0; i < view.sampleCount; i++)
                 {
                     int id = view.GetSampleMarkerId(i);
@@ -247,6 +253,7 @@ namespace Combat.AI.EditorTools
                         if (inside > 0) open.Add(new OpenSample { Index = i, End = i + inside });
                     }
                     if (id == FrameDataView.invalidMarkerId) continue;
+                    if (i <= playerEnd) EnemyCostTable.Count(view, i, id);
                     if (id == collect && i > finalEnd)
                     {
                         info.FinalCollectMs += view.GetSampleTimeMs(i);
@@ -275,6 +282,7 @@ namespace Combat.AI.EditorTools
                         CountGarbage(view, frame, kb);
                     }
                 }
+                info.EnemyMs = EnemyCostTable.EndFrame();
             }
             return info.GameMs > 0;
         }

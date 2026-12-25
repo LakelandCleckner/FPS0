@@ -47,6 +47,7 @@ namespace Combat.AI
         public static bool FindHidden(Vector3 from, Vector3 threat, bool exposed, int side, float minDistance, float size, object owner,
                                       in Leash leash, bool hasZone, Bounds zone, out Vector3 spot)
         {
+            using var marker = AIProfiling.HiddenWay.Auto();
             spot = from;
             Vector3 eye = CoverFinder.EyeOf(threat);
             Route(from, threat);
@@ -95,6 +96,7 @@ namespace Combat.AI
         // A short run toward the target, off to the given side so it never comes straight on
         public static bool FindDash(Vector3 from, Vector3 threat, int side, float minDistance, object owner, out Vector3 spot)
         {
+            using var marker = AIProfiling.Dash.Auto();
             spot = from;
             float length = Mathf.Min(DashLength, Flat(threat - from).magnitude - minDistance);
             Route(from, threat);
