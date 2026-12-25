@@ -35,6 +35,8 @@ namespace Combat.Enemies
         [SerializeField, Min(0.01f)] private float kickTime = 0.12f;
 
         [Header("Reload")]
+        [Tooltip("The controller plays a reload clip: the left hand follows it off the gun. Off: the gun just rolls.")]
+        [SerializeField] private bool reloadClip;
         [Tooltip("Gun roll during a reload (degrees). Flip the sign if it rolls away from the body.")]
         [SerializeField] private float reloadTilt = 25f;
         [Tooltip("Seconds to roll the gun in or out.")]
@@ -138,9 +140,10 @@ namespace Combat.Enemies
             float dt = Time.deltaTime;
             bool handsBusy = mover != null && mover.HandsBusy;
             stow = Mathf.MoveTowards(stow, handsBusy ? 1f : 0f, dt / stowTime);
-            supportWeight = Mathf.MoveTowards(supportWeight, animator.enabled && !handsBusy ? 1f : 0f, dt / supportBlend);
             bool reloading = !handsBusy && ranged != null && ranged.IsReloading;
-            tilt = Mathf.MoveTowards(tilt, reloading ? 1f : 0f, dt / tiltTime);
+            bool handOnGun = animator.enabled && !handsBusy && !(reloading && reloadClip);
+            supportWeight = Mathf.MoveTowards(supportWeight, handOnGun ? 1f : 0f, dt / supportBlend);
+            tilt = Mathf.MoveTowards(tilt, reloading && !reloadClip ? 1f : 0f, dt / tiltTime);
 
             var root = Gun.transform;
             root.localPosition = baseLocalPos;

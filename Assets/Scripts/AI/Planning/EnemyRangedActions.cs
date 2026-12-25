@@ -9,6 +9,8 @@ namespace Combat.AI.Goap
     // Walk to the brain's firing point (or advance point). Faces a visible target on the way when the profile says so.
     public class MoveToFiringPositionAction : GoapActionBase<MoveToFiringPositionAction.Data>
     {
+        private const float FaceLostTime = 2.5f;
+
         public override float GetCost(IActionReceiver agent, IComponentReference references, ITarget target)
         {
             var b = references.GetCachedComponent<EnemyBrain>();
@@ -95,11 +97,13 @@ namespace Combat.AI.Goap
             if (data.Brain != null) data.Brain.ReleaseRangedToken();
         }
 
-        // Strafe facing a visible target while walking; running faces the way it's going
+        // Keeps facing a target it sees or just lost, walking or running; a longer run without one faces the way it's going
         private static void UpdateFacing(Data data)
         {
             if (data.Mover == null || data.Perception == null) return;
-            if (data.Face && !data.Running && data.Perception.TargetVisible)
+            bool fresh = data.Perception.TargetVisible
+                         || (data.Perception.HasTarget && data.Brain != null && data.Brain.TimeSinceClearShot < FaceLostTime);
+            if (data.Face && fresh && !data.Mover.CrossingAhead)
             {
                 data.Mover.RequestLook(data, data.Perception.AimSpot + Vector3.up * 1.4f);
                 data.Mover.RequestFace(data);

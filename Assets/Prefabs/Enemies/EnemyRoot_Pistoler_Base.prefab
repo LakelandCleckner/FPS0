@@ -3296,7 +3296,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 22100000, guid: 5574988e96065e145911c66b4b685952, type: 2}
+      objectReference: {fileID: 22100000, guid: b83f6d2c14e947a09d5c7e60a1f2b478, type: 2}
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
@@ -4908,8 +4908,8 @@ MonoBehaviour:
   crouchParam: Crouch
   groundedParam: Grounded
   aimBlendParam: AimBlend
-  walkClipSpeed: 1.5
-  maxMove: 2
+  walkClipSpeed: 1.92
+  maxMove: 2.5
   dampTime: 0.12
   stopThreshold: 0.05
   crouchDownTime: 0.45

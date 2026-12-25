@@ -21,7 +21,7 @@ namespace Combat.AI.EditorTools
 
         private static readonly string[] Controllers =
         {
-            "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller",
+            "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Gunner.controller",
             "Assets/Animations/Enemies/Mixamo/Imports/Alien_Zombie/Ch44_nonPBR@Zombie Idle.controller",
         };
 

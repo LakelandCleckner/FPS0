@@ -829,7 +829,7 @@ MonoBehaviour:
   fireTrigger: Fire
   reloadTrigger: Reload
   reloadSpeedFloat: ReloadSpeed
-  reloadClipLength: 2.2
+  reloadClipLength: 3.3
   logShots: 0
 --- !u!114 &7211526126761631565
 MonoBehaviour:
@@ -3272,7 +3272,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 449f70dd03d0cfb4b9b44ca0baaef6d2, type: 2}
+      objectReference: {fileID: 9100000, guid: 7c1e4b0a95d24f3e8a6b2d17f0c35e91, type: 2}
     - target: {fileID: 5866666021909216657, guid: db5d7ad0d1afcd949ac09fab19bed77e, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
@@ -4369,8 +4369,8 @@ MonoBehaviour:
   crouchParam: Crouch
   groundedParam: Grounded
   aimBlendParam: AimBlend
-  walkClipSpeed: 1.5
-  maxMove: 2
+  walkClipSpeed: 1.92
+  maxMove: 2.5
   dampTime: 0.12
   stopThreshold: 0.05
   crouchDownTime: 0.45
@@ -4402,6 +4402,7 @@ MonoBehaviour:
   supportBlend: 0.15
   kickDegrees: 3
   kickTime: 0.12
+  reloadClip: 1
   reloadTilt: 25
   tiltTime: 0.15
 --- !u!1 &4600260417731503973 stripped

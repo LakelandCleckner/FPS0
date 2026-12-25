@@ -17,8 +17,8 @@ public class RangedEnemySetup : EditorWindow
     private const string Root = "Assets/Animations/Enemies/Shooter";
     private const string ClipFolder = "Assets/Imports/Kits/Mixamo/Shooter/Clips";
     private const string ControllerPath = Root + "/Shooter.controller";
-    // The player's third-person controller: same locomotion and hold poses, so TP grips fit
-    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
+    // The player's third-person body with run clips and a reload: same hold poses, so TP grips fit
+    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Gunner.controller";
     private const string MaskPath = Root + "/ShooterUpperBody.mask";
     private const string StatFolder = "Assets/GameData/Stats/Definitions/Enemy AI/Ranged";
     private const string KeysPath = "Assets/GameData/Stats/Keys/EnemyRangedStatKeys.asset";
@@ -134,7 +134,7 @@ public class RangedEnemySetup : EditorWindow
         Section("5. Enemy");
         enemy = (GameObject)EditorGUILayout.ObjectField("Enemy (prefab or scene)", enemy, typeof(GameObject), true);
         weapon = (WeaponSO)EditorGUILayout.ObjectField(new GUIContent("Weapon", "Held model: the viewmodel gun prefab, placed by its TP grip."), weapon, typeof(WeaponSO), false);
-        assignController = EditorGUILayout.Toggle(new GUIContent("Assign TP Body Controller", "The player's third-person controller (" + BodyControllerPath + ")."), assignController);
+        assignController = EditorGUILayout.Toggle(new GUIContent("Assign Gunner Controller", "Third-person body for gunners (" + BodyControllerPath + ")."), assignController);
         GUI.enabled = enemy != null;
         EditorGUILayout.BeginHorizontal();
         if (GUILayout.Button("Validate")) Run(Validate);
@@ -541,7 +541,7 @@ public class RangedEnemySetup : EditorWindow
             {
                 var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(BodyControllerPath);
                 if (ctrl != null) { Undo.RecordObject(anim, "Assign Controller"); anim.runtimeAnimatorController = ctrl; report.Add("Assigned " + BodyControllerPath); }
-                else report.Add("? No controller at " + BodyControllerPath + ": build it with FPS0 > Characters > TP Body Animator.");
+                else report.Add("? No controller at " + BodyControllerPath + ".");
             }
 
             if (prefabPath != null) PrefabUtility.SaveAsPrefabAsset(root, prefabPath);

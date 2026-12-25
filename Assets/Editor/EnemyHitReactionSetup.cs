@@ -14,9 +14,9 @@ public class EnemyHitReactionSetup : EditorWindow
 {
     private const string LayerName = "HitReact";
     private const string ClipsRoot = "Assets/Imports/Kits/Mixamo/Enemies/Imports/Hit Reactions";
-    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Body.controller";
+    private const string BodyControllerPath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Gunner.controller";
     private const string ZombieControllerPath = "Assets/Animations/Enemies/Mixamo/Imports/Alien_Zombie/Ch44_nonPBR@Zombie Idle.controller";
-    private const string PistolOverridePath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Generated/AOC_TP_Pistol.overrideController";
+    private const string PistolOverridePath = "Assets/Animations/Player/ThirdPerson Weapon Packs/TP_Generated/AOC_TP_GunnerPistol.overrideController";
     private const string StatPath = "Assets/GameData/Stats/Definitions/Weapon/Weapon Stagger Power.asset";
     private const string ProfilePath = "Assets/GameData/Enemies/HitReactions/HitReaction_Default.asset";
 
@@ -67,11 +67,9 @@ public class EnemyHitReactionSetup : EditorWindow
         Section("4. HitReact layer");
         controller = (AnimatorController)EditorGUILayout.ObjectField("Controller", controller, typeof(AnimatorController), false);
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button("TP Body (shooters)")) { controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BodyControllerPath); clipFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(ClipsRoot + "/Rifle"); FillFromFolder(); }
+        if (GUILayout.Button("Gunners")) { controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BodyControllerPath); clipFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(ClipsRoot + "/Rifle"); FillFromFolder(); }
         if (GUILayout.Button("Zombie")) { controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ZombieControllerPath); clipFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(ClipsRoot + "/Zombie"); FillFromFolder(); }
         EditorGUILayout.EndHorizontal();
-        if (controller != null && AssetDatabase.GetAssetPath(controller) == BodyControllerPath)
-            EditorGUILayout.HelpBox("TP_Body is also the player's controller. The layer stays at weight 0 there.", MessageType.None);
 
         EditorGUILayout.BeginHorizontal();
         clipFolder = (DefaultAsset)EditorGUILayout.ObjectField("Clip Folder", clipFolder, typeof(DefaultAsset), false);
