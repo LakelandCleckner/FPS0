@@ -280,6 +280,9 @@ namespace Combat.AI
         public bool UsesCover => IsRangedProfile && Profile.useCover;
         public bool HasCombatCover => hasCombatCover;
         public CoverSpot CombatCover => combatCover;
+        // The target is still in view from its cover's peek spot, so it was the enemy that ducked away
+        public bool CoverSeesTarget => hasCombatCover && perception.Target != null
+                                       && PositionScorer.HasLineOfSight(combatCover.Peek, AITargets.FeetOf(perception.Target), SizeScale);
 
         // Within reach of the cover spot (hiding there, at its peek spot or between them)
         public bool InCover => hasCombatCover && Flat(transform.position - combatCover.Point).magnitude <= CoverArea;

@@ -58,6 +58,8 @@ namespace Combat.Enemies
         [SerializeField] private float settleLossTime = 0.5f;
         [Tooltip("How fast the aim slips then: 0.25 = a second of settling lost every four seconds.")]
         [SerializeField, Min(0f)] private float settleLossRate = 0.25f;
+        [Tooltip("How fast it slips when the target broke the line of sight, not the enemy ducking into cover: 2 = two seconds of settling lost every second.")]
+        [SerializeField, Min(0f)] private float hiddenSettleLossRate = 2f;
 
         [Header("Animator")]
         [SerializeField] private string aimingBool = "Aiming";
@@ -126,6 +128,12 @@ namespace Combat.Enemies
         private float lastSettled = float.NegativeInfinity;
         private float lastVisibleTime = float.NegativeInfinity;
         private bool wasVisible;
+        // The target hid from us, until we see it again
+        private const float HidCheckInterval = 0.25f;
+        private bool targetHid;
+        private float nextHidCheck;
+        // Seeing it again after that: the first burst doesn't wait to be aimed
+        private bool looseBurst;
         private float targetDelayUntil;
         private float raisedAt;
         private float cooldownUntil;
@@ -200,7 +208,8 @@ namespace Combat.Enemies
             Rounds = MagazineSize;
             settle = 0f;
             lastSettled = float.NegativeInfinity;
-            wasVisible = false;
+            wasVisible = targetHid = looseBurst = false;
+            nextHidCheck = 0f;
             lastVisibleTime = float.NegativeInfinity;
             targetDelayUntil = cooldownUntil = holdFireUntil = staggeredUntil = reloadUntil = nextShotAt = 0f;
             jolt = 0f;
@@ -293,14 +302,24 @@ namespace Combat.Enemies
                 // Fresh sight after a gap: reaction delay before the first shot
                 if (!wasVisible && now - lastVisibleTime > settleLossTime) targetDelayUntil = now + TargetDelay;
                 lastVisibleTime = now;
+                looseBurst |= targetHid;
+                targetHid = false;
             }
-            // Settles on the target; ducking back between peeks only loses a little
+            // Settles on the target; ducking back between peeks only loses a little, a target that hides resets it
             if (visible && Engaged)
             {
                 settle = Mathf.Min(settle + Time.deltaTime, AimSettleTime);
                 lastSettled = now;
             }
-            else if (now - lastSettled > settleLossTime) settle = Mathf.Max(0f, settle - settleLossRate * Time.deltaTime);
+            else if (now - lastSettled > settleLossTime)
+            {
+                if (!visible && !targetHid && now >= nextHidCheck)
+                {
+                    nextHidCheck = now + HidCheckInterval;
+                    targetHid = brain == null || !(brain.Approaching || brain.CoverSeesTarget);
+                }
+                settle = Mathf.Max(0f, settle - (targetHid ? hiddenSettleLossRate : settleLossRate) * Time.deltaTime);
+            }
             wasVisible = visible;
         }
 
@@ -345,8 +364,8 @@ namespace Combat.Enemies
         {
             if ((!visible && !CanSuppress(now)) || NeedsReload) return false;
             if (now < targetDelayUntil || now < cooldownUntil || now < holdFireUntil) return false;
-            // Far shots are aimed first, except the very first burst
-            if (visible && profile != null && (brain == null || !brain.Opening) && SettleProgress < profile.farSettle * FarShare) return false;
+            // Far shots are aimed first, except the first burst at a target it just saw
+            if (visible && profile != null && !looseBurst && (brain == null || !brain.Opening) && SettleProgress < profile.farSettle * FarShare) return false;
 
             Vector3 to = perception.AimSpot - transform.position;
             to.y = 0f;
@@ -361,6 +380,7 @@ namespace Combat.Enemies
         private void StartBurst(float now)
         {
             CurrentPhase = Phase.Bursting;
+            looseBurst = false;
             burstCount = profile == null ? BurstSize
                 : Mathf.Max(1, Mathf.RoundToInt(BurstSize * Mathf.Lerp(profile.closeBurstScale, profile.farBurstScale, FarShare)));
             if (MagazineSize > 0) burstCount = Mathf.Min(burstCount, Rounds);
