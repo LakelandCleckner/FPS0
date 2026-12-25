@@ -150,7 +150,7 @@ namespace Combat.AI
         private float PushOrder(EnemyBrain b)
             => lastPush.TryGetValue(b, out float at) ? at : b.Role == SquadRole.Flanker ? -2f : -1f;
 
-        // A member saw, heard or was hit by the target: everyone else engages toward that spot
+        // A member saw or was hit by the target: everyone else engages toward about that spot
         public void ShareContact(EnemyBrain from, Vector3 position)
         {
             if (Time.time < nextShare) return;

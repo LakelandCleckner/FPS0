@@ -1431,7 +1431,7 @@ namespace Combat.AI
             point = coverPoint;
             if (!WantsCover || perception.Target == null) return false;
 
-            Vector3 threat = AITargets.FeetOf(perception.Target);
+            Vector3 threat = perception.BelievedPosition;
             bool recheck = !hasCover || (Time.time >= nextCoverCheck && !CoverFinder.Hidden(coverPoint, CoverFinder.EyeOf(threat), SizeScale));
             if (recheck)
             {

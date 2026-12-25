@@ -232,7 +232,7 @@ namespace Combat.Runs.EditorTools
         private static void Send(EnemyBrain b, Vector3 feet)
         {
             if (b == null || !b.isActiveAndEnabled) return;
-            if (b.Perception != null) b.Perception.ShareContact(feet);
+            if (b.Perception != null) b.Perception.HintHunt(feet);
             if (!b.IsRangedProfile) return;
             // A new zone drops its firing point: not halfway over a link
             if (b.TryGetComponent<EnemyMover>(out var mover) && mover.Traversing) return;

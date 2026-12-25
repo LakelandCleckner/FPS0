@@ -274,7 +274,7 @@ namespace Combat.Runs
             scratch.Clear();
         }
 
-        // Tells enemies where the player is and moves gunners' areas along; new enemies at once, the rest on the interval.
+        // Tells enemies roughly where the player is and moves gunners' areas along; new enemies at once, the rest on the interval.
         private void Guide(Vector3 feet)
         {
             bool all = Time.time >= nextGuide;
@@ -283,12 +283,12 @@ namespace Combat.Runs
             {
                 if (b.Perception == null) continue;
                 // Their own sight always wins
-                if (Settings.huntPlayer && (all || !b.Perception.HasTarget)) b.Perception.ShareContact(feet);
-                if (b.IsRangedProfile && b.Perception.HasTarget && (all || !b.HasCombatZone)) MoveArea(b, feet);
+                if (Settings.huntPlayer && (all || !b.Perception.HasTarget)) b.Perception.HintHunt(feet);
+                if (b.IsRangedProfile && b.Perception.HasTarget && (all || !b.HasCombatZone)) MoveArea(b, b.Perception.BelievedPosition);
             }
         }
 
-        // Keeps a gunner fighting from around the player instead of around its squad.
+        // Keeps a gunner fighting from around where it thinks the player is instead of around its squad.
         private void MoveArea(EnemyBrain b, Vector3 feet)
         {
             // The whole boss area during the boss fight
