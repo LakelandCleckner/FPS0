@@ -65,7 +65,7 @@ namespace Combat.AI.EditorTools
             Marker("Find cover to fight from", Kind.Search, AIProfiling.CoverName);
             Marker("Find cover for a broken shield", Kind.Search, AIProfiling.ShieldCoverName);
             Marker("Guess where the player comes out", Kind.Search, AIProfiling.ExitName);
-            Marker("Find a hidden way in", Kind.Search, AIProfiling.HiddenWayName);
+            Marker("Find a hidden way in (calls = parts of a search)", Kind.Search, AIProfiling.HiddenWayName);
             Marker("Find a short dash", Kind.Search, AIProfiling.DashName);
             Marker("Check for an ally in the line of fire", Kind.Inside, AIProfiling.LineOfFireName);
             Marker("Ask for a path while chasing", Kind.Inside, AIProfiling.ChasePathName);
