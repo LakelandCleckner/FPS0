@@ -14,7 +14,7 @@ namespace Combat.AI
     public enum DefensiveBand { Aggressive, Normal, Defensive }
 
     // Decisions an enemy announces (barks, debug, later squads listen to these).
-    public enum EnemyDecision { Spotted, LostTarget, Engaging, Repositioning, Advancing, Reloading, Flinched, Outranged, TakingCover, Peeking, Suppressing, Dodging, LeaderLost }
+    public enum EnemyDecision { Spotted, LostTarget, Engaging, Repositioning, Advancing, Reloading, Flinched, Outranged, TakingCover, Peeking, Suppressing, Dodging, LeaderLost, Pushing }
 
     // Binds the GOAP agent type for this enemy's behaviour profile and asks for every goal at once;
     // the planner picks the cheapest one it can reach. Re-plans the moment perception, the shield,
@@ -121,6 +121,16 @@ namespace Combat.AI
         private float holdAngleUntil;
         private float nextWatch;
 
+        // Squad teamwork: this one pushes to a new spot, or keeps the target pinned while others do
+        private const float PushStep = 5f;           // how much closer one push goes (m)
+        private const float PushFloor = 0.6f;        // never closer than this share of the preferred range
+        private const float PushMinMove = 3f;        // a spot nearer than this isn't worth a push (m)
+        private const float PinMemory = 2f;          // lost sight this recently: still good for pinning (s)
+        private const float PinHeadStart = 2f;       // pinning gunners get their shooting turn this much sooner (s)
+        private float pushUntil, pinUntil;
+        private int pushSide;
+        private bool pushPicked;
+
         private readonly DecisionRecord[] recent = new DecisionRecord[RecentSize];
         private int recentCount;
         private int recentHead;
@@ -136,7 +146,13 @@ namespace Combat.AI
         public SquadRole Role { get; private set; }
         public int FlankSide { get; private set; }
         // Suppressors keep firing at the last known position longer
-        public float SuppressScale => Role == SquadRole.Suppressor ? 2f : 1f;
+        public float SuppressScale => Role == SquadRole.Suppressor || Pinning ? 2f : 1f;
+        public bool Pushing => Time.time < pushUntil;
+        public bool Pinning => Time.time < pinUntil;
+        // Pinning: shorter breaks between bursts, less time hidden and one more burst per peek
+        public float BurstPauseScale => Pinning ? 0.7f : 1f;
+        public float HideScale => Tactics.hideScale * (Pinning ? 0.5f : 1f);
+        public int ExtraPeekBursts => Tactics.extraPeekBursts + (Pinning ? 1 : 0);
         private const float LeaderRangeShift = -2f;
         private const float SuppressorRangeShift = 2f;
         private const float SuppressorCoverBias = 2f;
@@ -215,7 +231,7 @@ namespace Combat.AI
         // The target is in sight and in the gun's reach
         public bool HasClearShot => ranged != null && perception.HasTarget && perception.TargetVisible && TargetDistance <= ranged.MaxRange;
         // Keeping its gun on where the target should come out
-        public bool HoldsAngle => holdsAngle && !perception.TargetVisible && Time.time < holdAngleUntil;
+        public bool HoldsAngle => holdsAngle && !Pushing && !perception.TargetVisible && Time.time < holdAngleUntil;
         public float TimeSinceClearShot => HasClearShot ? 0f : Time.time - lastClear;
         public bool HasFiringPoint => hasFiringPoint;
         public bool FiringPointValid => firingPointValid;
@@ -317,6 +333,7 @@ namespace Combat.AI
             nextBackUp = 0f;
             anglePicked = holdsAngle = watchTried = false;
             holdAngleUntil = nextWatch = 0f;
+            EndTeamOrder();
             recentCount = 0;
             recentHead = 0;
             ReleaseToken();
@@ -504,14 +521,22 @@ namespace Combat.AI
 
             float now = Time.time;
             if (TargetDistance > Profile.rangedMinRange + BackUpReset) backUps = 0;
+            if (Squad != null) Squad.UpdateTeamwork(now);
             StopForClearShot(now);
             UpdateWatch(now);
 
             // Target right here and in sight, no cover to use: stand and shoot, backing up a few steps
             if (inside && perception.TargetVisible && !hasCombatCover && !mover.Traversing)
             {
+                pushUntil = 0f;
                 if (!InFiringArea) HoldHere(now);
                 BackUp(now);
+                return;
+            }
+
+            if (Pushing)
+            {
+                UpdatePush(now);
                 return;
             }
 
@@ -532,7 +557,7 @@ namespace Combat.AI
             if (now < nextFiringCheck) return;
 
             bool valid = hasFiringPoint && firingPointValid && ValidPoint(firingPoint);
-            bool holding = holdUntil >= 0f && now < holdUntil;
+            bool holding = Pinning || (holdUntil >= 0f && now < holdUntil);
             bool reconsider = holdUntil >= 0f && now >= holdUntil;
             if (valid && (holding || (bandAtEval == Band && !reconsider)))
             {
@@ -579,6 +604,7 @@ namespace Combat.AI
         // Flankers never wait; at most half of a squad does
         private bool TakesTheAngle()
         {
+            if (Pinning) return true;
             if (Squad == null || Squad.Members.Count < 2) return UnityEngine.Random.value < LoneHoldChance;
             if (Role == SquadRole.Flanker) return false;
             int waiting = 0;
@@ -608,7 +634,7 @@ namespace Combat.AI
             }
             lastClear = now;
             if (clearSince < 0f) clearSince = now;
-            if (stoppedForShot || now - clearSince < ClearShotTime || mover.Traversing) return;
+            if (Pushing || stoppedForShot || now - clearSince < ClearShotTime || mover.Traversing) return;
 
             // Nearly at its spot: walk the rest, firing
             bool nearCover = hasCombatCover && Flat(transform.position - combatCover.Point).magnitude <= Profile.runDistance;
@@ -676,7 +702,7 @@ namespace Combat.AI
             bool valid = hasCombatCover
                          && SquadLeash.Holds(combatCover.Point) && InZone(combatCover.Point)
                          && CoverFinder.StillCovers(combatCover, perception.BelievedPosition, ranged.MaxRange, SizeScale);
-            bool holding = coverHoldUntil < 0f || now < coverHoldUntil;
+            bool holding = Pinning || coverHoldUntil < 0f || now < coverHoldUntil;
             if (valid && holding)
             {
                 nextCombatCoverCheck = now + CoverRecheck;
@@ -728,7 +754,7 @@ namespace Combat.AI
                 SearchRadius = p.firingPointSearchRadius,
                 AllySpacing = p.allySpacing,
                 Weights = p.coverWeights,
-                HasCurrent = hasCombatCover,
+                HasCurrent = hasCombatCover && !Pushing,
                 Current = combatCover.Point,
                 FlankDir = FlankDirection(threat),
                 Leash = SquadLeash,
@@ -806,7 +832,7 @@ namespace Combat.AI
                 SearchRadius = p.firingPointSearchRadius,
                 AllySpacing = p.allySpacing,
                 Weights = p.fireWeights,
-                HasCurrent = hasFiringPoint && firingPointValid,
+                HasCurrent = hasFiringPoint && firingPointValid && !Pushing,
                 Current = firingPoint,
                 Area = FiringArea,
                 FlankDir = FlankDirection(threat),
@@ -861,7 +887,10 @@ namespace Combat.AI
             float pref = Profile.rangedPreferredRange + Tactics.rangeShift;
             if (Band == DefensiveBand.Aggressive) pref -= shift;
             else if (Band == DefensiveBand.Defensive) pref += shift;
-            return Mathf.Min(Mathf.Clamp(pref, min, max), Mathf.Max(min, TargetDistance));
+            pref = Mathf.Min(Mathf.Clamp(pref, min, max), Mathf.Max(min, TargetDistance));
+            // Pushing: a step closer, down to a floor
+            if (Pushing) pref = Mathf.Min(pref, Mathf.Max(pref - PushStep, Profile.rangedPreferredRange * PushFloor));
+            return pref;
         }
 
         private void SetFiringPoint(Vector3 point, bool valid)
@@ -894,7 +923,7 @@ namespace Combat.AI
             return hasFiringPoint && perception.HasTarget;
         }
 
-        public bool AcquireRangedToken() => AttackTokens.TryAcquire(perception.Target, this, AttackKind.Ranged, HasClearShot);
+        public bool AcquireRangedToken() => AttackTokens.TryAcquire(perception.Target, this, AttackKind.Ranged, HasClearShot, Pinning ? PinHeadStart : 0f);
 
         // ---- squad ----
 
@@ -910,6 +939,7 @@ namespace Combat.AI
         internal void ClearSquad()
         {
             Squad = null;
+            EndTeamOrder();
             SetRole(SquadRole.None, 0);
         }
 
@@ -918,6 +948,59 @@ namespace Combat.AI
             Role = role;
             FlankSide = side;
             RefreshTactics();
+        }
+
+        // Shooting at the target or on the way to do so
+        public bool InGunfight => isActiveAndEnabled && RangedAllowed && perception.HasTarget && !insideMinRange;
+
+        // Free to run: settled, loaded and on its feet
+        public bool CanPush => (InCover || InFiringArea) && !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && !mover.Stunned && !mover.Dodging;
+
+        // Can keep the target's head down while others run
+        public bool CanPin => !ranged.NeedsReload && !ranged.IsReloading && !mover.Traversing && TargetDistance <= ranged.MaxRange
+                              && (TimeSinceClearShot < PinMemory || HoldsAngle);
+
+        // Run to a closer spot, off to the side it's already on
+        internal void OrderPush(float seconds)
+        {
+            Vector3 threat = perception.BelievedPosition;
+            Vector3 line = Flat(Squad.Center - threat);
+            float off = Vector3.Dot(Flat(transform.position - Squad.Center), Vector3.Cross(Vector3.up, line.normalized));
+            pushSide = Mathf.Abs(off) > 1f ? (off > 0f ? 1 : -1) : FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
+            pinUntil = 0f;
+            pushUntil = Time.time + seconds;
+            pushPicked = false;
+        }
+
+        internal void OrderPin(float seconds)
+        {
+            pushUntil = 0f;
+            pinUntil = Time.time + seconds;
+        }
+
+        internal void EndTeamOrder() => pushUntil = pinUntil = 0f;
+
+        // Picks the spot once, then runs there; the push is over on arrival
+        private void UpdatePush(float now)
+        {
+            if (!pushPicked)
+            {
+                if (!PositionScorer.TryBeginEvaluation()) return;
+                pushPicked = true;
+                if (UsesCover) EvaluateCombatCover(now);
+                if (!hasCombatCover) EvaluateFiringPoint();
+                bool found = hasCombatCover || (hasFiringPoint && firingPointValid);
+                if (!found || Flat((hasCombatCover ? combatCover.Point : firingPoint) - transform.position).magnitude < PushMinMove)
+                {
+                    pushUntil = 0f;
+                    return;
+                }
+                holdUntil = -1f;
+                Raise(EnemyDecision.Pushing);
+                return;
+            }
+            bool there = hasCombatCover ? Flat(transform.position - combatCover.Point).magnitude <= CoverTolerance : InFiringPosition;
+            if (there || (!hasCombatCover && !hasFiringPoint)) pushUntil = 0f;
         }
 
         // Rank tactics, then the role: leaders push in, suppressors hang back in cover
@@ -950,8 +1033,8 @@ namespace Combat.AI
         {
             // Whoever isn't waiting for a hidden target goes for another angle too
             bool newAngle = anglePicked && !holdsAngle;
-            if (Role != SquadRole.Flanker && !newAngle) return Vector3.zero;
-            int side = FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
+            if (Role != SquadRole.Flanker && !newAngle && !Pushing) return Vector3.zero;
+            int side = Pushing ? pushSide : FlankSide != 0 ? FlankSide : (GetInstanceID() & 2) == 0 ? 1 : -1;
             Vector3 d = Flat((Squad != null ? Squad.Center : transform.position) - threat);
             if (d.sqrMagnitude < 0.01f) d = Flat(transform.position - threat);
             if (d.sqrMagnitude < 0.01f) return Vector3.zero;

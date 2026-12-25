@@ -384,6 +384,7 @@ namespace Combat.Enemies
             CurrentPhase = aiming ? Phase.Ready : Phase.Lowered;
             float jitter = profile != null ? profile.burstSeparationJitter : 0f;
             float pause = profile != null ? Mathf.Lerp(profile.closePauseScale, 1f, FarShare) : 1f;
+            if (brain != null) pause *= brain.BurstPauseScale;
             float sep = BurstSeparation * pause * (1f + (jitter > 0f ? UnityEngine.Random.Range(-jitter, jitter) : 0f));
             cooldownUntil = Mathf.Max(cooldownUntil, Time.time + sep);
         }

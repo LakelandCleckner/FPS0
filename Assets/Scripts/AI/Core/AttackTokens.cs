@@ -61,24 +61,25 @@ namespace Combat.AI
         public static bool Holds(Transform target, object holder, AttackKind kind)
             => target != null && pools.TryGetValue((target, kind), out var p) && p.Holders.Contains(holder);
 
-        // With a limit, whoever has gone longest without a token goes first; a clear shot counts in its favour.
-        public static bool TryAcquire(Transform target, object holder, AttackKind kind, bool clearShot = true)
+        // With a limit, whoever has gone longest without a token goes first; a clear shot and a head start (s) count in its favour.
+        public static bool TryAcquire(Transform target, object holder, AttackKind kind, bool clearShot = true, float headStart = 0f)
         {
             if (target == null || holder == null) return false;
             var p = Get(target, kind);
             if (p.Holders.Contains(holder)) return true;
-            if (p.Budget != Unlimited && !MyTurn(p, holder, clearShot)) return false;
+            if (p.Budget != Unlimited && !MyTurn(p, holder, clearShot, headStart)) return false;
             p.Waiting.Remove(holder);
             p.Holders.Add(holder);
             return true;
         }
 
         // A token is free and nobody ahead in line wants it
-        private static bool MyTurn(Pool p, object holder, bool clearShot)
+        private static bool MyTurn(Pool p, object holder, bool clearShot, float headStart)
         {
             float now = Time.time;
             p.LastHeld.TryGetValue(holder, out float rank);
             if (!clearShot) rank += NoShotDelay;
+            rank -= headStart;
             p.Waiting[holder] = new Ask { At = now, Rank = rank };
 
             int free = p.Budget - p.Holders.Count;

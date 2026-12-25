@@ -75,6 +75,8 @@ namespace Combat.AI.Goap
                 left = d.magnitude;
             }
             if (data.Mover.CrossingAhead) data.Running = true;
+            // The others keep the target busy: run the whole way
+            else if (data.Brain != null && data.Brain.Pushing) data.Running = true;
             else if (data.FireWhileWalking && data.Brain != null && data.Brain.HasClearShot) data.Running = false;
             else if (data.Running ? left < runAt - 1f : left > runAt) data.Running = !data.Running;
 
@@ -463,7 +465,7 @@ namespace Combat.AI.Goap
             data.State = State.Peek;
             data.PeekStart = now;
             data.SawBurst = false;
-            data.BurstsLeft = (data.Profile != null ? Mathf.Max(1, data.Profile.peekBursts) : 1) + data.Brain.Tactics.extraPeekBursts;
+            data.BurstsLeft = (data.Profile != null ? Mathf.Max(1, data.Profile.peekBursts) : 1) + data.Brain.ExtraPeekBursts;
             data.Brain.Raise(EnemyDecision.Peeking);
         }
 
@@ -481,8 +483,8 @@ namespace Combat.AI.Goap
             if (data.Animator != null) data.Animator.Crouched = on;
         }
 
-        private static float HideMin(Data d) => (d.Profile != null ? d.Profile.hideMin : 0.8f) * d.Brain.Tactics.hideScale;
-        private static float HideMax(Data d) => (d.Profile != null ? Mathf.Max(d.Profile.hideMin, d.Profile.hideMax) : 2f) * d.Brain.Tactics.hideScale;
+        private static float HideMin(Data d) => (d.Profile != null ? d.Profile.hideMin : 0.8f) * d.Brain.HideScale;
+        private static float HideMax(Data d) => (d.Profile != null ? Mathf.Max(d.Profile.hideMin, d.Profile.hideMax) : 2f) * d.Brain.HideScale;
         private static float PeekMax(Data d) => d.Profile != null ? d.Profile.peekMaxTime : 3f;
 
         public override void End(IMonoAgent agent, Data data)
