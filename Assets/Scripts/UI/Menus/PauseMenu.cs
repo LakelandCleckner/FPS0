@@ -28,6 +28,7 @@ namespace Combat.UI
         private PlayerInputRouter input;
         private RectTransform root;
         private CanvasGroup page;
+        private Image shade;
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly SettingsScreen settings = new SettingsScreen();
 
@@ -144,9 +145,12 @@ namespace Combat.UI
         private void OpenSettings(UITile from)
         {
             page.gameObject.SetActive(false);
+            // The settings screen has its own, which clears for settings that change the picture
+            shade.enabled = false;
             settings.Open(root, style, input, () =>
             {
                 page.gameObject.SetActive(true);
+                shade.enabled = true;
                 MenuParts.Focus(from);
             });
         }
@@ -190,7 +194,7 @@ namespace Combat.UI
             bool inRun = run != null && (run.InRun || run.AwaitingExit);
 
             root = UIKit.Stretch(UIKit.Node(transform, "Pause"));
-            var shade = UIKit.Solid(root, "Shade", Color.white);
+            shade = UIKit.Solid(root, "Shade", Color.white);
             shade.raycastTarget = true;
             UIKit.Stretch(shade.rectTransform);
             var dark = s.backdrop;

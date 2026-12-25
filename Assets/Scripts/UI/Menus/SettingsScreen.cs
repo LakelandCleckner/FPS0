@@ -4,6 +4,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Combat.Runs;
 
 namespace Combat.UI
 {
@@ -20,6 +21,14 @@ namespace Combat.UI
         private const float RowsShare = 0.68f;
         // How many unapplied settings the warning names
         private const int NamesInWarning = 5;
+        // More choices than this are only counted in the note
+        private const int ChoicesInNote = 8;
+        // How dark the game behind is, and how dark while the picked setting changes the picture
+        private const float ShadeAlpha = 0.97f;
+        private const float PictureShadeAlpha = 0.45f;
+        private const float ShadeFadePerSecond = 4f;
+        // A new display that isn't kept goes back after this long, in case the player can't see it
+        private const float DisplayTrySeconds = 15f;
 
         private UIStyleSO style;
         private PlayerInputRouter input;
@@ -27,6 +36,7 @@ namespace Combat.UI
 
         private RectTransform root;
         private CanvasGroup page;
+        private Image shade;
         private RectTransform rowsArea, help, hints;
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly KeyListener listener = new KeyListener();
@@ -45,6 +55,9 @@ namespace Combat.UI
         private bool wasTyping;
         // What the note on the picked setting was written for
         private bool helpApplied;
+        // Trying out a new display
+        private bool tryingDisplay;
+        private float displayTryLeft;
 
         public bool IsOpen => root != null;
         // Search and the changed-only filter list settings from every tab.
@@ -79,6 +92,8 @@ namespace Combat.UI
             foreach (var s in GameSettings.All) s.Changed -= SettingChanged;
             foreach (var k in GameSettings.Keys) k.Changed -= KeyChanged;
             GameSettings.StopHoldingChanges();
+            if (tryingDisplay) DisplaySettings.Show();
+            tryingDisplay = false;
             listener.Close();
             dialog.Close();
             MenuParts.ClearFocus();
@@ -97,6 +112,9 @@ namespace Combat.UI
         // The menu that opened it calls this every frame.
         public void Tick()
         {
+            FadeShade();
+            if (tryingDisplay) CountDownDisplay();
+            if (!IsOpen) return;
             if (listener.IsOpen) { listener.Tick(); return; }
             // A text field may end its own typing before this runs, so the last frame counts too
             bool typing = Typing;
@@ -111,7 +129,7 @@ namespace Combat.UI
             }
             if (ui.Cancel.WasPressedThisFrame())
             {
-                if (dialog.IsOpen) dialog.Close();
+                if (dialog.IsOpen) dialog.Cancel();
                 else AskLeave();
                 return;
             }
@@ -121,7 +139,7 @@ namespace Combat.UI
             else if (ui.NextTab.WasPressedThisFrame()) ShowTab(1);
             else if (ui.Store.WasPressedThisFrame()) ToggleOnlyChanged();
             else if (ui.Delete.WasPressedThisFrame() && picked != null) picked.Setting.Reset();
-            else if (ui.Compare.WasPressedThisFrame()) Apply();
+            else if (ui.Compare.WasPressedThisFrame()) Apply(null);
             MenuParts.KeepFocus(input, picked != null ? (Component)picked : backTile);
         }
 
@@ -163,14 +181,61 @@ namespace Combat.UI
 
         // ------------------------------------------------------------------ apply
 
-        // Every tab at once.
-        private void Apply()
+        // Every tab at once. A new display is tried out first. Then runs once nothing is left to ask.
+        private void Apply(Action then)
         {
+            if (DisplaySettings.Waiting) TryDisplay(then);
+            else FinishApply(then);
+        }
+
+        private void FinishApply(Action then)
+        {
+            bool newSystem = !GameSettings.GraphicsSystem.IsApplied;
             GameSettings.ApplyChanges();
             foreach (var r in rows) r.Refresh();
             ShowUnapplied();
             if (picked != null) ShowHelp(picked.Setting);
+            if (newSystem && GraphicsApiSetting.CanRestart && GraphicsApiSetting.NeedsRestart) AskRestart(then);
+            else then?.Invoke();
         }
+
+        private void TryDisplay(Action then)
+        {
+            DisplaySettings.Show();
+            tryingDisplay = true;
+            displayTryLeft = DisplayTrySeconds;
+            dialog.Show(root, page, style, "Keep this display?", DisplayTryText(), "Keep", style.accent, () => EndDisplayTry(true, then),
+                        ReturnTo, "Go back", onCancel: () => EndDisplayTry(false, then));
+        }
+
+        // Runs while the question is up; no answer means the player may not see it.
+        private void CountDownDisplay()
+        {
+            // Switching the display can freeze a frame for seconds, which shouldn't count
+            displayTryLeft -= Mathf.Min(Time.unscaledDeltaTime, 0.25f);
+            if (displayTryLeft > 0f) dialog.Body = DisplayTryText();
+            else dialog.Cancel();
+        }
+
+        private string DisplayTryText() => $"It goes back to how it was in {Mathf.CeilToInt(displayTryLeft)} seconds.";
+
+        private void EndDisplayTry(bool keep, Action then)
+        {
+            tryingDisplay = false;
+            if (!keep) DisplaySettings.GoBack();
+            // The other changes are applied either way, but after going back the player stays here
+            FinishApply(keep ? then : null);
+        }
+
+        private void AskRestart(Action then)
+        {
+            var run = RunManager.Active;
+            string lost = run != null && run.InRun ? " This run ends and can't be continued, but you keep the items and Gold you picked up." : "";
+            dialog.Show(root, page, style, "Restart the game now?", $"{GameSettings.GraphicsSystem.ShownLabel} is used from the next start.{lost}", "Restart", style.accent,
+                        GraphicsApiSetting.Restart, ReturnTo, "Later", onCancel: then);
+        }
+
+        private Component ReturnTo => picked != null ? (Component)picked : backTile;
 
         private void AskLeave()
         {
@@ -179,7 +244,7 @@ namespace Combat.UI
             string list = string.Join(", ", names.Take(NamesInWarning));
             if (names.Count > NamesInWarning) list += $" and {names.Count - NamesInWarning} more";
             dialog.Show(root, page, style, "Apply your changes?", $"Not applied yet: {list}. Discard puts everything back to how it was.", "Apply", style.accent,
-                        () => { GameSettings.ApplyChanges(); Close(); }, picked != null ? (Component)picked : backTile, "Keep editing", "Discard", Close);
+                        () => Apply(Close), ReturnTo, "Keep editing", "Discard", Close);
         }
 
         private void SettingChanged()
@@ -279,6 +344,15 @@ namespace Combat.UI
             ShowHelp(row.Setting);
         }
 
+        // Clears the view of the game while the picked setting changes how it looks.
+        private void FadeShade()
+        {
+            bool picture = picked != null && picked.Setting.Tab == SettingsTab.Graphics && picked.Setting.Group != GameSettings.DisplayGroup;
+            var color = shade.color;
+            color.a = Mathf.MoveTowards(color.a, picture ? PictureShadeAlpha : ShadeAlpha, ShadeFadePerSecond * Time.unscaledDeltaTime);
+            shade.color = color;
+        }
+
         private void ShowHelp(GameSetting s)
         {
             Clear(help);
@@ -292,6 +366,7 @@ namespace Combat.UI
             if (s is NumberSetting n) MenuParts.StatRow(help, style, "Range", n.RangeLabel);
             if (!(s is IChoiceSetting c)) return;
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
+            if (c.Labels.Count > ChoicesInNote) { MenuParts.StatRow(help, style, "Choices", c.Labels.Count.ToString()); return; }
             UIKit.Text(help, "Choices", style, "Choices", MenuParts.SmallSize, style.textMuted);
             foreach (var label in c.Labels) UIKit.Text(help, "Choice_" + label, style, label, MenuParts.TextSize, style.text);
         }
@@ -332,7 +407,7 @@ namespace Combat.UI
         {
             var s = style;
             root = UIKit.Stretch(UIKit.Node(parent, "Settings"));
-            var shade = UIKit.Solid(root, "Shade", new Color(s.backdrop.r, s.backdrop.g, s.backdrop.b, 0.94f));
+            shade = UIKit.Solid(root, "Shade", new Color(s.backdrop.r, s.backdrop.g, s.backdrop.b, ShadeAlpha));
             shade.raycastTarget = true;
             UIKit.Stretch(shade.rectTransform);
             var body = UIKit.Stretch(UIKit.Node(root, "Page"), Side, 40f, Side, 28f);
@@ -384,7 +459,7 @@ namespace Combat.UI
             resetTile = MenuParts.Button(foot, s, "Reset this tab", false);
             resetTile.LeftClick += AskReset;
             applyTile = MenuParts.Button(foot, s, "Apply", true);
-            applyTile.LeftClick += _ => Apply();
+            applyTile.LeftClick += _ => Apply(null);
             applyFade = applyTile.gameObject.AddComponent<CanvasGroup>();
             backTile = MenuParts.Button(foot, s, "Back", false);
             backTile.LeftClick += _ => AskLeave();

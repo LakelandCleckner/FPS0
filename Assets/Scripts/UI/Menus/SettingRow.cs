@@ -108,7 +108,7 @@ namespace Combat.UI
         {
             switch (Setting)
             {
-                case NumberSetting n: n.Value = n.Snap(n.ShownValue + by * n.Step); break;
+                case NumberSetting n: n.Value = n.Stepped(by); break;
                 case SwitchSetting w: w.Value = !w.ShownValue; break;
                 case KeySetting _: slot = by < 0 ? 0 : 1; ShowSlot(); break;
                 case IChoiceSetting c: c.Index = (c.Index + by + c.Labels.Count) % c.Labels.Count; break;
