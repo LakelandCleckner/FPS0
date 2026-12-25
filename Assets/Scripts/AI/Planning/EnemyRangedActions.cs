@@ -51,7 +51,7 @@ namespace Combat.AI.Goap
             UpdateGait(agent, data);
             UpdateFacing(data);
             UpdateFiring(data);
-            if (data.Brain != null && data.Brain.WaitingHidden) return ActionRunState.Continue;
+            if (data.Brain != null && (data.Brain.WaitingHidden || data.Brain.SeekingWayIn)) return ActionRunState.Continue;
             return context.IsInRange ? ActionRunState.Completed : ActionRunState.Continue;
         }
 

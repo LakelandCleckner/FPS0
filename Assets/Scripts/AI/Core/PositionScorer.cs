@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -103,6 +104,8 @@ namespace Combat.AI
     public static class PositionScorer
     {
         public const int MaxEvaluationsPerFrame = 2;
+        private const double SecondTurnMs = 0.5;     // searches took this long already: no second turn this frame
+        private static readonly long SecondTurnLimit = (long)(SecondTurnMs * 0.001 * Stopwatch.Frequency);
         public const float EyeHeight = 1.5f;
         public const float TargetHeight = 1.2f;
 
@@ -137,6 +140,7 @@ namespace Combat.AI
         private const int ExitDirections = 8;
         private static int frame = -1;
         private static int evaluations;
+        private static long searchTime;
         private static int geometryMask = -1;
 
         public static int RaysThisFrame { get; private set; }
@@ -155,8 +159,25 @@ namespace Combat.AI
         {
             Tick();
             if (evaluations >= MaxEvaluationsPerFrame) return false;
+            if (evaluations > 0 && searchTime >= SecondTurnLimit) return false;
             evaluations++;
             return true;
+        }
+
+        // Counts the time until it's disposed as searching
+        public static SearchTimer TimeSearch() => new SearchTimer(Stopwatch.GetTimestamp());
+
+        public readonly struct SearchTimer : IDisposable
+        {
+            private readonly long start;
+
+            public SearchTimer(long start) => this.start = start;
+
+            public void Dispose()
+            {
+                Tick();
+                searchTime += Stopwatch.GetTimestamp() - start;
+            }
         }
 
         // From the eye of an enemy of this size at the point
@@ -199,6 +220,8 @@ namespace Combat.AI
         // Best point for the query; record (optional) receives every candidate for debugging.
         public static bool Find(in PointQuery q, out Vector3 best, List<ScoredPoint> record = null)
         {
+            using var marker = AIProfiling.FiringPoint.Auto();
+            using var timer = TimeSearch();
             best = q.From;
             record?.Clear();
             Gather(q);
@@ -296,6 +319,8 @@ namespace Combat.AI
         // that we can see, favouring the way it was heading
         public static bool FindExit(Vector3 from, Vector3 target, Vector3 heading, float size, out Vector3 exit)
         {
+            using var marker = AIProfiling.Exit.Auto();
+            using var timer = TimeSearch();
             exit = target;
             if (!NavMesh.SamplePosition(target, out var start, 2f, NavMesh.AllAreas)) return false;
             heading = Flat(heading);
@@ -413,6 +438,7 @@ namespace Combat.AI
             if (frame == Time.frameCount) return;
             frame = Time.frameCount;
             evaluations = 0;
+            searchTime = 0;
             RaysThisFrame = 0;
         }
 

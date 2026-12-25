@@ -140,6 +140,7 @@ public class GoapControllerMono : MonoBehaviour, IGoapController
 
         slot.Last = now;
         this.plans++;
+        using (Combat.AI.AIProfiling.Plan.Auto()) { }
         return true;
     }
 

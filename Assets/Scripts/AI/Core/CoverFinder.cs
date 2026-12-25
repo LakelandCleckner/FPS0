@@ -78,6 +78,8 @@ namespace Combat.AI
         // Best cover within radius (inside the zone when given); false when nothing blocks the threat.
         public static bool Find(Vector3 from, Vector3 threat, float radius, float minThreatDistance, object owner, bool hasZone, Bounds zone, float size, out Vector3 cover)
         {
+            using var marker = AIProfiling.ShieldCover.Auto();
+            using var timer = PositionScorer.TimeSearch();
             cover = from;
             float best = float.MaxValue;
             bool found = false;
@@ -114,6 +116,8 @@ namespace Combat.AI
         // Best cover to fight from inside the range band; reserves it.
         public static bool FindCombat(in CoverQuery q, out CoverSpot best)
         {
+            using var marker = AIProfiling.Cover.Auto();
+            using var timer = PositionScorer.TimeSearch();
             best = default;
             GatherEdges(q);
 

@@ -356,7 +356,10 @@ namespace Combat.Enemies
         private bool WaitForLine(float now)
         {
             blockedCheck = now;
-            if (!PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * targetAimHeight, transform))
+            bool blocked;
+            using (AIProfiling.LineOfFire.Auto())
+                blocked = PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * targetAimHeight, transform);
+            if (!blocked)
             {
                 blockedSince = -1f;
                 return false;
