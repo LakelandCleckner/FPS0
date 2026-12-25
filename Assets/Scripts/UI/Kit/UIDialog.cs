@@ -5,12 +5,13 @@ using UnityEngine.UI;
 
 namespace Combat.UI
 {
-    // Confirm card in the loot-card style: title, body, and confirm / cancel buttons. Draws and takes clicks above its panel.
+    // Confirm card in the loot-card style: title, body, and confirm / cancel buttons, with room for one more choice between them. Draws and takes clicks above its panel.
     public static class UIDialog
     {
         // The card's rect, centred on the parent's top edge and hanging below it; the caller can move it.
         public static RectTransform Confirm(RectTransform parent, UIStyleSO s, string title, string body, string confirmLabel,
-                                            Color confirmColor, Action onConfirm, Action onCancel, float width = 520f)
+                                            Color confirmColor, Action onConfirm, Action onCancel, float width = 520f,
+                                            string cancelLabel = "Cancel", string otherLabel = null, Action onOther = null)
         {
             var bg = UIKit.Box(parent, "Dialog", s, s.panel, true, new Color(confirmColor.r, confirmColor.g, confirmColor.b, s.rarityBorderAlpha));
             var rt = bg.rectTransform;
@@ -38,7 +39,8 @@ namespace Combat.UI
             UIKit.HStack(row, s.gap, null, TextAnchor.MiddleRight);
             UIKit.Size(row, height: s.chipSize + 10f);
             UIKit.Spacer(row);
-            Button(row, s, "Cancel", s.textMuted, false, onCancel);
+            Button(row, s, cancelLabel, s.textMuted, false, onCancel);
+            if (otherLabel != null) Button(row, s, otherLabel, s.textMuted, false, onOther);
             Button(row, s, confirmLabel, confirmColor, true, onConfirm);
             return rt;
         }

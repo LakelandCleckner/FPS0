@@ -8,6 +8,7 @@ using UnityEngine.UI;
 namespace Combat.UI
 {
     // Every player setting by tab, with search, a filter for what the player changed, a note on each, and reset.
+    // Changes work right away but are only kept with Apply; closing puts the others back.
     // Any full-screen menu can open it: rows come from GameSettings.All, and the menu calls Tick while it is open.
     public sealed class SettingsScreen
     {
@@ -17,6 +18,8 @@ namespace Combat.UI
         private const float FooterHeight = 50f;
         // Share of the width the rows take; the note on the picked setting has the rest
         private const float RowsShare = 0.68f;
+        // How many unapplied settings the warning names
+        private const int NamesInWarning = 5;
 
         private UIStyleSO style;
         private PlayerInputRouter input;
@@ -31,14 +34,17 @@ namespace Combat.UI
         private readonly List<UITile> tabTiles = new List<UITile>();
         private readonly List<TMP_Text> tabTexts = new List<TMP_Text>();
         private SettingsTab[] tabs;
-        private UITile onlyChangedTile, resetTile, backTile;
-        private TMP_Text onlyChangedText;
+        private UITile onlyChangedTile, resetTile, applyTile, backTile;
+        private CanvasGroup applyFade;
+        private TMP_Text onlyChangedText, unappliedText;
         private TMP_InputField search;
         private SettingRow picked;
 
         private SettingsTab tab = SettingsTab.Gameplay;
         private bool onlyChanged;
         private bool wasTyping;
+        // What the note on the picked setting was written for
+        private bool helpApplied;
 
         public bool IsOpen => root != null;
         // Search and the changed-only filter list settings from every tab.
@@ -57,16 +63,22 @@ namespace Combat.UI
             wasTyping = false;
             tabs = GameSettings.All.Select(s => s.Tab).Distinct().ToArray();
             if (Array.IndexOf(tabs, tab) < 0) tab = tabs[0];
+            GameSettings.HoldChanges();
             Build(parent);
             Fill();
+            ShowUnapplied();
+            foreach (var s in GameSettings.All) s.Changed += SettingChanged;
             foreach (var k in GameSettings.Keys) k.Changed += KeyChanged;
             MenuParts.Focus(rows[0]);
         }
 
+        // Changes that weren't applied are put back. The player leaves through AskLeave, which warns first.
         public void Close()
         {
             if (!IsOpen) return;
+            foreach (var s in GameSettings.All) s.Changed -= SettingChanged;
             foreach (var k in GameSettings.Keys) k.Changed -= KeyChanged;
+            GameSettings.StopHoldingChanges();
             listener.Close();
             dialog.Close();
             MenuParts.ClearFocus();
@@ -100,7 +112,7 @@ namespace Combat.UI
             if (ui.Cancel.WasPressedThisFrame())
             {
                 if (dialog.IsOpen) dialog.Close();
-                else Close();
+                else AskLeave();
                 return;
             }
             if (dialog.IsOpen) { MenuParts.KeepFocus(input, dialog.First); return; }
@@ -109,6 +121,7 @@ namespace Combat.UI
             else if (ui.NextTab.WasPressedThisFrame()) ShowTab(1);
             else if (ui.Store.WasPressedThisFrame()) ToggleOnlyChanged();
             else if (ui.Delete.WasPressedThisFrame() && picked != null) picked.Setting.Reset();
+            else if (ui.Compare.WasPressedThisFrame()) Apply();
             MenuParts.KeepFocus(input, picked != null ? (Component)picked : backTile);
         }
 
@@ -144,8 +157,45 @@ namespace Combat.UI
 
         private void AskReset(UITile from)
         {
-            dialog.Show(root, page, style, $"Reset {TabName(tab)}?", "Every setting on this tab goes back to its default.", "Reset", style.accent,
+            dialog.Show(root, page, style, $"Reset {TabName(tab)}?", "Every setting on this tab goes back to its default. Apply afterwards to keep it that way.", "Reset", style.accent,
                         () => GameSettings.ResetTab(tab), from);
+        }
+
+        // ------------------------------------------------------------------ apply
+
+        // Every tab at once.
+        private void Apply()
+        {
+            GameSettings.ApplyChanges();
+            foreach (var r in rows) r.Refresh();
+            ShowUnapplied();
+            if (picked != null) ShowHelp(picked.Setting);
+        }
+
+        private void AskLeave()
+        {
+            var names = GameSettings.Unapplied.Select(s => s.Name).ToList();
+            if (names.Count == 0) { Close(); return; }
+            string list = string.Join(", ", names.Take(NamesInWarning));
+            if (names.Count > NamesInWarning) list += $" and {names.Count - NamesInWarning} more";
+            dialog.Show(root, page, style, "Apply your changes?", $"Not applied yet: {list}. Discard puts everything back to how it was.", "Apply", style.accent,
+                        () => { GameSettings.ApplyChanges(); Close(); }, picked != null ? (Component)picked : backTile, "Keep editing", "Discard", Close);
+        }
+
+        private void SettingChanged()
+        {
+            ShowUnapplied();
+            if (picked != null && picked.Setting.IsApplied != helpApplied) ShowHelp(picked.Setting);
+        }
+
+        private void ShowUnapplied()
+        {
+            int n = GameSettings.Unapplied.Count();
+            unappliedText.text = n == 0 ? "" : n == 1 ? "1 change not applied" : $"{n} changes not applied";
+            applyFade.alpha = n > 0 ? 1f : 0.4f;
+            if (applyTile.interactable == n > 0) return;
+            applyTile.interactable = n > 0;
+            LinkRows();
         }
 
         // ------------------------------------------------------------------ rows
@@ -210,8 +260,11 @@ namespace Combat.UI
             for (int i = 0; i < rows.Count; i++)
                 Link(rows[i], up: i > 0 ? rows[i - 1] : null, down: i < rows.Count - 1 ? rows[i + 1] : under);
             var last = rows.Count > 0 ? rows[rows.Count - 1] : null;
-            Link(resetTile, up: last, right: backTile);
-            Link(backTile, up: last, left: resetTile.gameObject.activeSelf ? resetTile : null);
+            var reset = resetTile.gameObject.activeSelf ? resetTile : null;
+            var apply = applyTile.interactable ? applyTile : null;
+            Link(resetTile, up: last, right: apply != null ? apply : backTile);
+            Link(applyTile, up: last, left: reset, right: backTile);
+            Link(backTile, up: last, left: apply != null ? apply : reset);
         }
 
         private static void Link(Selectable s, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
@@ -229,10 +282,12 @@ namespace Combat.UI
         private void ShowHelp(GameSetting s)
         {
             Clear(help);
+            helpApplied = s.IsApplied;
             UIKit.Text(help, "Name", style, s.Name, 30f, style.text, wrap: true, role: TextRole.Title);
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
+            if (!helpApplied) MenuParts.StatRow(help, style, "Before this change", s.AppliedLabel);
             MenuParts.StatRow(help, style, "Default", s.DefaultLabel);
             if (s is NumberSetting n) MenuParts.StatRow(help, style, "Range", n.RangeLabel);
             if (!(s is IChoiceSetting c)) return;
@@ -267,6 +322,7 @@ namespace Combat.UI
             MenuParts.Hint(hints, style, KeyNames.Of(ui.PrevTab, "Q") + " / " + KeyNames.Of(ui.NextTab, "E"), "Tabs");
             MenuParts.Hint(hints, style, KeyNames.Of(ui.Delete, "X"), "Reset setting");
             MenuParts.Hint(hints, style, KeyNames.Of(ui.Store, "V"), "Only what I changed");
+            MenuParts.Hint(hints, style, KeyNames.Of(ui.Compare, "C"), "Apply");
             MenuParts.Hint(hints, style, KeyNames.Of(ui.Cancel, "Escape"), "Back");
         }
 
@@ -324,10 +380,14 @@ namespace Combat.UI
             UIKit.HStack(hints, 26f);
             FillHints();
             UIKit.Spacer(foot);
+            unappliedText = UIKit.Text(foot, "Unapplied", s, "", MenuParts.SmallSize, s.accent);
             resetTile = MenuParts.Button(foot, s, "Reset this tab", false);
             resetTile.LeftClick += AskReset;
-            backTile = MenuParts.Button(foot, s, "Back", true);
-            backTile.LeftClick += _ => Close();
+            applyTile = MenuParts.Button(foot, s, "Apply", true);
+            applyTile.LeftClick += _ => Apply();
+            applyFade = applyTile.gameObject.AddComponent<CanvasGroup>();
+            backTile = MenuParts.Button(foot, s, "Back", false);
+            backTile.LeftClick += _ => AskLeave();
         }
 
         // Full-width strip hanging from the top.

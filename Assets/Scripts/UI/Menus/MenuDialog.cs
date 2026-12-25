@@ -15,7 +15,7 @@ namespace Combat.UI
         public UITile First { get; private set; }
 
         public void Show(RectTransform root, CanvasGroup page, UIStyleSO style, string title, string body, string confirm, Color color,
-                         Action onConfirm, Component returnTo)
+                         Action onConfirm, Component returnTo, string cancel = "Cancel", string other = null, Action onOther = null)
         {
             if (IsOpen) return;
             this.page = page;
@@ -27,7 +27,8 @@ namespace Combat.UI
             UIKit.Stretch(dim.rectTransform);
             cover = dim.gameObject;
 
-            var card = UIDialog.Confirm(dim.rectTransform, style, title, body, confirm, color, () => { Close(); onConfirm(); }, Close, 620f);
+            var card = UIDialog.Confirm(dim.rectTransform, style, title, body, confirm, color, () => { Close(); onConfirm(); }, Close, 620f,
+                                        cancel, other, () => { Close(); onOther(); });
             card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = Vector2.zero;
             First = card.GetComponentInChildren<UITile>();

@@ -23,7 +23,7 @@ namespace Combat.UI
 
         private UIStyleSO style;
         private GameObject reset;
-        private TMP_Text shown;
+        private TMP_Text nameText, shown;
         private RectTransform filled, knob;
         private TMP_InputField field;
         // Key settings: a box for the key and one for the spare
@@ -129,8 +129,8 @@ namespace Combat.UI
         private void Build()
         {
             var s = style;
-            var name = UIKit.Text(transform, "Name", s, Setting.Name, MenuParts.TextSize, s.text);
-            UIKit.Stretch(name.rectTransform, 20f, 0f, ControlWidth + ResetWidth + 16f);
+            nameText = UIKit.Text(transform, "Name", s, Setting.Name, MenuParts.TextSize, s.text);
+            UIKit.Stretch(nameText.rectTransform, 20f, 0f, ControlWidth + ResetWidth + 16f);
 
             var control = UIKit.Node(transform, "Control");
             UIKit.Anchor(control, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-ControlWidth - ResetWidth, -ControlHeight * 0.5f), new Vector2(-ResetWidth, ControlHeight * 0.5f));
@@ -231,9 +231,10 @@ namespace Combat.UI
             return fill.rectTransform;
         }
 
-        private void Refresh()
+        public void Refresh()
         {
             reset.SetActive(!Setting.IsDefault);
+            nameText.color = Setting.IsApplied ? style.text : style.accent;
             if (shown != null) shown.text = Setting.ShownLabel;
             if (Setting is KeySetting key) RefreshKeys(key);
             if (!(Setting is NumberSetting n)) return;
