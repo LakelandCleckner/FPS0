@@ -8,7 +8,7 @@ using Combat.Loading;
 namespace Combat.UI
 {
     // Overhead enemy health bars: rank icon and name over a framed bar with scaling ticks, a delayed damage chip,
-    // a heal chip the fill climbs to, and a shield layer. Shown while aimed at in range or recently damaged; bosses excluded.
+    // a heal chip the fill climbs to, and a shield layer. The player picks when they show, how far away and how many; bosses excluded.
     [RequireComponent(typeof(RectTransform))]
     public class EnemyHealthBars : MonoBehaviour, IWarmupSource
     {
@@ -18,12 +18,7 @@ namespace Combat.UI
 
         [Header("Visibility")]
         [SerializeField] private LayerMask aimMask = ~0;
-        [Tooltip("Seconds a bar stays after the last aim or hit.")]
-        [Min(0f)] [SerializeField] private float holdTime = 3f;
         [Min(0.01f)] [SerializeField] private float fadeTime = 0.4f;
-        [Tooltip("Aiming at an enemy shows its bar within this distance; past it only damage does.")]
-        [SerializeField] private float maxDistance = 120f;
-        [Min(1)] [SerializeField] private int maxBars = 24;
 
         [Header("Layout")]
         [SerializeField] private float barWidth = 170f;
@@ -134,27 +129,65 @@ namespace Combat.UI
 
         private void OnValidate() => tickVersion++;
 
+        // Seconds a bar stays after the last aim or hit
+        private static float HoldTime => GameSettings.HealthBarTime.Value;
+        // Aiming at an enemy shows its bar within this distance; past it only damage does
+        private static float MaxDistance => GameSettings.HealthBarDistance.Value;
+        private static int MaxBars => Mathf.RoundToInt(GameSettings.MostHealthBars.Value);
+        private int BarsInUse => liveBars - free.Count;
+
         private void Awake()
         {
             rect = (RectTransform)transform;
             canvas = GetComponentInParent<Canvas>();
         }
 
+        private void OnEnable()
+        {
+            GameSettings.EnemyNames.Changed += RefillBars;
+            GameSettings.MostHealthBars.Changed += DropExtraBars;
+        }
+
         private void OnDisable()
+        {
+            GameSettings.EnemyNames.Changed -= RefillBars;
+            GameSettings.MostHealthBars.Changed -= DropExtraBars;
+            ReleaseAll();
+        }
+
+        private void ReleaseAll()
         {
             foreach (var t in tracked.Values) Release(t);
             tracked.Clear();
         }
 
+        // Bars look their enemy up again the next time they are placed
+        private void RefillBars()
+        {
+            foreach (var t in tracked.Values)
+                if (t.Bar != null) t.Bar.FilledName = null;
+        }
+
+        private void DropExtraBars()
+        {
+            while (BarsInUse > MaxBars) ReleaseOldest();
+        }
+
         private void LateUpdate()
         {
             if (style == null) return;
+            var shown = GameSettings.EnemyHealthBars.Value;
+            if (shown == GameSettings.EnemyHealthBarChoice.Off)
+            {
+                if (tracked.Count > 0) ReleaseAll();
+                return;
+            }
             var cam = viewCamera != null ? viewCamera : Camera.main;
             if (cam == null) return;
 
             float now = Time.time;
             float dt = Time.deltaTime;
-            var aimed = AimedEnemy(cam);
+            var aimed = shown == GameSettings.EnemyHealthBarChoice.AimedAtOrHurt ? AimedEnemy(cam) : null;
 
             var active = EnemyDefinitionApplier.Active;
             for (int i = 0; i < active.Count; i++)
@@ -182,7 +215,7 @@ namespace Combat.UI
                 var t = kv.Value;
                 if (e == null || !e.isActiveAndEnabled || e.Health == null) { stale.Add(e); continue; }
 
-                bool show = !e.Health.IsDying && now - t.LastSeen < holdTime + fadeTime;
+                bool show = !e.Health.IsDying && now - t.LastSeen < HoldTime + fadeTime;
                 if (show && !Place(e, t, cam, now, e == aimed)) show = false;
                 if (!show) Release(t);
             }
@@ -196,7 +229,7 @@ namespace Combat.UI
         private EnemyDefinitionApplier AimedEnemy(Camera cam)
         {
             var ray = new Ray(cam.transform.position, cam.transform.forward);
-            if (!Physics.Raycast(ray, out var hit, maxDistance, Combat.Core.PhysicsLayers.NoFences(Combat.Core.PhysicsLayers.NoCorpses(aimMask)), QueryTriggerInteraction.Collide)) return null;
+            if (!Physics.Raycast(ray, out var hit, MaxDistance, Combat.Core.PhysicsLayers.NoFences(Combat.Core.PhysicsLayers.NoCorpses(aimMask)), QueryTriggerInteraction.Collide)) return null;
             return hit.collider.GetComponentInParent<EnemyDefinitionApplier>();
         }
 
@@ -252,8 +285,8 @@ namespace Combat.UI
         {
             Vector3 world = e.HeadPosition + Vector3.up * headOffset;
             float dist = Vector3.Distance(cam.transform.position, world);
-            float age = now - (dist > maxDistance ? t.LastHit : t.LastSeen);
-            if (age >= holdTime + fadeTime) return false;
+            float age = now - (dist > MaxDistance ? t.LastHit : t.LastSeen);
+            if (age >= HoldTime + fadeTime) return false;
             Vector3 screen = cam.WorldToScreenPoint(world);
             if (screen.z <= 0f) return false;
 
@@ -281,7 +314,7 @@ namespace Combat.UI
             screen.y = Mathf.Round(screen.y);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, uiCam, out var local);
             if (b.Root.anchoredPosition != local) b.Root.anchoredPosition = local;
-            var scale = Vector3.one * Mathf.Lerp(1f, farScale, Mathf.Clamp01(dist / maxDistance));
+            var scale = Vector3.one * Mathf.Lerp(1f, farScale, Mathf.Clamp01(dist / MaxDistance));
             if (b.Root.localScale != scale) b.Root.localScale = scale;
 
             float max = Mathf.Max(1f, e.Health.MaxHealth);
@@ -313,7 +346,7 @@ namespace Combat.UI
                 if (b.ShieldColor != sc) { b.ShieldImage.color = sc; b.ShieldColor = sc; }
             }
 
-            float alpha = age <= holdTime ? 1f : 1f - Mathf.Clamp01((age - holdTime) / fadeTime);
+            float alpha = age <= HoldTime ? 1f : 1f - Mathf.Clamp01((age - HoldTime) / fadeTime);
             if (!Mathf.Approximately(alpha, b.Alpha)) { b.Group.alpha = alpha; b.Alpha = alpha; }
             return true;
         }
@@ -327,7 +360,8 @@ namespace Combat.UI
             b.FilledName = e.DisplayName;
             b.FillImage.color = color;
             b.Underline.color = new Color(color.r, color.g, color.b, 0.8f);
-            b.Underline.gameObject.SetActive(rankUnderline);
+            b.Name.gameObject.SetActive(GameSettings.EnemyNames.Value);
+            b.Underline.gameObject.SetActive(rankUnderline && GameSettings.EnemyNames.Value);
 
             var icon = style.RankIcon(e.Rank);
             b.Icon.gameObject.SetActive(icon != null);
@@ -410,7 +444,7 @@ namespace Combat.UI
         // Every bar the cap allows, so a blast that shows many at once builds none
         public void AddWarmup(WarmupPlan plan)
         {
-            if (style != null) plan.AddStep("Health bars", maxBars - liveBars, 5f, i => AddFree());
+            if (style != null) plan.AddStep("Health bars", MaxBars - liveBars, 5f, i => AddFree());
         }
 
         private void AddFree()
@@ -421,8 +455,8 @@ namespace Combat.UI
 
         private Bar Rent()
         {
+            if (BarsInUse >= MaxBars) return null;
             if (free.Count > 0) return free.Pop();
-            if (liveBars >= maxBars) return null;
             liveBars++;
             return Build();
         }

@@ -83,7 +83,7 @@ namespace Combat.UI
         private void Update()
         {
             if (root == null || run == null) return;
-            bool show = run.InRun;
+            bool show = run.InRun && GameSettings.RunProgress.Value;
             if (root.gameObject.activeSelf != show) root.gameObject.SetActive(show);
             if (!show) return;
 

@@ -17,11 +17,15 @@ namespace Combat.UI
         private const float SideMargin = 60f;
         private const float BottomMargin = 90f;
         private const float TopMargin = 110f;
+        // How much of it is left while fully aimed
+        private const float AimingAlpha = 0.2f;
 
         private RunManager run;
+        private PlayerAim aim;
         private Canvas canvas;
         private RectTransform rect;
         private RectTransform root;
+        private CanvasGroup group;
         private TMP_Text distanceLabel;
         private int shownMetres = -1;
 
@@ -30,6 +34,7 @@ namespace Combat.UI
             var node = UIKit.Stretch(UIKit.Node(parent, "Boss Marker"));
             var marker = node.gameObject.AddComponent<BossMarker>();
             marker.run = run;
+            marker.aim = FindFirstObjectByType<PlayerAim>();
             marker.rect = node;
             marker.canvas = parent.GetComponentInParent<Canvas>();
             marker.Build(style);
@@ -44,6 +49,7 @@ namespace Combat.UI
             root.sizeDelta = new Vector2(IconSize, IconSize);
             // Own canvas, so moving it doesn't rebuild the rest of the HUD
             root.gameObject.AddComponent<Canvas>();
+            group = root.gameObject.AddComponent<CanvasGroup>();
 
             var sprite = style.RankIcon(EnemyRank.Boss);
             var icon = UIKit.Solid(root, "Icon", color);
@@ -67,12 +73,14 @@ namespace Combat.UI
         {
             var cam = Camera.main;
             Vector3 at = Vector3.zero;
-            bool show = cam != null && run != null && run.Current == RunManager.State.Running
+            bool show = GameSettings.BossMarker.Value && cam != null && run != null && run.Current == RunManager.State.Running
                         && run.Space != null && run.Space.TryGetBossWaypoint(out at);
             if (root.gameObject.activeSelf != show) root.gameObject.SetActive(show);
             if (!show) return;
 
             Place(cam, at);
+            float aiming = aim != null && GameSettings.FadeBossMarkerWhileAiming.Value ? aim.Blend : 0f;
+            group.alpha = Mathf.Lerp(1f, AimingAlpha, aiming);
             Vector3 flat = at - AITargets.FeetOf(AITargets.Player);
             flat.y = 0f;
             int metres = Mathf.RoundToInt(flat.magnitude);

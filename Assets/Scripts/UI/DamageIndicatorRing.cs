@@ -57,6 +57,7 @@ namespace Combat.UI
 
         private void OnDamaged(Transform attacker, Vector3 from, float amount)
         {
+            if (!GameSettings.DamageRing.Value) return;
             Arc arc = null;
             if (attacker != null)
                 for (int i = 0; i < active.Count; i++)

@@ -18,7 +18,6 @@ namespace Combat.UI
         [SerializeField] private PlayerInventory inventory;
 
         [Header("Timing")]
-        [Min(0.1f)] [SerializeField] private float lifetime = 3f;
         [Tooltip("Pickups of the same currency within this many seconds add to one row.")]
         [Min(0f)] [SerializeField] private float coinMergeWindow = 1.5f;
         [Min(0f)] [SerializeField] private float fadeOut = 0.4f;
@@ -46,6 +45,8 @@ namespace Combat.UI
             // Item rows only
             public GameObject VaultTag;
         }
+
+        private static float Lifetime => GameSettings.PickupMessageTime.Value;
 
         private readonly List<Row> rows = new List<Row>();   // newest first
         // Hidden rows waiting to be shown again; item rows wrap their name and carry the Vault tag
@@ -76,6 +77,7 @@ namespace Combat.UI
 
         private void HandleCoins(PlayerWallet wallet, CurrencySO currency, int amount)
         {
+            if (!GameSettings.PickupMessages.Value) return;
             if (inventory == null) inventory = LocalInventory();
             if (inventory != null && wallet.GetComponent<PlayerInventory>() != inventory) return;
             ShowCoins(currency, amount, wallet.Amount(currency));
@@ -88,7 +90,7 @@ namespace Combat.UI
             float now = Time.unscaledTime;
             foreach (var r in rows)
             {
-                if (r.Currency != currency || now - r.LastAdd > coinMergeWindow || r.Age >= lifetime - fadeOut) continue;
+                if (r.Currency != currency || now - r.LastAdd > coinMergeWindow || r.Age >= Lifetime - fadeOut) continue;
                 r.Amount += amount;
                 r.LastAdd = now;
                 r.Age = Mathf.Min(r.Age, slideIn);
@@ -114,6 +116,7 @@ namespace Combat.UI
 
         private void HandleCollected(PlayerInventory from, object item, bool toVault)
         {
+            if (!GameSettings.PickupMessages.Value || ItemText.RarityOf(item) < GameSettings.PickupMessagesFrom.Value) return;
             if (inventory == null) inventory = LocalInventory();
             if (inventory != null && from != inventory) return;
             Show(item, toVault);
@@ -148,10 +151,10 @@ namespace Combat.UI
             {
                 var r = rows[i];
                 r.Age += dt;
-                if (r.Age >= lifetime) { Remove(i); continue; }
+                if (r.Age >= Lifetime) { Remove(i); continue; }
 
                 float fadeIn = slideIn > 0f ? Mathf.Clamp01(r.Age / slideIn) : 1f;
-                float fade = fadeOut > 0f ? Mathf.Clamp01((lifetime - r.Age) / fadeOut) : 1f;
+                float fade = fadeOut > 0f ? Mathf.Clamp01((Lifetime - r.Age) / fadeOut) : 1f;
                 r.Group.alpha = Mathf.Min(fadeIn, fade);
             }
 
