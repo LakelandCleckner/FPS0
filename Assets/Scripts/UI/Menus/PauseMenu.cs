@@ -29,6 +29,7 @@ namespace Combat.UI
         private RectTransform root;
         private CanvasGroup page;
         private Image shade;
+        private RectTransform hints;
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly SettingsScreen settings = new SettingsScreen();
 
@@ -54,6 +55,8 @@ namespace Combat.UI
             scaler.matchWidthOrHeight = 0.5f;
             MenuScale.Follow(scaler);
             gameObject.AddComponent<GraphicRaycaster>();
+            ActiveDevice.Changed += FillHints;
+            ActiveDevice.ControllerLost += PauseGame;
 #if !UNITY_EDITOR
             GameSettings.RunInBackground.Changed += ApplyBackground;
             ApplyBackground();
@@ -65,6 +68,8 @@ namespace Combat.UI
         private void OnDestroy()
         {
             if (Active == this) Active = null;
+            ActiveDevice.Changed -= FillHints;
+            ActiveDevice.ControllerLost -= PauseGame;
 #if !UNITY_EDITOR
             GameSettings.RunInBackground.Changed -= ApplyBackground;
 #endif
@@ -76,10 +81,15 @@ namespace Combat.UI
 
         private void OnApplicationFocus(bool focused)
         {
-            if (focused || IsOpen || !GameSettings.PauseWhenUnfocused.Value) return;
-            if (input != null && !input.InUI && !SceneLoader.Busy) Open();
+            if (!focused && GameSettings.PauseWhenUnfocused.Value) PauseGame();
         }
 #endif
+
+        // Not over another menu, which stops the player already.
+        private void PauseGame()
+        {
+            if (input != null && !input.InUI && !SceneLoader.Busy) Open();
+        }
 
         private void Update()
         {
@@ -218,10 +228,17 @@ namespace Combat.UI
 
             if (inRun) Summary(body, run);
 
-            var foot = UIKit.Node(body, "Foot");
-            UIKit.Anchor(foot, Vector2.zero, new Vector2(1f, 0f), new Vector2(Side, 32f), new Vector2(-Side, 68f));
-            UIKit.HStack(foot, 34f);
-            MenuParts.Hint(foot, s, KeyNames.Of(input.UI.Cancel, "Escape"), "Resume");
+            hints = UIKit.Node(body, "Foot");
+            UIKit.Anchor(hints, Vector2.zero, new Vector2(1f, 0f), new Vector2(Side, 32f), new Vector2(-Side, 68f));
+            UIKit.HStack(hints, 34f);
+            FillHints();
+        }
+
+        private void FillHints()
+        {
+            if (!IsOpen || hints == null) return;
+            MenuParts.Clear(hints);
+            MenuParts.Hint(hints, style, KeyNames.Of(input.UI.Cancel, "Escape"), "Resume");
         }
 
         private void Button(Transform parent, string label, string note, Action<UITile> onClick)

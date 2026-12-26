@@ -99,13 +99,24 @@ namespace Combat.UI
             if (es != null && es.currentSelectedGameObject != target.gameObject) ClearFocus();
         }
 
-        // A mouse click drops the focus, so the first move key after it goes back to 'first'.
+        // A mouse click drops the focus, so the first move key after it goes back to 'first'. A controller always has something in focus.
         public static void KeepFocus(PlayerInputRouter input, Component first)
         {
             var es = EventSystem.current;
-            if (es == null || !input.UI.Navigate.WasPerformedThisFrame()) return;
+            if (es == null || !ActiveDevice.UsingController && !input.UI.Navigate.WasPerformedThisFrame()) return;
             var current = es.currentSelectedGameObject;
             if (current == null || !current.activeInHierarchy) Focus(first);
+        }
+
+        // Empties a part of a menu to fill it again.
+        public static void Clear(Transform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                var old = parent.GetChild(i).gameObject;
+                old.SetActive(false);
+                UIKit.Destroy(old);
+            }
         }
     }
 }

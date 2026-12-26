@@ -19,6 +19,7 @@ public class PlayerInputRouter : MonoBehaviour
 
     private PlayerInputs input;
     private KeyBinder keys;
+    private ButtonBinder buttons;
     private readonly HashSet<object> uiLocks = new HashSet<object>();
     private readonly HashSet<object> gameplayLocks = new HashSet<object>();
 
@@ -50,6 +51,7 @@ public class PlayerInputRouter : MonoBehaviour
         Init();
         if (Local == null) Local = this;
         else if (Local != this) UnityEngine.Debug.LogWarning("[Input] More than one PlayerInputRouter; Local stays on the first.");
+        if (!TryGetComponent<ControllerVibration>(out _)) gameObject.AddComponent<ControllerVibration>();
     }
 
     // Lazy so readers can grab actions in their own Awake regardless of order.
@@ -62,9 +64,14 @@ public class PlayerInputRouter : MonoBehaviour
 
         input = new PlayerInputs();
         keys = new KeyBinder(input.asset);
+        buttons = new ButtonBinder(input.asset);
     }
 
-    private void OnEnable() => ApplyMode();
+    private void OnEnable()
+    {
+        ActiveDevice.Changed += ApplyCursor;
+        ApplyMode();
+    }
 
     private void Start()
     {
@@ -74,6 +81,7 @@ public class PlayerInputRouter : MonoBehaviour
 
     private void OnDisable()
     {
+        ActiveDevice.Changed -= ApplyCursor;
         if (input != null) input.Disable();
     }
 
@@ -82,6 +90,7 @@ public class PlayerInputRouter : MonoBehaviour
         if (input != null)
         {
             keys.Dispose();
+            buttons.Dispose();
             input.Disable();
             input.Dispose();
             input = null;
@@ -140,8 +149,15 @@ public class PlayerInputRouter : MonoBehaviour
         if (DebugEnabled) input.Debug.Enable();
         else input.Debug.Disable();
 
-        Cursor.lockState = ui ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = ui;
+        ApplyCursor();
+    }
+
+    // Menus take a locked cursor as off the screen, so nothing under it stays lit while a controller is used.
+    private void ApplyCursor()
+    {
+        bool shown = InUI && !ActiveDevice.UsingController;
+        Cursor.lockState = shown ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = shown;
     }
 
     // Menu navigation reads (and rebinds with) this asset's UI map.

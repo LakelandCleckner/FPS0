@@ -67,7 +67,7 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
     {
         if (input == null) input = PlayerInputRouter.For(this);
         bool aimHeld = input != null && input.Player.Aim.IsPressed();
-        latch.Update(aimHeld, GameSettings.AimMode.Value, GameSettings.HybridPressTime.Value);
+        latch.Update(aimHeld, (ActiveDevice.UsingController ? GameSettings.ButtonAimMode : GameSettings.AimMode).Value, GameSettings.HybridPressTime.Value);
 
         // Pressing aim during a sprint drops the sprint.
         if (latch.PressedThisFrame && movement != null && movement.IsSprinting)
@@ -120,8 +120,10 @@ public class PlayerAim : MonoBehaviour, IStatSourceLabel
         worldCamera.fieldOfView = 2f * Mathf.Atan(tanCur) * Mathf.Rad2Deg;
         if (viewmodelCamera != null) viewmodelCamera.fieldOfView = GameSettings.WeaponFieldOfView.Value;
 
-        if (mouseLook != null)
-            mouseLook.SensitivityScale = SensitivityScale(tanHip, tanCur, blend);
+        if (mouseLook == null) return;
+        mouseLook.SensitivityScale = SensitivityScale(tanHip, tanCur, blend);
+        // Zoom is evened out here, so the setting is the speed seen on the screen
+        mouseLook.StickScale = Mathf.Lerp(1f, GameSettings.StickAimSpeed.Value / 100f, blend) * tanCur / tanHip;
     }
 
     private float SensitivityScale(float tanHip, float tanCur, float blend)

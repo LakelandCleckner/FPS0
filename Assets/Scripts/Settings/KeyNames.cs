@@ -33,10 +33,11 @@ public static class KeyNames
         return InputControlPath.ToHumanReadableString(path, InputControlPath.HumanReadableStringOptions.OmitDevice);
     }
 
-    // The first key that does an action right now, or the fallback if it has no keyboard or mouse binding to change.
+    // The first key that does an action right now, or the fallback if it has no keyboard or mouse binding to change. The button while a controller is used.
     public static string Of(InputAction action, string fallback)
     {
         if (action == null) return fallback;
+        if (ActiveDevice.UsingController) return ButtonNames.Of(action);
         bool changeable = false;
         foreach (var b in action.bindings)
         {

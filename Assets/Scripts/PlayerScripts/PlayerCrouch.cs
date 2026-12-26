@@ -65,7 +65,7 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
     {
         if (input == null) input = PlayerInputRouter.For(this);
         bool crouchHeld = input != null && input.Player.Crouch.IsPressed();
-        latch.Update(crouchHeld, GameSettings.CrouchMode.Value, GameSettings.HybridPressTime.Value);
+        latch.Update(crouchHeld, (ActiveDevice.UsingController ? GameSettings.ButtonCrouchMode : GameSettings.CrouchMode).Value, GameSettings.HybridPressTime.Value);
 
         // Crouching drops a sprint.
         if (latch.PressedThisFrame && movement != null && movement.IsSprinting)

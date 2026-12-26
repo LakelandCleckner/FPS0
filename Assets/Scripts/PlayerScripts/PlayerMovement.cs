@@ -49,6 +49,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField, Self] private CharacterController characterController;
 
     private PlayerInputRouter input;
+    private Vector2 keyMove;
 
     [Header("New Input Actions")]
     [SerializeField] private Vector2 moveInput;
@@ -112,6 +113,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        ReadMove();
         ReadSprint();
         UpdateSprintState();
 
@@ -144,21 +146,28 @@ public class PlayerMovement : MonoBehaviour
         p.Look.canceled -= OnLook;
         p.Jump.started -= OnJump;
 
-        moveInput = Vector2.zero;
+        moveInput = keyMove = Vector2.zero;
         sprintLatch.ForceOff();
         wantsToSprint = false;
         if (mouseLook != null) mouseLook.SetLookInput(Vector2.zero);
     }
 
-    private void OnMove(InputAction.CallbackContext ctx) => moveInput = ctx.ReadValue<Vector2>();
+    private void OnMove(InputAction.CallbackContext ctx) => keyMove = ctx.ReadValue<Vector2>();
     private void OnLook(InputAction.CallbackContext ctx) => mouseLook.SetLookInput(ctx.ReadValue<Vector2>());
     private void OnJump(InputAction.CallbackContext ctx) => jumpBufferCounter = jumpBufferTime;
+
+    // Keys or stick, whichever is pushed further.
+    private void ReadMove()
+    {
+        Vector2 stick = input.Player.Move.enabled ? ControllerSticks.Move : Vector2.zero;
+        moveInput = stick.sqrMagnitude > keyMove.sqrMagnitude ? stick : keyMove;
+    }
 
     private void ReadSprint()
     {
         bool held = input.Player.Run.IsPressed();
         bool forward = moveInput.y > sprintForwardThreshold;
-        sprintLatch.Update(held, GameSettings.SprintMode.Value, GameSettings.HybridPressTime.Value);
+        sprintLatch.Update(held, (ActiveDevice.UsingController ? GameSettings.ButtonSprintMode : GameSettings.SprintMode).Value, GameSettings.HybridPressTime.Value);
 
         if (GameSettings.AlwaysSprint.Value)
         {
