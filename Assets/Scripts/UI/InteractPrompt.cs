@@ -28,6 +28,17 @@ namespace Combat.UI
             Build();
         }
 
+        private void OnEnable() => ActiveDevice.Changed += ShowAgain;
+        private void OnDisable() => ActiveDevice.Changed -= ShowAgain;
+
+        // The key has another name now.
+        private void ShowAgain()
+        {
+            if (root == null) return;
+            shown = null;
+            root.gameObject.SetActive(false);
+        }
+
         private void Build()
         {
             if (style == null) return;

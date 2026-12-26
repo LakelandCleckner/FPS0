@@ -19,6 +19,10 @@ namespace Combat.UI
         private const float ResetWidth = 84f;
         private const float FieldWidth = 128f;
         private const float KnobWidth = 14f;
+        // Holding left or right speeds a number up: steps this close together count as held
+        private const float HeldGap = 0.2f;
+        private const int SlowSteps = 8;
+        private const int FastStep = 5;
 
         private static readonly Color Dark = new Color(0.043f, 0.043f, 0.047f, 1f);
 
@@ -27,19 +31,21 @@ namespace Combat.UI
         private TMP_Text nameText, shown;
         private RectTransform filled, knob;
         private TMP_InputField field;
-        // Key settings: a box for the key and one for the spare
+        // Key settings: a box for the key and one for the spare. Button settings: one box
         private readonly UITile[] boxes = new UITile[KeySetting.Slots];
         private readonly TMP_Text[] boxTexts = new TMP_Text[KeySetting.Slots];
         private int slot, listening = -1;
+        private int heldSteps;
+        private float steppedAt;
         private bool lit;
 
-        // A box of a key setting was picked to be changed.
+        // A box of a key or button setting was picked to be changed.
         public event Action<SettingRow, int> KeyPicked;
 
         public GameSetting Setting { get; private set; }
         public bool Typing => field != null && field.isFocused;
 
-        // The box waiting for a key, or -1.
+        // The box waiting for a key or button, or -1.
         public int Listening
         {
             set { listening = value; Refresh(); }
@@ -74,10 +80,12 @@ namespace Combat.UI
             base.OnDestroy();
         }
 
-        // Another key changing can start or end a clash with this one.
+        // Another key or button changing can start or end a clash with this one.
         private void Watch(bool on)
         {
-            IEnumerable<GameSetting> watched = Setting is KeySetting ? GameSettings.Keys : (IEnumerable<GameSetting>)new[] { Setting };
+            IEnumerable<GameSetting> watched = Setting is KeySetting ? GameSettings.Keys
+                                             : Setting is ButtonSetting ? GameSettings.Buttons
+                                             : (IEnumerable<GameSetting>)new[] { Setting };
             foreach (var s in watched)
             {
                 if (on) s.Changed += Refresh;
@@ -96,7 +104,7 @@ namespace Combat.UI
 
         public new void OnSubmit(BaseEventData e)
         {
-            if (Setting is KeySetting) KeyPicked?.Invoke(this, slot);
+            if (Setting is KeySetting || Setting is ButtonSetting) KeyPicked?.Invoke(this, slot);
             else if (!(Setting is NumberSetting)) Step(1);
         }
 
@@ -109,11 +117,18 @@ namespace Combat.UI
         {
             switch (Setting)
             {
-                case NumberSetting n: n.Value = n.Stepped(by); break;
+                case NumberSetting n: n.Value = n.Stepped(by * StepSize()); break;
                 case SwitchSetting w: w.Value = !w.ShownValue; break;
                 case KeySetting _: slot = by < 0 ? 0 : 1; ShowSlot(); break;
                 case IChoiceSetting c: c.Index = (c.Index + by + c.Labels.Count) % c.Labels.Count; break;
             }
+        }
+
+        private int StepSize()
+        {
+            heldSteps = Time.unscaledTime - steppedAt < HeldGap ? heldSteps + 1 : 0;
+            steppedAt = Time.unscaledTime;
+            return heldSteps > SlowSteps ? FastStep : 1;
         }
 
         // Takes "1.5", "1,5" and "1.5 s"; anything else puts the old number back.
@@ -136,7 +151,8 @@ namespace Combat.UI
             var control = UIKit.Node(transform, "Control");
             UIKit.Anchor(control, new Vector2(1f - ControlShare, 0.5f), new Vector2(1f, 0.5f), new Vector2(-ResetWidth, -ControlHeight * 0.5f), new Vector2(-ResetWidth, ControlHeight * 0.5f));
             if (Setting is NumberSetting) Number(control);
-            else if (Setting is KeySetting) Keys(control);
+            else if (Setting is KeySetting) Boxes(control, KeySetting.Slots);
+            else if (Setting is ButtonSetting) Boxes(control, 1);
             else Pick(control);
 
             var undo = Small(transform, "Reset", "Reset", s.accent, () => Setting.Reset());
@@ -179,14 +195,13 @@ namespace Combat.UI
             UIKit.Anchor(Small(control, "Next", ">", s.accent, () => Step(1)), new Vector2(1f, 0f), Vector2.one, new Vector2(-46f, 0f), Vector2.zero);
         }
 
-        private void Keys(RectTransform control)
+        private void Boxes(RectTransform control, int count)
         {
-            var key = (KeySetting)Setting;
-            for (int i = 0; i < KeySetting.Slots; i++)
+            for (int i = 0; i < count; i++)
             {
                 int at = i;
                 var fill = UIKit.Solid(control, "Key_" + i, Dark);
-                UIKit.Anchor(fill.rectTransform, new Vector2(i * 0.5f, 0f), new Vector2((i + 1) * 0.5f, 1f), new Vector2(i * 6f, 0f), new Vector2((i - 1) * 6f, 0f));
+                UIKit.Anchor(fill.rectTransform, new Vector2((float)i / count, 0f), new Vector2((i + 1f) / count, 1f), new Vector2(i * 6f, 0f), new Vector2((i + 1 - count) * 6f, 0f));
                 boxTexts[i] = UIKit.Text(fill.transform, "Text", style, "", MenuParts.TextSize, style.text, TextAlignmentOptions.Center);
                 UIKit.Stretch(boxTexts[i].rectTransform, 12f, 0f, 12f);
                 var mark = UIKit.Solid(fill.transform, "Mark", style.accent);
@@ -196,9 +211,15 @@ namespace Combat.UI
                 tile.navigation = new Navigation { mode = Navigation.Mode.None };
                 tile.HoverChanged += (_, on) => { if (on) { slot = at; ShowSlot(); } };
                 tile.LeftClick += _ => KeyPicked?.Invoke(this, at);
-                tile.RightClick += _ => key.ClearKey(at);
+                tile.RightClick += _ => Clear(at);
                 boxes[i] = tile;
             }
+        }
+
+        private void Clear(int at)
+        {
+            if (Setting is KeySetting key) key.ClearKey(at);
+            else if (Setting is ButtonSetting button) button.Value = "";
         }
 
         // Which box Enter would change.
@@ -216,6 +237,13 @@ namespace Combat.UI
                 boxTexts[i].text = listening == i ? "Press a key" : KeyNames.Of(path);
                 boxTexts[i].color = listening == i ? style.accent : path.Length == 0 ? style.textMuted : key.AlsoUsedBy(path).Count > 0 ? style.negative : style.text;
             }
+            ShowSlot();
+        }
+
+        private void RefreshButton(ButtonSetting button)
+        {
+            boxTexts[0].text = listening == 0 ? "Press a button" : button.ShownLabel;
+            boxTexts[0].color = listening == 0 ? style.accent : button.ShownValue.Length == 0 ? style.textMuted : button.AlsoUsed().Count > 0 ? style.negative : style.text;
             ShowSlot();
         }
 
@@ -238,6 +266,7 @@ namespace Combat.UI
             nameText.color = Setting.IsApplied ? style.text : style.accent;
             if (shown != null) shown.text = Setting.ShownLabel;
             if (Setting is KeySetting key) RefreshKeys(key);
+            if (Setting is ButtonSetting button) RefreshButton(button);
             if (!(Setting is NumberSetting n)) return;
             float t = Mathf.InverseLerp(n.Low, n.High, n.ShownValue);
             filled.anchorMax = new Vector2(t, 0.5f);

@@ -83,6 +83,9 @@ namespace Combat.UI
             ShowUnapplied();
             foreach (var s in GameSettings.All) s.Changed += SettingChanged;
             foreach (var k in GameSettings.Keys) k.Changed += KeyChanged;
+            foreach (var b in GameSettings.Buttons) b.Changed += KeyChanged;
+            GameSettings.ButtonNaming.Changed += NamesChanged;
+            ActiveDevice.Changed += NamesChanged;
             MenuParts.Focus(rows[0]);
         }
 
@@ -92,6 +95,9 @@ namespace Combat.UI
             if (!IsOpen) return;
             foreach (var s in GameSettings.All) s.Changed -= SettingChanged;
             foreach (var k in GameSettings.Keys) k.Changed -= KeyChanged;
+            foreach (var b in GameSettings.Buttons) b.Changed -= KeyChanged;
+            GameSettings.ButtonNaming.Changed -= NamesChanged;
+            ActiveDevice.Changed -= NamesChanged;
             GameSettings.StopHoldingChanges();
             if (tryingDisplay) DisplaySettings.Show();
             tryingDisplay = false;
@@ -366,6 +372,7 @@ namespace Combat.UI
             UIKit.Text(help, "Name", style, s.Name, 30f, style.text, wrap: true, role: TextRole.Title);
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
+            if (s is ButtonSetting button) ButtonHelp(button);
             if (CrosshairLook.InPreview(s)) CrosshairLook.Preview(help, PreviewHeight);
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
             if (!helpApplied) MenuParts.StatRow(help, style, "Before this change", s.AppliedLabel);
@@ -391,10 +398,27 @@ namespace Combat.UI
             }
         }
 
+        private void ButtonHelp(ButtonSetting button)
+        {
+            string pick = ActiveDevice.UsingController ? ButtonNames.Of(input.UI.Submit) : "Enter";
+            UIKit.Text(help, "HowTo", style, $"Press {pick} or click the box, then press the new controller button. Without one it stays as it was after a few seconds. On a keyboard, Delete clears it and Escape cancels.",
+                       MenuParts.TextSize, style.textMuted, wrap: true);
+            var others = button.AlsoUsed();
+            if (others.Count > 0)
+                UIKit.Text(help, "Clash", style, $"{button.ShownLabel} is also used for: {string.Join(", ", others)}.", MenuParts.TextSize, style.negative, wrap: true);
+        }
+
         private void KeyChanged()
         {
             FillHints();
-            if (picked != null && picked.Setting is KeySetting) ShowHelp(picked.Setting);
+            if (picked != null && (picked.Setting is KeySetting || picked.Setting is ButtonSetting)) ShowHelp(picked.Setting);
+        }
+
+        // Another device, or other names for the controller's buttons.
+        private void NamesChanged()
+        {
+            foreach (var r in rows) r.Refresh();
+            KeyChanged();
         }
 
         private void FillHints()
@@ -496,15 +520,7 @@ namespace Combat.UI
             return tile;
         }
 
-        private static void Clear(Transform parent)
-        {
-            for (int i = parent.childCount - 1; i >= 0; i--)
-            {
-                var old = parent.GetChild(i).gameObject;
-                old.SetActive(false);
-                UIKit.Destroy(old);
-            }
-        }
+        private static void Clear(Transform parent) => MenuParts.Clear(parent);
 
         private static string TabName(SettingsTab t) => t == SettingsTab.KeyBindings ? "Key Bindings" : t.ToString();
     }
