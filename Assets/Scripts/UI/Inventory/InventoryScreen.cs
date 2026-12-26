@@ -26,6 +26,9 @@ namespace Combat.UI
     [ExecuteAlways]
     public class InventoryScreen : MonoBehaviour
     {
+        // Menu size in percent past which the panels no longer fit side by side
+        private const float LargestSize = 110f;
+
         [Header("Look")]
         [SerializeField] private UIStyleSO style;
         [SerializeField] private StatSheetSO weaponStatSheet;
@@ -148,7 +151,9 @@ namespace Combat.UI
 
         private void Awake()
         {
-            if (Application.isPlaying && content != null) content.SetActive(false);
+            if (!Application.isPlaying) return;
+            if (content != null) content.SetActive(false);
+            if (TryGetComponent(out CanvasScaler scaler)) MenuScale.Follow(scaler, LargestSize);
         }
 
         private void Start()

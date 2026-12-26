@@ -52,6 +52,7 @@ namespace Combat.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
+            MenuScale.Follow(scaler);
             gameObject.AddComponent<GraphicRaycaster>();
 #if !UNITY_EDITOR
             GameSettings.RunInBackground.Changed += ApplyBackground;

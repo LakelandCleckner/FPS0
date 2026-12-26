@@ -13,7 +13,8 @@ namespace Combat.UI
     public class SettingRow : UITile, ISubmitHandler
     {
         private const float Height = 56f;
-        private const float ControlWidth = 540f;
+        // Share of the row the control takes, so it still fits at a large menu size
+        private const float ControlShare = 0.45f;
         private const float ControlHeight = 44f;
         private const float ResetWidth = 84f;
         private const float FieldWidth = 128f;
@@ -130,10 +131,10 @@ namespace Combat.UI
         {
             var s = style;
             nameText = UIKit.Text(transform, "Name", s, Setting.Name, MenuParts.TextSize, s.text);
-            UIKit.Stretch(nameText.rectTransform, 20f, 0f, ControlWidth + ResetWidth + 16f);
+            UIKit.Anchor(nameText.rectTransform, Vector2.zero, new Vector2(1f - ControlShare, 1f), new Vector2(20f, 0f), new Vector2(-ResetWidth - 16f, 0f));
 
             var control = UIKit.Node(transform, "Control");
-            UIKit.Anchor(control, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-ControlWidth - ResetWidth, -ControlHeight * 0.5f), new Vector2(-ResetWidth, ControlHeight * 0.5f));
+            UIKit.Anchor(control, new Vector2(1f - ControlShare, 0.5f), new Vector2(1f, 0.5f), new Vector2(-ResetWidth, -ControlHeight * 0.5f), new Vector2(-ResetWidth, ControlHeight * 0.5f));
             if (Setting is NumberSetting) Number(control);
             else if (Setting is KeySetting) Keys(control);
             else Pick(control);
