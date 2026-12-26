@@ -8,12 +8,14 @@ namespace Combat.UI
     // Confirm card in the loot-card style: title, body, and confirm / cancel buttons, with room for one more choice between them. Draws and takes clicks above its panel.
     public static class UIDialog
     {
+        public const string CardName = "Dialog";
+
         // The card's rect, centred on the parent's top edge and hanging below it; the caller can move it.
         public static RectTransform Confirm(RectTransform parent, UIStyleSO s, string title, string body, string confirmLabel,
                                             Color confirmColor, Action onConfirm, Action onCancel, float width = 520f,
                                             string cancelLabel = "Cancel", string otherLabel = null, Action onOther = null)
         {
-            var bg = UIKit.Box(parent, "Dialog", s, s.panel, true, new Color(confirmColor.r, confirmColor.g, confirmColor.b, s.rarityBorderAlpha));
+            var bg = UIKit.Box(parent, CardName, s, s.panel, true, new Color(confirmColor.r, confirmColor.g, confirmColor.b, s.rarityBorderAlpha));
             var rt = bg.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);

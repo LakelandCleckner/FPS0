@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Combat.Stats;
 using Combat.Info;
@@ -404,6 +405,10 @@ namespace Combat.UI
 
             var canvas = GetComponentInParent<Canvas>();
             Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            // A controller has no pointer; what it is on takes its place
+            var es = EventSystem.current;
+            if (ActiveDevice.UsingController && es != null && es.currentSelectedGameObject != null && es.currentSelectedGameObject.transform is RectTransform focused)
+                point = RectTransformUtility.WorldToScreenPoint(cam, focused.TransformPoint(focused.rect.center));
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, point, cam, out var local)) return;
 
             Vector2 size = box.rect.size;

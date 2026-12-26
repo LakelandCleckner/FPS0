@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Combat.Armor;
 using Combat.Info;
 using Combat.Perks;
@@ -101,6 +102,7 @@ namespace Combat.UI
             tile.LeftClick += _ => screen.Select(key);
             tile.RightClick += _ => screen.Unequip(key);
             tile.HoverChanged += (_, on) => screen.HoverSlot(key, on);
+            tile.HoverChanged += (t, on) => { if (on) SelectFocused(screen, t, key); };
             DragTargets(tile, screen, weapon, key);
 
             var num = UIKit.Text(tile.transform, "Slot", s, (slot + 1).ToString(), s.headingSize + 4f, s.textFaint, TextAlignmentOptions.Center, heading: true);
@@ -147,6 +149,7 @@ namespace Combat.UI
             tile.LeftClick += _ => screen.Select(key);
             tile.RightClick += _ => screen.Unequip(key);
             tile.HoverChanged += (_, on) => screen.HoverSlot(key, on);
+            tile.HoverChanged += (t, on) => { if (on) SelectFocused(screen, t, key); };
             DragTargets(tile, screen, piece, key);
 
             Icon(tile.transform, s, piece, s.armorSlotHeight - 12f);
@@ -161,6 +164,13 @@ namespace Combat.UI
 
             if (piece != null) ChipGrid(tile.transform, screen, piece.Definition.intrinsicPerks, piece.Perks, screen.ContextFor(piece), s.armorSlotHeight - 12f);
             return tile;
+        }
+
+        // The carried items follow the selected slot, so a controller has to select the one it is on to get to them.
+        private static void SelectFocused(InventoryScreen screen, UITile tile, SlotRef key)
+        {
+            var es = EventSystem.current;
+            if (ActiveDevice.UsingController && es != null && es.currentSelectedGameObject == tile.gameObject && !screen.Selected.Is(key.Kind, key.Index)) screen.Select(key);
         }
 
         // A card can be dragged out to unequip, and takes carried items dropped on it.
