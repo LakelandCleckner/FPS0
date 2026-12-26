@@ -127,7 +127,7 @@ namespace Combat.Feedback
                 ? DamageMagnitudeReference.Instance.GetLogDistance(total)
                 : 0f;
             float magT = Mathf.InverseLerp(minLog, maxLog, logDist);
-            text.fontSize = Mathf.Lerp(minSize, maxSize, magT);
+            text.fontSize = Mathf.Lerp(minSize, maxSize, magT) * GameSettings.DamageNumberSize.Value / 100f;
         }
 
         private void Update()

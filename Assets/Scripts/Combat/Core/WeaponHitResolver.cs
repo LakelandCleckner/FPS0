@@ -21,8 +21,6 @@ namespace Combat.Core
         [SerializeField] private DamageFormulaSO formula;
 
         [Header("Feedback Toggles")]
-        [Tooltip("Show crosshair hitmarkers for passive status ticks (burns, etc).")]
-        [SerializeField] private bool showTickHitmarkers = true;
         [Tooltip("Play hit audio on every status tick (can get noisy).")]
         [SerializeField] private bool playTickAudio = true;
         [Tooltip("Off for non-player resolvers (enemies): no hitmarkers, hit audio or damage numbers.")]
@@ -487,7 +485,7 @@ namespace Combat.Core
         {
             bool isTick = ctx.Source == HitSource.StatusTick;
 
-            bool showMarker = !isTick || showTickHitmarkers;
+            bool showMarker = !isTick || GameSettings.StatusHitMarkers.Value;
             bool playAudio = !isTick || playTickAudio;
 
             if (showMarker && hitmarkerUI != null)
@@ -535,7 +533,8 @@ namespace Combat.Core
             // you want distinct precision styling).
             bool highlight = ctx.WasCrit || ctx.WasHeadshot;
 
-            if (ctx.ShowFloatingNumber && DamageNumberPool.Instance != null && ctx.DamageDealt > 0f)
+            bool showNumber = ctx.ShowFloatingNumber && (ctx.Source != HitSource.StatusTick || GameSettings.StatusDamageNumbers.Value);
+            if (showNumber && DamageNumberPool.Instance != null && ctx.DamageDealt > 0f)
             {
                 Vector3 pos = (ctx.Target as MonoBehaviour) != null
                 ? ((MonoBehaviour)ctx.Target).transform.position + Vector3.up * 2f

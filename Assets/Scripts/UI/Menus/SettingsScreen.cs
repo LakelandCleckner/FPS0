@@ -23,6 +23,7 @@ namespace Combat.UI
         private const int NamesInWarning = 5;
         // More choices than this are only counted in the note
         private const int ChoicesInNote = 8;
+        private const float PreviewHeight = 200f;
         // How dark the game behind is, and how dark while the picked setting changes the picture
         private const float ShadeAlpha = 0.97f;
         private const float PictureShadeAlpha = 0.45f;
@@ -347,11 +348,16 @@ namespace Combat.UI
         // Clears the view of the game while the picked setting changes how it looks.
         private void FadeShade()
         {
-            bool picture = picked != null && picked.Setting.Tab == SettingsTab.Graphics && picked.Setting.Group != GameSettings.DisplayGroup;
+            bool picture = picked != null && ChangesGame(picked.Setting);
             var color = shade.color;
             color.a = Mathf.MoveTowards(color.a, picture ? PictureShadeAlpha : ShadeAlpha, ShadeFadePerSecond * Time.unscaledDeltaTime);
             shade.color = color;
         }
+
+        // The crosshair has a preview instead.
+        private static bool ChangesGame(GameSetting s) =>
+            s.Tab == SettingsTab.Graphics && s.Group != GameSettings.DisplayGroup ||
+            s.Tab == SettingsTab.Interface && s != GameSettings.MenuSize && !CrosshairLook.InPreview(s);
 
         private void ShowHelp(GameSetting s)
         {
@@ -360,6 +366,7 @@ namespace Combat.UI
             UIKit.Text(help, "Name", style, s.Name, 30f, style.text, wrap: true, role: TextRole.Title);
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
+            if (CrosshairLook.InPreview(s)) CrosshairLook.Preview(help, PreviewHeight);
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
             if (!helpApplied) MenuParts.StatRow(help, style, "Before this change", s.AppliedLabel);
             MenuParts.StatRow(help, style, "Default", s.DefaultLabel);

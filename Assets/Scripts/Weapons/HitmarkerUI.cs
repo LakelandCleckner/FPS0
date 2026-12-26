@@ -26,6 +26,7 @@ public class HitmarkerUI : MonoBehaviour
     
     public void ShowHitmarker(Color color, bool isKill = false)
     {
+        if (!GameSettings.HitMarkers.Value) return;
         if (currentRoutine != null)
             StopCoroutine(currentRoutine);
 
@@ -40,8 +41,9 @@ public class HitmarkerUI : MonoBehaviour
         hitmarkerImage.color = visibleColor;
 
         // Set scale
+        Vector3 restScale = originalScale * (GameSettings.HitMarkerSize.Value / 100f);
         float targetScale = isKill ? killScale : baseScale;
-        hitmarkerImage.rectTransform.localScale = originalScale * targetScale;
+        hitmarkerImage.rectTransform.localScale = restScale * targetScale;
 
         // Add slight random rotation for normal hits
         float rotation = isKill ? 0f : Random.Range(-maxRotation, maxRotation);
@@ -52,7 +54,7 @@ public class HitmarkerUI : MonoBehaviour
         while (timer < scaleDuration)
         {
             timer += Time.deltaTime;
-            hitmarkerImage.rectTransform.localScale = Vector3.Lerp(hitmarkerImage.rectTransform.localScale, originalScale, timer / scaleDuration);
+            hitmarkerImage.rectTransform.localScale = Vector3.Lerp(hitmarkerImage.rectTransform.localScale, restScale, timer / scaleDuration);
             hitmarkerImage.rectTransform.localEulerAngles = new Vector3(0f, 0f, Mathf.LerpAngle(hitmarkerImage.rectTransform.localEulerAngles.z, originalRotation, timer / scaleDuration));
             yield return null;
         }

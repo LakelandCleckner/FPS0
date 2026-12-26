@@ -30,8 +30,9 @@ namespace Combat.Feedback
             if (amount < 100f)
                 return amount.ToString("0.0");
 
-            // mid values: full integer with thousands separators, no abbreviation
-            if (amount < 1_000_000f)
+            // mid values, or every value while the player has short numbers off: full
+            // integer with thousands separators, no abbreviation
+            if (amount < 1_000_000f || !GameSettings.ShortNumbers.Value)
                 return Mathf.Round(amount).ToString("#,0");
 
             // large values: abbreviate from millions up, lowercase letter,

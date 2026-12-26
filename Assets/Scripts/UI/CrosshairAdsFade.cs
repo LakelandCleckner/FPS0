@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Fades the crosshair out as the player aims, on the same blend that drives the
-// zoom and sight alignment. Put it on the crosshair's root (UI object or prefab).
+// Fades the crosshair out as the player aims, unless they keep it, on the same blend
+// that drives the zoom and sight alignment. Put it on the crosshair's root (UI object or prefab).
 [RequireComponent(typeof(CanvasGroup))]
 public class CrosshairAdsFade : MonoBehaviour
 {
@@ -21,7 +21,7 @@ public class CrosshairAdsFade : MonoBehaviour
 
     private void LateUpdate()
     {
-        float blend = playerAim != null ? playerAim.Blend : 0f;
+        float blend = playerAim != null && GameSettings.HideCrosshairWhileAiming.Value ? playerAim.Blend : 0f;
         group.alpha = 1f - Mathf.Clamp01(blend / fadeEnd);
     }
 }

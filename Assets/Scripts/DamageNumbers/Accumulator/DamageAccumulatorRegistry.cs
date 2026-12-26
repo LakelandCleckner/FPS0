@@ -97,6 +97,7 @@ namespace Combat.Feedback
             float amount, DamageTypeSO type, bool isCrit, bool isDebuffed)
         {
             if (target == null || effectKey == null) return;
+            if (!GameSettings.RunningTotals.Value || GameSettings.DamageNumbers.Value == GameSettings.DamageNumberChoice.Off) return;
 
             // Evict numbers left from a previous life of this pooled target before
             // adding — a generation mismatch means the number belongs to a dead life.

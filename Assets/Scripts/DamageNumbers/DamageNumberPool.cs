@@ -138,6 +138,14 @@ namespace Combat.Feedback
         // current crit/debuff combination.
         public void Spawn(Vector3 worldPos, float amount, DamageTypeSO type, bool isCrit, bool isDebuffed)
         {
+            var shown = GameSettings.DamageNumbers.Value;
+            if (shown == GameSettings.DamageNumberChoice.Off || shown == GameSettings.DamageNumberChoice.CriticalOnly && !isCrit)
+            {
+                // Hidden hits still count, so the ones that show keep their usual size
+                if (DamageMagnitudeReference.Instance != null) DamageMagnitudeReference.Instance.Report(amount);
+                return;
+            }
+
             bool created = available.Count == 0;
             var n = created ? CreateOne() : available.Dequeue();
             stat.Out(created);
@@ -148,8 +156,8 @@ namespace Combat.Feedback
                 : 0f;
             float magT = Mathf.InverseLerp(minLogDistance, maxLogDistance, logDist);
 
-            float size = Mathf.Lerp(minSize, maxSize, magT);
-            float life = Mathf.Lerp(minLifetime, maxLifetime, magT);
+            float size = Mathf.Lerp(minSize, maxSize, magT) * GameSettings.DamageNumberSize.Value / 100f;
+            float life = Mathf.Lerp(minLifetime, maxLifetime, magT) * GameSettings.DamageNumberTime.Value / 100f;
             float rise = baseRiseSpeed * (1f - riseSlowdown * magT);
 
             // feed the reference AFTER computing, so a hit sizes against the
