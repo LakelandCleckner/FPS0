@@ -27,6 +27,7 @@ namespace Combat.UI
         // How dark the game behind is, and how dark while the picked setting changes the picture
         private const float ShadeAlpha = 0.97f;
         private const float PictureShadeAlpha = 0.45f;
+        private static float NormalShade => GameSettings.SolidMenuBackground.Value ? 1f : ShadeAlpha;
         private const float ShadeFadePerSecond = 4f;
         // A new display that isn't kept goes back after this long, in case the player can't see it
         private const float DisplayTrySeconds = 15f;
@@ -257,7 +258,7 @@ namespace Combat.UI
         private void SettingChanged()
         {
             ShowUnapplied();
-            if (picked != null && picked.Setting.IsApplied != helpApplied) ShowHelp(picked.Setting);
+            if (picked != null && (picked.Setting.IsApplied != helpApplied || ColorSets.Uses(picked.Setting))) ShowHelp(picked.Setting);
         }
 
         private void ShowUnapplied()
@@ -356,24 +357,28 @@ namespace Combat.UI
         {
             bool picture = picked != null && ChangesGame(picked.Setting);
             var color = shade.color;
-            color.a = Mathf.MoveTowards(color.a, picture ? PictureShadeAlpha : ShadeAlpha, ShadeFadePerSecond * Time.unscaledDeltaTime);
+            float step = GameSettings.MenuAnimations.Value ? ShadeFadePerSecond * Time.unscaledDeltaTime : 1f;
+            color.a = Mathf.MoveTowards(color.a, picture ? PictureShadeAlpha : NormalShade, step);
             shade.color = color;
         }
 
-        // The crosshair has a preview instead.
+        // The crosshair and the color sets have a preview instead.
         private static bool ChangesGame(GameSetting s) =>
             s.Tab == SettingsTab.Graphics && s.Group != GameSettings.DisplayGroup ||
-            s.Tab == SettingsTab.Interface && s != GameSettings.MenuSize && !CrosshairLook.InPreview(s);
+            s.Tab == SettingsTab.Interface && s != GameSettings.MenuSize && !CrosshairLook.InPreview(s) ||
+            s == GameSettings.WorldFilter || s == GameSettings.WorldFilterStrength || s == GameSettings.EnemyOutline;
 
         private void ShowHelp(GameSetting s)
         {
             Clear(help);
+            help.anchoredPosition = Vector2.zero;
             helpApplied = s.IsApplied;
             UIKit.Text(help, "Name", style, s.Name, 30f, style.text, wrap: true, role: TextRole.Title);
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
             if (s is ButtonSetting button) ButtonHelp(button);
             if (CrosshairLook.InPreview(s)) CrosshairLook.Preview(help, PreviewHeight);
+            if (ColorSets.Uses(s)) ColorPreview.Show(help, style, ColorSets.IsCustomColor(s));
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
             if (!helpApplied) MenuParts.StatRow(help, style, "Before this change", s.AppliedLabel);
             MenuParts.StatRow(help, style, "Default", s.DefaultLabel);
@@ -438,7 +443,7 @@ namespace Combat.UI
         {
             var s = style;
             root = UIKit.Stretch(UIKit.Node(parent, "Settings"));
-            shade = UIKit.Solid(root, "Shade", new Color(s.backdrop.r, s.backdrop.g, s.backdrop.b, ShadeAlpha));
+            shade = UIKit.Solid(root, "Shade", new Color(s.backdrop.r, s.backdrop.g, s.backdrop.b, NormalShade));
             shade.raycastTarget = true;
             UIKit.Stretch(shade.rectTransform);
             var body = UIKit.Stretch(UIKit.Node(root, "Page"), Side, 40f, Side, 28f);
@@ -476,8 +481,8 @@ namespace Combat.UI
 
             var box = UIKit.Box(body, "Help", s, s.panel, true, s.panelBorder);
             UIKit.Anchor(box.rectTransform, new Vector2(RowsShare, 0f), Vector2.one, new Vector2(28f, bottom), new Vector2(0f, -top));
-            help = UIKit.Stretch(UIKit.Node(box.transform, "Text"), 30f, 28f, 30f, 28f);
-            UIKit.VStack(help, 10f);
+            // Scrolls, because a long note at a large text size doesn't fit
+            help = UIKit.Scroll(UIKit.Stretch(UIKit.Node(box.transform, "Text"), 30f, 28f, 30f, 28f), 10f);
 
             var foot = UIKit.Node(body, "Foot");
             UIKit.Anchor(foot, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, FooterHeight));

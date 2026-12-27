@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using Combat.Enemies;
 using Combat.Perks;
 
@@ -34,7 +35,7 @@ namespace Combat.UI
         [Range(0.2f, 1f)] public float minTextScale = 0.4f;
 
         [Header("Surfaces")]
-        public Color backdrop = new Color(0.015f, 0.014f, 0.016f, 0.9f);
+        [FormerlySerializedAs("backdrop")] public Color authoredBackdrop = new Color(0.015f, 0.014f, 0.016f, 0.9f);
         public Color panel = new Color(0.055f, 0.053f, 0.058f, 0.96f);
         public Color panelBorder = new Color(1f, 0.95f, 0.85f, 0.07f);
         public Color tile = new Color(0.095f, 0.091f, 0.098f, 1f);
@@ -52,8 +53,8 @@ namespace Combat.UI
 
         [Header("Accent and state")]
         public Color accent = new Color(0.86f, 0.7f, 0.42f, 1f);
-        public Color positive = new Color(0.5f, 0.86f, 0.58f, 1f);
-        public Color negative = new Color(0.96f, 0.44f, 0.4f, 1f);
+        [FormerlySerializedAs("positive")] public Color authoredPositive = new Color(0.5f, 0.86f, 0.58f, 1f);
+        [FormerlySerializedAs("negative")] public Color authoredNegative = new Color(0.96f, 0.44f, 0.4f, 1f);
 
         [Header("Rarity")]
         public Color rarityCommon = new Color(0.72f, 0.76f, 0.8f, 1f);
@@ -94,7 +95,7 @@ namespace Combat.UI
         public Color barPerk = new Color(0.47f, 0.76f, 1f, 1f);
         public Color barArmor = new Color(0.6f, 0.88f, 0.62f, 1f);
         public Color barAttribute = new Color(0.98f, 0.74f, 0.36f, 1f);
-        public Color barLoss = new Color(0.96f, 0.44f, 0.4f, 0.75f);
+        [FormerlySerializedAs("barLoss")] public Color authoredBarLoss = new Color(0.96f, 0.44f, 0.4f, 0.75f);
         public float barHeight = 8f;
 
         [Header("Shape")]
@@ -129,6 +130,31 @@ namespace Combat.UI
 
         private readonly Dictionary<long, Sprite> sprites = new Dictionary<long, Sprite>();
 
+        // Behind full-screen menus; the player can make it solid.
+        public Color backdrop
+        {
+            get
+            {
+                var c = authoredBackdrop;
+                if (GameSettings.SolidMenuBackground.Value && Application.isPlaying) c.a = 1f;
+                return c;
+            }
+        }
+
+        // These and the rarity and rank colors come from the player's color set
+        public Color positive => ColorSets.Better(authoredPositive);
+        public Color negative => ColorSets.Worse(authoredNegative);
+
+        public Color barLoss
+        {
+            get
+            {
+                var c = ColorSets.Worse(authoredBarLoss);
+                c.a = authoredBarLoss.a;
+                return c;
+            }
+        }
+
         // Wash strength per tier, from Rarity Wash.
         public float WashStrength(Rarity r)
         {
@@ -142,7 +168,9 @@ namespace Combat.UI
             }
         }
 
-        public Color RarityColor(Rarity r)
+        public Color RarityColor(Rarity r) => ColorSets.Of(r, AuthoredColor(r));
+
+        private Color AuthoredColor(Rarity r)
         {
             switch (r)
             {
@@ -154,7 +182,9 @@ namespace Combat.UI
             }
         }
 
-        public Color RankColor(EnemyRank r)
+        public Color RankColor(EnemyRank r) => ColorSets.Of(r, AuthoredColor(r));
+
+        private Color AuthoredColor(EnemyRank r)
         {
             switch (r)
             {

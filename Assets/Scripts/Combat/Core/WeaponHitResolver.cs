@@ -107,7 +107,7 @@ namespace Combat.Core
             else if (ctx.WasKill && !shot.Killed)
             {
                 shot.Killed = true;                    // later pellet killed: upgrade
-                if (hitmarkerUI != null) hitmarkerUI.ShowHitmarker(Color.green, true);
+                if (hitmarkerUI != null) hitmarkerUI.ShowHitmarker(ColorSets.Kill(Color.green), true);
                 if (playerAudio != null && killClip != null) playerAudio.Play2D(killClip);
             }
 
@@ -491,9 +491,9 @@ namespace Combat.Core
             if (showMarker && hitmarkerUI != null)
             {
                 Color color = ctx.DamageType != null
-                    ? ctx.DamageType.normalGradient.topLeft
+                    ? ctx.DamageType.GetGradient(false, false).topLeft
                     : Color.white;
-                if (ctx.WasKill) color = Color.green;
+                if (ctx.WasKill) color = ColorSets.Kill(Color.green);
                 hitmarkerUI.ShowHitmarker(color, ctx.WasKill);
             }
 

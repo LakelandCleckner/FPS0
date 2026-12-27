@@ -145,12 +145,14 @@ namespace Combat.UI
         private void OnEnable()
         {
             GameSettings.EnemyNames.Changed += RefillBars;
+            ColorSets.Watch(RefillBars);
             GameSettings.MostHealthBars.Changed += DropExtraBars;
         }
 
         private void OnDisable()
         {
             GameSettings.EnemyNames.Changed -= RefillBars;
+            ColorSets.Unwatch(RefillBars);
             GameSettings.MostHealthBars.Changed -= DropExtraBars;
             ReleaseAll();
         }

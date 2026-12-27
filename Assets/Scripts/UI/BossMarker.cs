@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Combat.AI;
 using Combat.Enemies;
 using Combat.Runs;
@@ -21,6 +22,8 @@ namespace Combat.UI
         private const float AimingAlpha = 0.2f;
 
         private RunManager run;
+        private UIStyleSO style;
+        private Image icon;
         private PlayerAim aim;
         private Canvas canvas;
         private RectTransform rect;
@@ -37,13 +40,26 @@ namespace Combat.UI
             marker.aim = FindFirstObjectByType<PlayerAim>();
             marker.rect = node;
             marker.canvas = parent.GetComponentInParent<Canvas>();
-            marker.Build(style);
+            marker.style = style;
+            marker.Build();
             return marker;
         }
 
-        private void Build(UIStyleSO style)
+        private void OnEnable()
         {
-            var color = style.RankColor(EnemyRank.Boss);
+            ColorSets.Watch(ShowColor);
+            ShowColor();
+        }
+
+        private void OnDisable() => ColorSets.Unwatch(ShowColor);
+
+        private void ShowColor()
+        {
+            if (icon != null) icon.color = style.RankColor(EnemyRank.Boss);
+        }
+
+        private void Build()
+        {
             root = UIKit.Node(rect, "Marker");
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
             root.sizeDelta = new Vector2(IconSize, IconSize);
@@ -52,7 +68,7 @@ namespace Combat.UI
             group = root.gameObject.AddComponent<CanvasGroup>();
 
             var sprite = style.RankIcon(EnemyRank.Boss);
-            var icon = UIKit.Solid(root, "Icon", color);
+            icon = UIKit.Solid(root, "Icon", style.RankColor(EnemyRank.Boss));
             icon.raycastTarget = false;
             UIKit.Stretch(icon.rectTransform);
             if (sprite != null)
