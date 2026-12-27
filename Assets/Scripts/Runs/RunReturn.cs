@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Combat.Runs
 {
-    // Sends the player back to the hub when a run launched from there ends: at once through the exit, after a delay on a fail.
+    // Sends the player back to the hub when a run launched from there ends: at once through the exit or by giving up, after a delay on any other fail.
     // Runs started in the Dungeon itself (debug key, tools) stay here.
     [RequireComponent(typeof(RunManager))]
     public class RunReturn : MonoBehaviour
@@ -21,7 +21,7 @@ namespace Combat.Runs
         {
             if (!r.Launched) return;
             // Black this frame, before the rooms' teleport shows; the loader saves after the rest of Ended has run.
-            if (r.Current == RunManager.State.Failed) StartCoroutine(AfterFail());
+            if (r.Current == RunManager.State.Failed && !r.GaveUp) StartCoroutine(AfterFail());
             else SceneLoader.Travel(RunLaunch.HubScene, cut: true);
         }
 

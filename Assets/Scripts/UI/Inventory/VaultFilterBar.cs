@@ -260,7 +260,7 @@ namespace Combat.UI
                 var text = UIKit.Text(area, "Text", s, "", s.smallSize, s.text);
                 text.overflowMode = TextOverflowModes.Overflow;
                 text.enableAutoSizing = false;
-                text.fontSize = s.smallSize;
+                text.fontSize = text.fontSizeMax;
                 UIKit.Stretch(text.rectTransform);
 
                 search = rt.gameObject.AddComponent<TMP_InputField>();

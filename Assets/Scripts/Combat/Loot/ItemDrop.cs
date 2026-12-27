@@ -102,6 +102,19 @@ namespace Combat.Loot
             visual.localPosition = visualBase + Vector3.up * (Mathf.Sin(Time.time * bobSpeed + phase) * bobHeight);
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void WatchColors()
+        {
+            ColorSets.Unwatch(TintAll);
+            ColorSets.Watch(TintAll);
+        }
+
+        private static void TintAll()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var drop in FindObjectsByType<ItemDrop>(FindObjectsSortMode.None)) drop.Tint();
+        }
+
         private void Tint()
         {
             Color c = style != null ? style.RarityColor(Rarity) : Color.white;

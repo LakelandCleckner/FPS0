@@ -41,7 +41,7 @@ namespace Combat.Status
 
             float fade = aura.Fade;
             if (fade <= 0f) return;
-            carry += arcsPerSecond * fade * Time.deltaTime;
+            carry += arcsPerSecond * StatusAura.DetailShare * fade * Time.deltaTime;
             if (carry < 1f) return;
 
             var type = status.damageType;

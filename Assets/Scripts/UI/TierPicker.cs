@@ -29,6 +29,7 @@ namespace Combat.UI
         private readonly List<UITile> rows = new List<UITile>();
         private PlayerInputRouter input;
         private RectTransform root;
+        private Image backdrop;
         private RectTransform list;
         private TMP_Text note;
         private TMP_Text hints;
@@ -60,9 +61,10 @@ namespace Combat.UI
             var run = RunManager.Active;
             int newest = (run != null ? run.HighestCleared : 0) + 1;
             note.text = run != null ? "Highest cleared " + run.HighestCleared : "";
-            string back = input != null ? input.UI.Cancel.GetBindingDisplayString() : "";
-            hints.text = $"{(string.IsNullOrEmpty(back) ? "Esc" : back)} Back    Double-click a tier to start";
+            FillHints();
+            ActiveDevice.Changed += FillHints;
             Fill(newest);
+            backdrop.color = style.backdrop;
 
             root.gameObject.SetActive(true);
             IsOpen = true;
@@ -75,6 +77,7 @@ namespace Combat.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
+            ActiveDevice.Changed -= FillHints;
             if (root != null) root.gameObject.SetActive(false);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (input != null) input.PopUI(uiOwner);
@@ -85,7 +88,17 @@ namespace Combat.UI
             if (!IsOpen || input == null) return;
             // The inventory opens on its own key; the picker steps aside.
             if (input.Menu.Inventory.WasPressedThisFrame() || input.UI.Cancel.WasPressedThisFrame()) { Close(); return; }
-            if (input.UI.Submit.WasPressedThisFrame()) StartSelected();
+            if (input.UI.Submit.WasPressedThisFrame()) { StartSelected(); return; }
+            // The pause menu has the focus while it is open
+            if (GamePause.Paused || !ActiveDevice.UsingController || EventSystem.current == null) return;
+            var current = EventSystem.current.currentSelectedGameObject;
+            if (current == null || !current.activeInHierarchy) Focus(selected);
+        }
+
+        private void FillHints()
+        {
+            string back = KeyNames.Of(input != null ? input.UI.Cancel : null, "Escape");
+            hints.text = ActiveDevice.UsingController && input != null ? $"{ButtonNames.Of(input.UI.Submit)} Start    {back} Back" : $"{back} Back    Double-click a tier to start";
         }
 
         private void StartSelected()
@@ -121,7 +134,7 @@ namespace Combat.UI
             gameObject.AddComponent<GraphicRaycaster>();
 
             root = UIKit.Stretch(UIKit.Node(transform, "Picker"));
-            var backdrop = UIKit.Solid(root, "Backdrop", style.backdrop);
+            backdrop = UIKit.Solid(root, "Backdrop", style.backdrop);
             backdrop.raycastTarget = true;
             UIKit.Stretch(backdrop.rectTransform);
 

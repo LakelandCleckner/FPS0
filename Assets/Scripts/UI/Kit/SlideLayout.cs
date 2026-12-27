@@ -23,7 +23,7 @@ namespace Combat.UI
         private readonly HashSet<object> touched = new HashSet<object>();
         private readonly List<object> scratch = new List<object>();
 
-        private static bool Animate => Application.isPlaying;
+        private static bool Animate => Application.isPlaying && GameSettings.MenuAnimations.Value;
 
         public float Width => ((RectTransform)transform).rect.width;
 

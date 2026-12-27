@@ -30,6 +30,19 @@ namespace Combat.UI
             if (root != null) root.gameObject.SetActive(false);
         }
 
+        private void OnEnable()
+        {
+            ColorSets.Watch(ShowColor);
+            ShowColor();
+        }
+
+        private void OnDisable() => ColorSets.Unwatch(ShowColor);
+
+        private void ShowColor()
+        {
+            if (nameLabel != null) nameLabel.color = style.RankColor(EnemyRank.Boss);
+        }
+
         private void Build()
         {
             if (style == null) return;

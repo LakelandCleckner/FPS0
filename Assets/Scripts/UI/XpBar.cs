@@ -22,6 +22,7 @@ namespace Combat.UI
         [SerializeField] private Color fillColor = new Color(0.62f, 0.52f, 0.95f, 1f);
 
         private GearXp gear;
+        private RectTransform root;
         private RectTransform fill;
         private TMP_Text label;
         private float shown = -1f;
@@ -33,6 +34,8 @@ namespace Combat.UI
             if (toast == null) toast = FindFirstObjectByType<PickupToast>();
             gear = xp != null ? xp.GetComponent<GearXp>() : null;
             Build();
+            GameSettings.ExperienceBar.Changed += Show;
+            Show();
             if (xp != null) xp.LevelledUp += HandlePlayerLevel;
             if (gear != null)
             {
@@ -43,6 +46,7 @@ namespace Combat.UI
 
         private void OnDestroy()
         {
+            GameSettings.ExperienceBar.Changed -= Show;
             if (xp != null) xp.LevelledUp -= HandlePlayerLevel;
             if (gear != null)
             {
@@ -51,10 +55,15 @@ namespace Combat.UI
             }
         }
 
+        private void Show()
+        {
+            if (root != null) root.gameObject.SetActive(GameSettings.ExperienceBar.Value);
+        }
+
         private void Build()
         {
             if (style == null) return;
-            var root = UIKit.Node(transform, "Xp");
+            root = UIKit.Node(transform, "Xp");
             UIKit.Anchor(root, new Vector2(0.5f - width * 0.5f, 0f), new Vector2(0.5f + width * 0.5f, 0f),
                          new Vector2(0f, bottom), new Vector2(0f, bottom + height));
             var track = UIKit.Box(root, "Track", style, style.barTrack, small: true);

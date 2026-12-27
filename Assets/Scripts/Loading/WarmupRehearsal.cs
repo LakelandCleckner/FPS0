@@ -209,6 +209,7 @@ namespace Combat.Loading
             if (overlays.Count == 0) return;
             var overlay = body.GetComponent<StatusOverlay>();
             if (overlay == null) return;
+            overlay.ShowEveryLayer = true;
             for (int i = 0; i < OverlaysPerBody && overlays.Count > 0; i++)
             {
                 var s = overlays[overlays.Count - 1];

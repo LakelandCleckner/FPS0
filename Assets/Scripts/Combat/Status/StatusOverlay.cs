@@ -3,12 +3,15 @@ using UnityEngine;
 
 namespace Combat.Status
 {
-    // Active status overlays drawn over the body: up to 3 layers, strongest first, each a skinned copy of the body.
+    // Active status overlays drawn over the body, strongest first, each a skinned copy of the body. The Enemy status effects setting picks 1, 2 or 3 layers.
     public class StatusOverlay : MonoBehaviour
     {
         private const int MaxLayers = 3;
         private const string LayerName = "StatusOverlay";
         private const float GrowTime = 0.2f;
+        // With fewer layers: how much stronger another status has to be to take a layer, so they don't keep swapping
+        private const float HoldLead = 0.15f;
+        private const float StunLead = 10f;
 
         private class Slot
         {
@@ -30,6 +33,23 @@ namespace Combat.Status
         private MaterialPropertyBlock block;
 
         public void Bind(StatusReceiver r) => receiver = r;
+
+        // Shows all 3 layers whatever the setting, so the loading screen draws every overlay material. Until this is next disabled.
+        public bool ShowEveryLayer { get; set; }
+
+        private int Layers
+        {
+            get
+            {
+                if (ShowEveryLayer) return MaxLayers;
+                switch (GameSettings.EnemyStatusEffects.Value)
+                {
+                    case GameSettings.StatusEffectDetail.Low: return 1;
+                    case GameSettings.StatusEffectDetail.Medium: return 2;
+                    default: return MaxLayers;
+                }
+            }
+        }
 
         // Builds every layer ahead with the renderers off, so the first status shown builds nothing
         public void Prepare()
@@ -58,6 +78,7 @@ namespace Combat.Status
 
         private void OnDisable()
         {
+            ShowEveryLayer = false;
             active.Clear();
             for (int i = 0; i < MaxLayers; i++) if (slots[i] != null) Show(slots[i], null);
         }
@@ -72,10 +93,11 @@ namespace Combat.Status
             }
 
             // Strongest first: highest share of its stack range.
+            int layers = Layers;
             order.Clear();
             order.AddRange(active);
-            order.Sort((a, b) => Strength(b).CompareTo(Strength(a)));
-            if (order.Count > MaxLayers) order.RemoveRange(MaxLayers, order.Count - MaxLayers);
+            order.Sort((a, b) => Priority(b, layers).CompareTo(Priority(a, layers)));
+            if (order.Count > layers) order.RemoveRange(layers, order.Count - layers);
 
             // Free slots whose status dropped out of the top layers, then fill.
             for (int i = 0; i < MaxLayers; i++)
@@ -100,7 +122,8 @@ namespace Combat.Status
                 if (slot == null || slot.Status == null) continue;
                 float target = slot.Status.overlayScalesWithStacks ? Strength(slot.Status) : 1f;
                 // Eases toward the stack share so new stacks grow in instead of popping.
-                slot.Shown = Mathf.MoveTowards(slot.Shown, target, Time.deltaTime / GrowTime);
+                // While paused it jumps there, so a change on the settings screen shows.
+                slot.Shown = Time.deltaTime > 0f ? Mathf.MoveTowards(slot.Shown, target, Time.deltaTime / GrowTime) : target;
                 float k = slot.Shown;
                 int rank = order.IndexOf(slot.Status);
                 float fade = receiver != null ? receiver.Fade(slot.Status) : 1f;
@@ -116,6 +139,15 @@ namespace Combat.Status
                     r.sortingOrder = MaxLayers - rank;
                 }
             }
+        }
+
+        // With fewer layers a stun always shows, because it changes what the enemy can do.
+        private float Priority(StatusSO s, int layers)
+        {
+            float strength = Strength(s);
+            if (layers >= MaxLayers) return strength;
+            if (s.stunTime > 0f) strength += StunLead;
+            return Find(s) != null ? strength + HoldLead : strength;
         }
 
         private float Strength(StatusSO s)

@@ -716,6 +716,17 @@
                 },
                 {
                     "name": "",
+                    "id": "fd581c54-3a8a-4f3d-bf10-82c39d81d652",
+                    "path": "<Gamepad>/start",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "Cancel",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "f8bf59d4-2ef9-4c8d-8936-9088772e2b70",
                     "path": "<Mouse>/position",
                     "interactions": "",
@@ -971,6 +982,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "Pause",
+                    "type": "Button",
+                    "id": "463be702-bd18-4388-a62b-77e90e49d55e",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -993,6 +1014,28 @@
                     "processors": "",
                     "groups": ";Default",
                     "action": "Inventory",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "0175dd02-e576-46db-b0e9-6bb9eb08d90e",
+                    "path": "<Keyboard>/escape",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "Pause",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "352ec87c-b6f7-42ea-802f-1f33b2cf7f12",
+                    "path": "<Gamepad>/start",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Default",
+                    "action": "Pause",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

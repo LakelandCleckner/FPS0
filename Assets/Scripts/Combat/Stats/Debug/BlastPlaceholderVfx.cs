@@ -40,6 +40,7 @@ namespace Combat.Effects
             maxLife = Mathf.Max(0.05f, lifetime);
             life = maxLife;
             baseColor = color;
+            baseColor.a *= FlashAmount.OfBlast;
 
             // A sphere primitive is diameter 1 at scale 1, so scale = 2 * radius to
             // make its RADIUS match the blast. Expand a little over life for a pop.

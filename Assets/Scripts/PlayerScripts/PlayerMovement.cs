@@ -2,6 +2,7 @@ using KBCore.Refs;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Combat.Stats;
+using Combat.Weapons;
 
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
@@ -30,6 +31,13 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("References to the movement stat definitions.")]
     [SerializeField] private MovementStatKeys statKeys;
 
+    // Seconds without shooting, aiming or reloading before Always sprint runs again
+    private const float AutoSprintDelay = 1f;
+
+    private readonly InputLatch sprintLatch = new InputLatch();
+    private float autoSprintWait;
+    private PlayerAim aim;
+    private WeaponLoadout loadout;
     private float sprintGraceCounter;
     private bool wantsToSprint;
     private bool isSprinting;
@@ -41,6 +49,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField, Self] private CharacterController characterController;
 
     private PlayerInputRouter input;
+    private Vector2 keyMove;
 
     [Header("New Input Actions")]
     [SerializeField] private Vector2 moveInput;
@@ -64,6 +73,8 @@ public class PlayerMovement : MonoBehaviour
 
         if (combatantStats == null)
             combatantStats = GetComponent<CombatantStats>();
+        aim = GetComponent<PlayerAim>();
+        loadout = GetComponent<WeaponLoadout>();
 
         // The controller would be shoved out of any enemy that walks into it; BlockByBodies stops the player instead
         int blocker = LayerMask.NameToLayer(Combat.Core.PhysicsLayers.BodyBlocker);
@@ -102,6 +113,8 @@ public class PlayerMovement : MonoBehaviour
 
     private void Update()
     {
+        ReadMove();
+        ReadSprint();
         UpdateSprintState();
 
         HandleMovement();
@@ -121,8 +134,6 @@ public class PlayerMovement : MonoBehaviour
         p.Look.performed += OnLook;
         p.Look.canceled += OnLook;
         p.Jump.started += OnJump;
-        p.Run.started += Sprint;
-        p.Run.canceled += Sprint;
     }
 
     private void OnDisable()
@@ -134,17 +145,51 @@ public class PlayerMovement : MonoBehaviour
         p.Look.performed -= OnLook;
         p.Look.canceled -= OnLook;
         p.Jump.started -= OnJump;
-        p.Run.started -= Sprint;
-        p.Run.canceled -= Sprint;
 
-        moveInput = Vector2.zero;
+        moveInput = keyMove = Vector2.zero;
+        sprintLatch.ForceOff();
         wantsToSprint = false;
         if (mouseLook != null) mouseLook.SetLookInput(Vector2.zero);
     }
 
-    private void OnMove(InputAction.CallbackContext ctx) => moveInput = ctx.ReadValue<Vector2>();
+    private void OnMove(InputAction.CallbackContext ctx) => keyMove = ctx.ReadValue<Vector2>();
     private void OnLook(InputAction.CallbackContext ctx) => mouseLook.SetLookInput(ctx.ReadValue<Vector2>());
     private void OnJump(InputAction.CallbackContext ctx) => jumpBufferCounter = jumpBufferTime;
+
+    // Keys or stick, whichever is pushed further.
+    private void ReadMove()
+    {
+        Vector2 stick = input.Player.Move.enabled ? ControllerSticks.Move : Vector2.zero;
+        moveInput = stick.sqrMagnitude > keyMove.sqrMagnitude ? stick : keyMove;
+    }
+
+    private void ReadSprint()
+    {
+        bool held = input.Player.Run.IsPressed();
+        bool forward = moveInput.y > sprintForwardThreshold;
+        sprintLatch.Update(held, (ActiveDevice.UsingController ? GameSettings.ButtonSprintMode : GameSettings.SprintMode).Value, GameSettings.HybridPressTime.Value);
+
+        if (GameSettings.AlwaysSprint.Value)
+        {
+            if (WeaponInUse()) autoSprintWait = AutoSprintDelay;
+            else autoSprintWait = Mathf.Max(0f, autoSprintWait - Time.deltaTime);
+            // Crouching has to hold, so it blocks this rather than being ended by it
+            wantsToSprint = !sprintLatch.Active && forward && !SprintBlocked && autoSprintWait <= 0f;
+            return;
+        }
+
+        // A toggled sprint ends when the player stops or crouches
+        if (!held && (SprintBlocked || (isSprinting && !forward))) sprintLatch.ForceOff();
+        wantsToSprint = sprintLatch.Active;
+        if (wantsToSprint && sprintLatch.PressedThisFrame) sprintGraceCounter = sprintTakeoffGraceTime;
+    }
+
+    private bool WeaponInUse()
+    {
+        if (input.Player.Fire.IsPressed() || input.Player.Aim.IsPressed() || (aim != null && aim.IsAiming)) return true;
+        var weapon = loadout != null ? loadout.Active : null;
+        return weapon != null && weapon.TryGetComponent(out WeaponAmmo ammo) && ammo.IsReloading;
+    }
 
     private void UpdateSprintState()
     {
@@ -281,18 +326,14 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    private void Sprint(InputAction.CallbackContext ctx)
-    {
-        wantsToSprint = ctx.ReadValueAsButton();
-        if (wantsToSprint)
-            sprintGraceCounter = sprintTakeoffGraceTime;
-    }
-
     // Called when the player tries to act while sprinting. Drops sprint intent
     // until the key is pressed again, rather than merely ignoring the action -
     // otherwise the fire input does nothing at all and the sprint-out never runs.
     public void CancelSprint()
     {
+        // With Always sprint the key means walk, so it keeps its state
+        if (GameSettings.AlwaysSprint.Value) autoSprintWait = AutoSprintDelay;
+        else sprintLatch.ForceOff();
         wantsToSprint = false;
         sprintGraceCounter = 0f;
         airSprintAllowed = false;

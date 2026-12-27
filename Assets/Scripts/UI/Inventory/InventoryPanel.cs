@@ -112,6 +112,8 @@ namespace Combat.UI
             var tile = Tile(grid, "Item", screen, item);
 
             var rarity = ItemText.RarityOf(item);
+            // Room for the rarity dots above the tag
+            float drop = rarity.HasValue && GameSettings.RarityDots.Value ? small ? 8f : 4f : 0f;
             if (rarity.HasValue)
             {
                 var tag = UIKit.Text(tile.transform, "Rarity", s, rarity.Value.ToString(), s.labelSize - 2f,
@@ -120,7 +122,7 @@ namespace Combat.UI
                 float inset = small ? 6f : 10f;
                 // Stops short of the element badge so the tag shrinks instead of running under it.
                 float badgeRoom = (small ? 16f : 22f) + (small ? 5f : 8f) + 4f;
-                UIKit.Anchor(tag.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(inset, -inset - 16f), new Vector2(-badgeRoom, -inset));
+                UIKit.Anchor(tag.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(inset, -inset - drop - 16f), new Vector2(-badgeRoom, -inset - drop));
             }
 
             // Element badge, top right
@@ -131,7 +133,7 @@ namespace Combat.UI
             float edge = small ? 6f : 10f;
             float pad = small ? 4f : 8f;
             var body = UIKit.Node(tile.transform, "Body");
-            UIKit.Anchor(body, Vector2.zero, Vector2.one, new Vector2(pad, edge), new Vector2(-pad, -(edge + 16f)));
+            UIKit.Anchor(body, Vector2.zero, Vector2.one, new Vector2(pad, edge), new Vector2(-pad, -(edge + drop + 16f)));
             var stack = body.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
             stack.childAlignment = TextAnchor.LowerCenter;
             stack.childControlWidth = true;
@@ -154,7 +156,7 @@ namespace Combat.UI
             float levelH = level.HasValue ? UIKit.LineHeight(s.labelSize - 2f) + stack.spacing : 0f;
             var mono = UIKit.Text(tile.transform, "Monogram", s, ItemText.Monogram(item), size * 0.28f, s.text,
                                   TMPro.TextAlignmentOptions.Center, role: TextRole.Title);
-            UIKit.Anchor(mono.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, edge + nameH + levelH), new Vector2(0f, -(edge + 16f)));
+            UIKit.Anchor(mono.rectTransform, Vector2.zero, Vector2.one, new Vector2(0f, edge + nameH + levelH), new Vector2(0f, -(edge + drop + 16f)));
 
             var fill = UIKit.Box(tile.transform, "DeleteFill", s, new Color(s.negative.r, s.negative.g, s.negative.b, 0.35f));
             fill.gameObject.AddComponent<UnityEngine.UI.LayoutElement>().ignoreLayout = true;

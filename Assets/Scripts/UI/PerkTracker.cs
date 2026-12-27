@@ -39,6 +39,7 @@ namespace Combat.UI
             public PerkStatus Status;
         }
 
+        private CanvasGroup row;
         private readonly Dictionary<PerkRuntime, Tile> tiles = new Dictionary<PerkRuntime, Tile>();
         private readonly Stack<Tile> free = new Stack<Tile>();
 
@@ -53,16 +54,26 @@ namespace Combat.UI
             layout.childControlHeight = false;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
+            row = gameObject.AddComponent<CanvasGroup>();
         }
 
-        private void OnEnable() => PerkRuntime.AnyStatusChanged += Refresh;
+        private void OnEnable()
+        {
+            PerkRuntime.AnyStatusChanged += Refresh;
+            GameSettings.ActivePerks.Changed += ShowRow;
+            ShowRow();
+        }
 
         private void OnDisable()
         {
             PerkRuntime.AnyStatusChanged -= Refresh;
+            GameSettings.ActivePerks.Changed -= ShowRow;
             foreach (var t in tiles.Values) if (t.Root != null) Destroy(t.Root);
             tiles.Clear();
         }
+
+        // Only faded, so the tiles are up to date when the player turns them back on
+        private void ShowRow() => row.alpha = GameSettings.ActivePerks.Value ? 1f : 0f;
 
         private void Refresh(PerkRuntime rt)
         {

@@ -8,8 +8,6 @@ using UnityEngine.InputSystem.UI;
 [DefaultExecutionOrder(-1000)]
 public class PlayerInputRouter : MonoBehaviour
 {
-    private const string OverridesKey = "input.bindingOverrides";
-
 #if UNITY_EDITOR || STATUS_DEBUG
     private const bool DebugBuild = true;
 #else
@@ -20,6 +18,8 @@ public class PlayerInputRouter : MonoBehaviour
     [SerializeField] private bool debugKeys = true;
 
     private PlayerInputs input;
+    private KeyBinder keys;
+    private ButtonBinder buttons;
     private readonly HashSet<object> uiLocks = new HashSet<object>();
     private readonly HashSet<object> gameplayLocks = new HashSet<object>();
 
@@ -51,6 +51,7 @@ public class PlayerInputRouter : MonoBehaviour
         Init();
         if (Local == null) Local = this;
         else if (Local != this) UnityEngine.Debug.LogWarning("[Input] More than one PlayerInputRouter; Local stays on the first.");
+        if (!TryGetComponent<ControllerVibration>(out _)) gameObject.AddComponent<ControllerVibration>();
     }
 
     // Lazy so readers can grab actions in their own Awake regardless of order.
@@ -62,10 +63,15 @@ public class PlayerInputRouter : MonoBehaviour
         InputSystem.settings.shortcutKeysConsumeInput = true;
 
         input = new PlayerInputs();
-        LoadBindingOverrides();
+        keys = new KeyBinder(input.asset);
+        buttons = new ButtonBinder(input.asset);
     }
 
-    private void OnEnable() => ApplyMode();
+    private void OnEnable()
+    {
+        ActiveDevice.Changed += ApplyCursor;
+        ApplyMode();
+    }
 
     private void Start()
     {
@@ -75,6 +81,7 @@ public class PlayerInputRouter : MonoBehaviour
 
     private void OnDisable()
     {
+        ActiveDevice.Changed -= ApplyCursor;
         if (input != null) input.Disable();
     }
 
@@ -82,6 +89,8 @@ public class PlayerInputRouter : MonoBehaviour
     {
         if (input != null)
         {
+            keys.Dispose();
+            buttons.Dispose();
             input.Disable();
             input.Dispose();
             input = null;
@@ -135,11 +144,20 @@ public class PlayerInputRouter : MonoBehaviour
         }
 
         input.Menu.Enable();
+        // Escape closes an open menu; only with none open does it pause
+        if (ui) input.Menu.Pause.Disable();
         if (DebugEnabled) input.Debug.Enable();
         else input.Debug.Disable();
 
-        Cursor.lockState = ui ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = ui;
+        ApplyCursor();
+    }
+
+    // Menus take a locked cursor as off the screen, so nothing under it stays lit while a controller is used.
+    private void ApplyCursor()
+    {
+        bool shown = InUI && !ActiveDevice.UsingController;
+        Cursor.lockState = shown ? CursorLockMode.None : CursorLockMode.Locked;
+        Cursor.visible = shown;
     }
 
     // Menu navigation reads (and rebinds with) this asset's UI map.
@@ -148,25 +166,5 @@ public class PlayerInputRouter : MonoBehaviour
         var module = FindFirstObjectByType<InputSystemUIInputModule>();
         if (module != null && module.actionsAsset != input.asset)
             module.actionsAsset = input.asset;
-    }
-
-    // ------------------------------------------------------------------ bindings
-
-    public void LoadBindingOverrides()
-    {
-        string json = PlayerPrefs.GetString(OverridesKey, "");
-        if (!string.IsNullOrEmpty(json)) Inputs.asset.LoadBindingOverridesFromJson(json);
-    }
-
-    public void SaveBindingOverrides()
-    {
-        PlayerPrefs.SetString(OverridesKey, Inputs.asset.SaveBindingOverridesAsJson());
-        PlayerPrefs.Save();
-    }
-
-    public void ResetBindingOverrides()
-    {
-        Inputs.asset.RemoveAllBindingOverrides();
-        PlayerPrefs.DeleteKey(OverridesKey);
     }
 }

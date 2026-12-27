@@ -18,19 +18,20 @@ namespace Combat.UI
             UIKit.Size(msg, flexWidth: 1f);
 
             var input = screen.Input;
-            string close = input != null ? input.Menu.Inventory.GetBindingDisplayString() : "Tab";
-            string back = input != null ? input.UI.Cancel.GetBindingDisplayString() : "Esc";
+            string close = Key(input != null ? input.Menu.Inventory : null, "Tab");
+            string back = Key(input != null ? input.UI.Cancel : null, "Escape");
 
             string store = Key(input != null ? input.UI.Store : null, "V");
-            string delete = "Hold " + Key(input != null ? input.UI.Delete : null, "X");
+            string delete = (GameSettings.PressInsteadOfHold.Value ? "" : "Hold ") + Key(input != null ? input.UI.Delete : null, "X");
             string compare = Key(input != null ? input.UI.Compare : null, "C");
             string tabs = Key(input != null ? input.UI.PrevTab : null, "Q") + " / " + Key(input != null ? input.UI.NextTab : null, "E");
-            if (screen.Tab == InventoryTab.Loadout)
+            if (ActiveDevice.UsingController) ControllerHints(root, screen, store, delete, compare);
+            else if (screen.Tab == InventoryTab.Loadout)
             {
                 Hint(root, s, "LMB", "Select slot / Equip");
                 Hint(root, s, "RMB", "Unequip");
                 Hint(root, s, "Drag", "Equip / Unequip");
-                Hint(root, s, store, "Store");
+                Hint(root, s, store, "Store / Unequip");
                 Hint(root, s, delete, "Scrap");
                 Hint(root, s, compare, "Compare");
             }
@@ -44,16 +45,29 @@ namespace Combat.UI
             }
             else if (screen.Tab == InventoryTab.Bench) Hint(root, s, "LMB", "Select");
             Hint(root, s, tabs, "Tabs");
-            Hint(root, s, string.IsNullOrEmpty(close) ? "Tab" : close, "Close");
-            if (!string.IsNullOrEmpty(back) && back != close) Hint(root, s, back, "Back");
+            Hint(root, s, close, "Close");
+            if (back != close) Hint(root, s, back, "Back");
         }
 
-        // First binding's display name (the keyboard one), or the fallback.
-        private static string Key(InputAction action, string fallback)
+        private static void ControllerHints(RectTransform root, InventoryScreen screen, string store, string delete, string compare)
         {
-            string k = action != null && action.bindings.Count > 0 ? action.GetBindingDisplayString(0) : "";
-            return string.IsNullOrEmpty(k) ? fallback : k;
+            var s = screen.Style;
+            string choose = screen.Input != null ? ButtonNames.Of(screen.Input.UI.Submit) : "A";
+            if (screen.Tab == InventoryTab.Character)
+            {
+                Hint(root, s, "Left / Right", "Change points");
+                Hint(root, s, choose, "Pin");
+                Hint(root, s, "Right stick", "Scroll");
+                return;
+            }
+            Hint(root, s, choose, screen.Tab == InventoryTab.Loadout ? "Equip" : "Select");
+            if (screen.Tab == InventoryTab.Bench) return;
+            Hint(root, s, store, screen.Tab == InventoryTab.Loadout ? "Store / Unequip" : "Move");
+            Hint(root, s, delete, "Scrap");
+            Hint(root, s, compare, "Compare");
         }
+
+        private static string Key(InputAction action, string fallback) => KeyNames.Of(action, fallback);
 
         private static void Hint(Transform parent, UIStyleSO s, string key, string action)
         {

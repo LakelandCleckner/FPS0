@@ -45,6 +45,20 @@ namespace Combat.Effects
             rend.SetPropertyBlock(block, 0);
         }
 
+        // How strongly a one-shot layer shows, 1 = as made.
+        public void SetStrength(float share)
+        {
+            if (life <= 0f) return;
+            Read();
+            var m = rend.sharedMaterial;
+            if (m == null) return;
+            Vector4 made = m.GetVector(ParticleColorId);
+            Vector4 color = block.HasVector(ParticleColorId) ? block.GetVector(ParticleColorId) : made;
+            color.w = made.w * share;
+            block.SetVector(ParticleColorId, color);
+            rend.SetPropertyBlock(block, 0);
+        }
+
         private void Read()
         {
             if (rend == null) rend = GetComponent<MeshRenderer>();

@@ -163,7 +163,7 @@ public static class KeywordSetup
         var k = ScriptableObject.CreateInstance<KeywordSO>();
         k.id = id;
         k.displayName = displayName;
-        k.color = new Color(color.r, color.g, color.b, 1f);
+        k.authoredColor = new Color(color.r, color.g, color.b, 1f);
         k.description = rule;
         AssetDatabase.CreateAsset(k, path);
         return k;

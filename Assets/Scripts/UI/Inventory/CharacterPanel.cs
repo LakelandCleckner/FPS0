@@ -39,6 +39,8 @@ namespace Combat.UI
             public int LastTenths = int.MinValue;
         }
 
+        // Respec, then every stat, for moving up and down
+        private readonly List<UITile> stops = new List<UITile>();
         private readonly List<StatRow> rows = new List<StatRow>();
         private readonly List<ActiveRow> active = new List<ActiveRow>();
         private readonly List<ModifierEntry> effects = new List<ModifierEntry>();
@@ -65,6 +67,7 @@ namespace Combat.UI
         protected override void Build(InventoryScreen screen, RectTransform root)
         {
             rows.Clear();
+            stops.Clear();
             active.Clear();
             activeRoot = null;
             healthText = null;
@@ -130,7 +133,19 @@ namespace Combat.UI
                     if (e != null && e.stat != null) StatLine(body, screen, e);
             }
 
+            LinkStops();
             WeaponEffects(body, screen);
+        }
+
+        private void LinkStops()
+        {
+            for (int i = 0; i < stops.Count; i++)
+                stops[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = i > 0 ? stops[i - 1] : null,
+                    selectOnDown = i < stops.Count - 1 ? stops[i + 1] : null
+                };
         }
 
         private void StatLine(Transform parent, InventoryScreen screen, StatSheetSO.Entry e)
@@ -168,8 +183,10 @@ namespace Combat.UI
             UIKit.Size(r.Delta, width: 60f);
             rows.Add(r);
 
-            var tile = row.gameObject.AddComponent<UITile>();
-            tile.navigation = new Navigation { mode = Navigation.Mode.None };   // a click must not leave it selected and kill hover; revisit with gamepad nav
+            var tile = row.gameObject.AddComponent<StatTile>();
+            stops.Add(tile);
+            if (attr != null && attrs.Xp != null)
+                tile.Stepped = by => { if (by > 0) attrs.TrySpend(attr, Step()); else attrs.TryRefund(attr, Step()); };
             tile.Setup(hit, null, null, hit.color, new Color(1f, 1f, 1f, 0.035f), Color.clear, s.accent);
             tile.HoverChanged += (_, on) => { if (screen.Tooltip != null) screen.Tooltip.Hover(screen, e, on); };
             tile.LeftClick += _ => { if (screen.Tooltip != null) screen.Tooltip.TogglePin(screen, e); };
@@ -186,7 +203,7 @@ namespace Combat.UI
             UIKit.Size(row, height: s.chipSize + 4f);
             pointsText = UIKit.Text(row, "Text", s, "", s.smallSize, s.text);
             UIKit.Size(pointsText, flexWidth: 1f);
-            MiniButton(row, screen, "Respec", attrs.Respec);
+            stops.Add(MiniButton(row, screen, "Respec", attrs.Respec));
             UpdatePoints(screen);
         }
 
@@ -209,7 +226,7 @@ namespace Combat.UI
             return k != null && k.shiftKey.isPressed ? 10 : 1;
         }
 
-        private static void MiniButton(Transform row, InventoryScreen screen, string label, System.Action onClick)
+        private static UITile MiniButton(Transform row, InventoryScreen screen, string label, System.Action onClick)
         {
             var s = screen.Style;
             var fill = UIKit.Box(row, "Button_" + label, s, s.tileEmpty, small: true);
@@ -221,6 +238,7 @@ namespace Combat.UI
             tile.navigation = new Navigation { mode = Navigation.Mode.None };
             tile.Setup(fill, border, null, fill.color, s.tileHover, border.color, s.accent);
             tile.LeftClick += _ => onClick();
+            return tile;
         }
 
         private static void UpdateStat(StatRow r, Combat.Stats.StatContainer c, UIStyleSO s)

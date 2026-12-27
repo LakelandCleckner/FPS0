@@ -64,6 +64,7 @@ namespace Combat.Weapons
 
         private void OnEnable()
         {
+            ColorSets.Watch(RefreshElement);
             if (loadout != null)
             {
                 loadout.OnWeaponEquipped += HandleWeaponEquipped;
@@ -84,6 +85,7 @@ namespace Combat.Weapons
 
         private void OnDisable()
         {
+            ColorSets.Unwatch(RefreshElement);
             if (loadout != null) loadout.OnWeaponEquipped -= HandleWeaponEquipped;
             Bind(null);
         }

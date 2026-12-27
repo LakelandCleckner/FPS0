@@ -48,7 +48,7 @@ namespace Combat.Weapons
             if (trigger.Pressed) fireBuffer = BufferWindow;
 
             // live: the trigger being down right now, which stops the frame it's released
-            bool wantsToFire = fireBuffer > 0f || (fireWhileHeld && trigger.Held);
+            bool wantsToFire = fireBuffer > 0f || ((fireWhileHeld || GameSettings.HoldToKeepFiring.Value) && trigger.Held);
 
             if (wantsToFire && cooldown <= 0f)
             {

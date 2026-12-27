@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using TMPro;
 
 namespace Combat.Core
@@ -26,7 +27,10 @@ namespace Combat.Core
         public string displayName = "Physical";
 
         [Tooltip("World colour for this type's pools, blasts and other effects.")]
-        public Color color = Color.white;
+        [FormerlySerializedAs("color")] public Color authoredColor = Color.white;
+
+        // The same in the player's color set
+        public Color color => ColorSets.Element(id, authoredColor);
 
         [Tooltip("UI icon: white fill and dark outline, tinted to the colour above.")]
         public UnityEngine.Sprite icon;
@@ -143,6 +147,14 @@ namespace Combat.Core
         // the normal gradient if a slot was left at default (incremental authoring).
         public VertexGradient GetGradient(bool isCrit, bool isDebuffed)
         {
+            // Other color sets: lighter for a normal hit, the full color for a critical one, darker while debuffed
+            if (!ColorSets.Normal && color != authoredColor)
+            {
+                var c = isCrit ? color : Color.Lerp(color, Color.white, 0.3f);
+                if (isDebuffed) c = Color.Lerp(c, Color.black, 0.2f);
+                c.a = 1f;
+                return Flat(c);
+            }
             if (isCrit && isDebuffed) return critDebuffedGradient;
             if (isCrit) return critGradient;
             if (isDebuffed) return debuffedGradient;

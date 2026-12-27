@@ -26,6 +26,11 @@ namespace Combat.UI
     [ExecuteAlways]
     public class InventoryScreen : MonoBehaviour
     {
+        // Menu size in percent past which the panels no longer fit side by side
+        private const float LargestSize = 110f;
+        // Pixels a second with the stick fully pushed
+        private const float StickScrollSpeed = 1400f;
+
         [Header("Look")]
         [SerializeField] private UIStyleSO style;
         [SerializeField] private StatSheetSO weaponStatSheet;
@@ -66,10 +71,7 @@ namespace Combat.UI
 
         [Header("Behaviour")]
         [SerializeField] private float messageTime = 2.5f;
-        [Tooltip("Seconds to hold scrap on an item.")]
-        [Min(0.1f)] [SerializeField] private float deleteHoldTime = 1f;
-        [Tooltip("Seconds to hold scrap on items of Long Hold From rarity and up.")]
-        [Min(0.1f)] [SerializeField] private float longDeleteHoldTime = 2f;
+        [Tooltip("Items of this rarity and up use the longer scrap hold time from the settings.")]
         [SerializeField] private Rarity longHoldFrom = Rarity.Legendary;
 
         [Header("Edit-mode preview")]
@@ -93,9 +95,16 @@ namespace Combat.UI
         private object holdItem;
         private float held;
         private bool waitRelease;
+        // Pressed once, with presses instead of holding; a second press before the time scraps it
+        private const float SecondPressSeconds = 3f;
+        private object pressedItem;
+        private float pressedUntil;
         private bool open, dirty = true, detailDirty, footerDirty, carriedDirty, headerDirty, building, previewBuilt, subscribed;
         private float slotHoverClearAt = -1f;
         private float messageUntil;
+        // Where the focus last was, so losing a tile moves on to the one next to it
+        private Vector3 focusAt;
+        private bool hadFocus;
 
         // The scene's screen in play mode.
         public static InventoryScreen Active { get; private set; }
@@ -151,13 +160,16 @@ namespace Combat.UI
 
         private void Awake()
         {
-            if (Application.isPlaying && content != null) content.SetActive(false);
+            if (!Application.isPlaying) return;
+            if (content != null) content.SetActive(false);
+            if (TryGetComponent(out CanvasScaler scaler)) MenuScale.Follow(scaler, LargestSize);
         }
 
         private void Start()
         {
             if (!Application.isPlaying) return;
             Active = this;
+            ActiveDevice.Changed += DeviceChanged;
             input = PlayerInputRouter.Local;
             if (loadout == null && input != null) loadout = input.GetComponentInParent<PlayerLoadout>();
             if (loadout == null) loadout = FindFirstObjectByType<PlayerLoadout>();
@@ -166,6 +178,7 @@ namespace Combat.UI
             PlayerHealth = PlayerStats != null ? PlayerStats.GetComponent<CombatantHealth>() : null;
             PlayerAttributes = PlayerStats != null ? PlayerStats.GetComponentInChildren<PlayerAttributes>(true) : null;
             Subscribe(true);
+            WatchLook(true);
         }
 
         private void OnDisable()
@@ -181,8 +194,26 @@ namespace Combat.UI
 
         private void OnDestroy()
         {
+            ActiveDevice.Changed -= DeviceChanged;
             if (Active == this) Active = null;
+            WatchLook(false);
         }
+
+        // Tiles stay between refreshes, so new colors, text sizes and dots need everything built again.
+        private void WatchLook(bool on)
+        {
+            GameSettings.TextSize.Changed -= LookChanged;
+            GameSettings.RarityDots.Changed -= LookChanged;
+            GameSettings.SolidMenuBackground.Changed -= MarkDirty;
+            ColorSets.Unwatch(LookChanged);
+            if (!on) return;
+            GameSettings.TextSize.Changed += LookChanged;
+            GameSettings.RarityDots.Changed += LookChanged;
+            GameSettings.SolidMenuBackground.Changed += MarkDirty;
+            ColorSets.Watch(LookChanged);
+        }
+
+        private void LookChanged() => dirty = FullRebuild = true;
 
         private void Subscribe(bool on)
         {
@@ -223,6 +254,8 @@ namespace Combat.UI
         private void HandleArmorSlot(ArmorSlotSO slot, ArmorInstance a, ArmorInstance b) => MarkDirty();
         private void HandleLock(bool locked) => MarkDirty();
         private void MarkDirty() => dirty = true;
+        // The footer names keys or buttons
+        private void DeviceChanged() => footerDirty = true;
 
         private void Update()
         {
@@ -231,7 +264,8 @@ namespace Combat.UI
             if (input == null) input = PlayerInputRouter.Local;
             var bar = Tab == InventoryTab.Bench ? benchFilterBar : filterBar;
             bool typing = open && bar != null && bar.SearchFocused;
-            if (input != null)
+            // The pause menu has the keys while it is open
+            if (input != null && !GamePause.Paused)
             {
                 // While typing in search, keys go to the text; Cancel just leaves the field.
                 if (typing)
@@ -275,6 +309,7 @@ namespace Combat.UI
         private void LateUpdate()
         {
             if (!Application.isPlaying || !open) return;
+            bool rebuilt = dirty || detailDirty || carriedDirty;
             if (dirty) RebuildAll();
             else
             {
@@ -285,6 +320,10 @@ namespace Combat.UI
             }
             carriedDirty = false;
             if (Tab == InventoryTab.Character && characterPanel != null) characterPanel.Tick(this);
+            if (GamePause.Paused) return;
+            ScrollWithStick();
+            // New tiles have no place until they are laid out, at the end of this frame
+            if (!rebuilt) KeepFocus();
         }
 
         public void SetOpen(bool value)
@@ -299,6 +338,7 @@ namespace Combat.UI
                 Hovered = Shown = null;
                 HoveredSlot = null;
                 slotHoverClearAt = -1f;
+                hadFocus = false;
                 RebuildAll();
             }
             else
@@ -318,7 +358,7 @@ namespace Combat.UI
             }
         }
 
-        // Tab cycling, compare, and the first focus for keyboard and gamepad navigation.
+        // Tab cycling and compare.
         private void MenuKeys()
         {
             // At the bench the tab keys switch between its own two tabs.
@@ -330,13 +370,57 @@ namespace Combat.UI
             else if (input.UI.PrevTab.WasPressedThisFrame()) SetTab(Cycle(-1));
             else if (input.UI.NextTab.WasPressedThisFrame()) SetTab(Cycle(1));
             if (input.UI.Compare.WasPressedThisFrame()) ToggleCompare();
+        }
 
+        // The keyboard gets a focus with its first move key; a controller always has one.
+        private void KeepFocus()
+        {
             var es = EventSystem.current;
-            if (es == null || !input.UI.Navigate.WasPerformedThisFrame()) return;
+            if (es == null || input == null) return;
+            bool controller = ActiveDevice.UsingController;
+            var card = ConfirmCard();
             var current = es.currentSelectedGameObject;
-            if (current != null && current.activeInHierarchy) return;
-            var first = FirstFocus();
-            if (first != null) es.SetSelectedGameObject(first.gameObject);
+            if (current != null && current.activeInHierarchy && (card == null || !controller || current.transform.IsChildOf(card)))
+            {
+                focusAt = current.transform.position;
+                hadFocus = true;
+                return;
+            }
+            if (!controller && !input.UI.Navigate.WasPerformedThisFrame()) return;
+
+            // The first button of a confirm card is Cancel
+            var next = card != null ? card.GetComponentInChildren<UITile>() : controller && hadFocus ? NearestFocus() : FirstFocus();
+            if (next != null) es.SetSelectedGameObject(next.gameObject);
+        }
+
+        // The card asking to confirm a scrap or an upgrade, while one is up.
+        private Transform ConfirmCard()
+        {
+            if (PendingScrap == null && !PendingUpgrade.HasValue && !PendingRarity.HasValue) return null;
+            var tab = OpenTab;
+            if (tab == null) return null;
+            foreach (var c in tab.GetComponentsInChildren<Canvas>())
+                if (c.name == UIDialog.CardName) return c.transform;
+            return null;
+        }
+
+        // The right stick scrolls what the focus can't reach: the item's details, or the other columns of the Character tab.
+        private void ScrollWithStick()
+        {
+            float push = ActiveDevice.UsingController ? ControllerSticks.Scroll : 0f;
+            if (push == 0f) return;
+            Component panel = Tab == InventoryTab.Loadout ? detailPanel : Tab == InventoryTab.Vault ? vaultDetailPanel : Tab == InventoryTab.Bench ? upgradePanel : (Component)characterPanel;
+            if (panel == null) return;
+            var focus = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            foreach (var scroll in panel.GetComponentsInChildren<ScrollRect>())
+            {
+                if (scroll.content == null || scroll.viewport == null) continue;
+                if (Tab == InventoryTab.Character && focus != null && focus.transform.IsChildOf(scroll.transform)) continue;
+                float hidden = Mathf.Max(0f, scroll.content.rect.height - scroll.viewport.rect.height);
+                var at = scroll.content.anchoredPosition;
+                at.y = Mathf.Clamp(at.y - push * StickScrollSpeed * Time.unscaledDeltaTime, 0f, hidden);
+                scroll.content.anchoredPosition = at;
+            }
         }
 
         private InventoryTab Cycle(int step)
@@ -346,11 +430,32 @@ namespace Combat.UI
             return (InventoryTab)(((int)Tab + step + n) % n);
         }
 
-        // Where keyboard focus starts: the selected slot card, else the first tile on the open tab.
+        private GameObject OpenTab => Tab == InventoryTab.Loadout ? loadoutTab : Tab == InventoryTab.Vault ? vaultTab : Tab == InventoryTab.Bench ? benchTab : characterTab;
+
+        private UITile NearestFocus()
+        {
+            var tab = OpenTab;
+            if (tab == null) return null;
+            UITile nearest = null;
+            float best = float.MaxValue;
+            foreach (var t in tab.GetComponentsInChildren<UITile>())
+            {
+                if (!t.IsInteractable() || t.navigation.mode == Navigation.Mode.None) continue;
+                float away = (t.transform.position - focusAt).sqrMagnitude;
+                if (away >= best) continue;
+                best = away;
+                nearest = t;
+            }
+            return nearest;
+        }
+
+        // Where the focus starts: the selected slot card, the first stat, or the first tile on the open tab.
         private UITile FirstFocus()
         {
-            var tab = Tab == InventoryTab.Loadout ? loadoutTab : Tab == InventoryTab.Vault ? vaultTab : Tab == InventoryTab.Bench ? benchTab : characterTab;
+            var tab = OpenTab;
             if (tab == null) return null;
+            // Respec comes before the stats and doesn't ask first
+            if (Tab == InventoryTab.Character) return tab.GetComponentInChildren<StatTile>();
             UITile first = null;
             foreach (var t in tab.GetComponentsInChildren<UITile>())
             {
@@ -363,7 +468,7 @@ namespace Combat.UI
 
         // ------------------------------------------------------------------ store and scrap
 
-        // Store moves the target between carried and vault; holding Delete scraps it.
+        // Store moves the target between carried and vault, or unequips it; holding Delete scraps it.
         private void ItemKeys()
         {
             var item = ActionTarget;
@@ -371,6 +476,7 @@ namespace Combat.UI
             {
                 if (view.IsCarried(item)) MoveToVault(item);
                 else if (view.IsVaulted(item)) MoveToCarried(item);
+                else if (SlotOf(item) is SlotRef slot) Unequip(slot);
             }
 
             if (input.UI.Delete.WasPressedThisFrame() && item != null && !CanDelete(item) && IsEquipped(item))
@@ -384,32 +490,51 @@ namespace Combat.UI
                 return;
             }
 
+            if (GameSettings.PressInsteadOfHold.Value) { PressToScrap(item); return; }
             if (item == null || !CanDelete(item) || !input.UI.Delete.IsPressed()) { ResetHold(); return; }
             if (holdItem != item) { holdItem = item; held = 0f; }
             held += Time.unscaledDeltaTime;
             if (held >= HoldTime(item)) Delete(item);
         }
 
+        private void PressToScrap(object item)
+        {
+            if (pressedItem != null && (pressedItem != item || Time.unscaledTime >= pressedUntil)) ResetHold();
+            if (item == null || !CanDelete(item) || !input.UI.Delete.WasPressedThisFrame()) return;
+            if (pressedItem == item) { Delete(item); return; }
+            pressedItem = item;
+            pressedUntil = Time.unscaledTime + SecondPressSeconds;
+            Say("Press " + KeyNames.Of(input.UI.Delete, "X") + " again to scrap " + ItemText.Name(item) + ".");
+        }
+
         private void ResetHold()
         {
-            holdItem = null;
+            holdItem = pressedItem = null;
             held = 0f;
         }
 
         private float HoldTime(object item)
         {
             var r = ItemText.RarityOf(item);
-            return r.HasValue && r.Value >= longHoldFrom ? longDeleteHoldTime : deleteHoldTime;
+            return r.HasValue && r.Value >= longHoldFrom ? GameSettings.ScrapHoldTimeBest.Value : GameSettings.ScrapHoldTime.Value;
         }
 
-        // 0..1 for the item being held, else 0.
+        // 0..1 for the item being held, 1 once pressed, else 0.
         public float DeleteProgress(object item)
-            => item != null && item == holdItem ? Mathf.Clamp01(held / HoldTime(item)) : 0f;
+            => item != null && item == pressedItem ? 1f : item != null && item == holdItem ? Mathf.Clamp01(held / HoldTime(item)) : 0f;
 
         public bool CanDelete(object item) => IsLive && (view.IsCarried(item) || view.IsVaulted(item));
 
         public bool IsEquipped(object item)
             => item is WeaponInstance w ? System.Array.IndexOf(view.Weapons, w) >= 0 : item is ArmorInstance a && view.Armor.Contains(a);
+
+        // The slot an equipped item is in, else null.
+        private SlotRef? SlotOf(object item)
+        {
+            int at = item is WeaponInstance w ? System.Array.IndexOf(view.Weapons, w) : item is ArmorInstance a ? view.Armor.IndexOf(a) : -1;
+            if (at < 0) return null;
+            return new SlotRef(item is WeaponInstance ? SlotKind.Weapon : SlotKind.Armor, at);
+        }
 
         public void MoveToVault(object item)
         {
@@ -704,6 +829,7 @@ namespace Combat.UI
         {
             if (Tab == tab) return;
             Tab = tab;
+            hadFocus = false;
             PendingScrap = null;
             PendingUpgrade = null;
             PendingRarity = null;
