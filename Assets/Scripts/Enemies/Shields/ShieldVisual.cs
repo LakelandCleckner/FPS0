@@ -211,7 +211,7 @@ namespace Combat.Enemies
                     float k = Mathf.Clamp01(t / RiseTime);
                     s = Mathf.LerpUnclamped(0.6f, 1f, EaseOutBack(k));
                     // Stutters on as it forms
-                    SetShown(t >= RiseFlicker || Random.value > 0.45f);
+                    SetShown(t >= RiseFlicker || Random.value > 0.45f * FlashAmount.Share);
                     if (k >= 1f) { state = State.Up; SetShown(true); }
                     break;
 
@@ -223,7 +223,7 @@ namespace Combat.Enemies
                 case State.Popping:
                     float p = Mathf.Clamp01(t / PopTime);
                     s = Mathf.Lerp(1f, 1.3f, p);
-                    SetShown(Random.value > 0.5f);
+                    SetShown(Random.value > 0.5f * FlashAmount.Share);
                     if (p >= 1f) { Hide(); return; }
                     break;
             }
@@ -231,7 +231,7 @@ namespace Combat.Enemies
             if (info != null)
             {
                 info.KeepPartSize(shell.transform.lossyScale);
-                info.SetFlash(Mathf.Clamp01(pulse / 0.04f));
+                info.SetFlash(Mathf.Clamp01(pulse / 0.04f) * FlashAmount.Share);
             }
         }
 
@@ -241,7 +241,8 @@ namespace Combat.Enemies
             float below = def.flickerBelow;
             float fill = shield != null ? shield.Fill : 1f;
             float now = Time.time;
-            if (below <= 0f || fill >= below)
+            float flashes = FlashAmount.Share;
+            if (below <= 0f || fill >= below || flashes <= 0f)
             {
                 if (!shown) SetShown(true);
                 return;
@@ -254,7 +255,7 @@ namespace Combat.Enemies
             if (now < nextFlicker) return;
             float severity = 1f - fill / below;
             offUntil = now + Random.Range(0.03f, 0.07f + 0.05f * severity);
-            nextFlicker = offUntil + Random.Range(0.05f, Mathf.Lerp(0.9f, 0.15f, severity));
+            nextFlicker = offUntil + Random.Range(0.05f, Mathf.Lerp(0.9f, 0.15f, severity)) / flashes;
             SetShown(false);
         }
 

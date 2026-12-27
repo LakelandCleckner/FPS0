@@ -69,7 +69,7 @@ namespace Combat.Effects
             t.localScale = inst.BaseScale * scale;
 
             inst.gameObject.SetActive(true);
-            inst.Restart();
+            inst.Restart(lifetime > 0f ? FlashAmount.OfBlast : 1f);
 
             inst.ReleaseAt = lifetime > 0f ? Time.time + lifetime : 0f;
             if (lifetime > 0f && !inst.Timed) { inst.Timed = true; timed.Add(inst); }

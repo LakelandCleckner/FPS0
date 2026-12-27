@@ -12,7 +12,7 @@ namespace Combat.UI
 
         public static void Play(RectTransform target, UIStyleSO style, Color color, float duration = 0.45f)
         {
-            if (target == null || style == null || !Application.isPlaying) return;
+            if (target == null || style == null || !Application.isPlaying || !GameSettings.MenuAnimations.Value) return;
             var img = UIKit.Box(target, "Flash", style, color);
             UIKit.Stretch(img.rectTransform);
             UIKit.Ignore(img);

@@ -47,7 +47,7 @@ public class CameraBump : MonoBehaviour
 
     private void OnDamaged(Transform attacker, Vector3 from, float amount)
     {
-        if (cameraTransform == null) return;
+        if (cameraTransform == null || GameSettings.CameraKick.Value <= 0f) return;
 
         Vector3 to = from - cameraTransform.position; to.y = 0f;
         if (to.sqrMagnitude < 0.0001f) return;
@@ -56,7 +56,7 @@ public class CameraBump : MonoBehaviour
         Vector3 right = cameraTransform.right; right.y = 0f; right.Normalize();
         Vector3 fwd = cameraTransform.forward; fwd.y = 0f; fwd.Normalize();
 
-        float scale = Mathf.Lerp(minKick, 1f, fullKickDamage > 0f ? Mathf.Clamp01(amount / fullKickDamage) : 1f);
+        float scale = Mathf.Lerp(minKick, 1f, fullKickDamage > 0f ? Mathf.Clamp01(amount / fullKickDamage) : 1f) * GameSettings.CameraKick.Value / 100f;
         // Hit from the right rolls the view left; hit from the front tips it up.
         kick = new Vector2(-Vector3.Dot(to, fwd) * pitchDegrees, Vector3.Dot(to, right) * rollDegrees) * scale;
         kickTime = Time.time;

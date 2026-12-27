@@ -158,12 +158,13 @@ namespace Combat.UI
                 r.Group.alpha = Mathf.Min(fadeIn, fade);
             }
 
+            bool slides = GameSettings.MenuAnimations.Value;
             for (int i = 0; i < rows.Count; i++)
             {
                 var r = rows[i];
                 float target = i * (rowHeight + spacing);
-                r.Y = Mathf.Lerp(r.Y, target, 1f - Mathf.Exp(-18f * dt));
-                Place(r, slideIn > 0f ? 1f - Mathf.Clamp01(r.Age / slideIn) : 0f, false);
+                r.Y = slides ? Mathf.Lerp(r.Y, target, 1f - Mathf.Exp(-18f * dt)) : target;
+                Place(r, slides && slideIn > 0f ? 1f - Mathf.Clamp01(r.Age / slideIn) : 0f, false);
             }
         }
 
