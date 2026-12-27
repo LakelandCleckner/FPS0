@@ -65,7 +65,7 @@ namespace Combat.UI
             UIKit.Stretch(placeholder.rectTransform);
             var text = UIKit.Text(area, "Text", s, "", TextSize, s.text, align);
             text.enableAutoSizing = false;
-            text.fontSize = TextSize;
+            text.fontSize = text.fontSizeMax;
             text.overflowMode = TextOverflowModes.Overflow;
             UIKit.Stretch(text.rectTransform);
 

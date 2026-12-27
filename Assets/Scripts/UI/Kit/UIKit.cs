@@ -17,6 +17,9 @@ namespace Combat.UI
 
         public static bool Transient;
 
+        private const int DotSize = 6;
+        private const float DotStep = 9f;
+
         public static RectTransform Node(Transform parent, string name)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -101,11 +104,26 @@ namespace Combat.UI
                 Gradient(wash, new Color(c.r, c.g, c.b, k), new Color(c.r, c.g, c.b, 0f), horizontal);
             }
 
+            if (!horizontal && GameSettings.RarityDots.Value) RarityDots(target, style, rarity.Value, c);
             if (style.rarityBandHeight <= 0f) return;
             var band = Solid(target, "RarityBand", rarity.Value == Rarity.Common ? new Color(c.r, c.g, c.b, 0.35f) : c);
             float inset = style.EdgeInset;
             Anchor(band.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(inset, -style.rarityBandHeight), new Vector2(-inset, 0f));
             Ignore(band);
+        }
+
+        // One dot for Common up to five for Mythic, under the band.
+        private static void RarityDots(RectTransform target, UIStyleSO style, Rarity rarity, Color color)
+        {
+            for (int i = 0; i <= (int)rarity; i++)
+            {
+                var dot = Solid(target, "RarityDot", color);
+                dot.sprite = style.FillSprite(DotSize);
+                float left = style.EdgeInset + i * DotStep;
+                float top = style.rarityBandHeight + 3f;
+                Anchor(dot.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(left, -top - DotSize), new Vector2(left + DotSize, -top));
+                Ignore(dot);
+            }
         }
 
         // Keeps a decoration out of its parent's layout group.
@@ -163,6 +181,7 @@ namespace Combat.UI
             if (style.inlineIcons != null) t.spriteAsset = style.inlineIcons;
             else if (value != null && value.Contains("<sprite")) value = NoSprites.Replace(value, "");   // no inline icons yet
             t.text = value ?? "";
+            size *= MenuText.Scale(parent);
             t.fontSize = size;
             t.color = color;
             t.alignment = align;

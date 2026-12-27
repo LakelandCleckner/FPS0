@@ -190,7 +190,7 @@ namespace Combat.UI
             var middle = Small(control, "Value", "", s.text, () => Step(1));
             UIKit.Stretch(middle, 46f, 0f, 46f);
             shown = middle.GetComponentInChildren<TMP_Text>();
-            shown.fontSizeMax = MenuParts.TextSize;
+            shown.fontSizeMax = MenuParts.TextSize * MenuText.Scale(transform);
             UIKit.Anchor(Small(control, "Previous", "<", s.accent, () => Step(-1)), Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(46f, 0f));
             UIKit.Anchor(Small(control, "Next", ">", s.accent, () => Step(1)), new Vector2(1f, 0f), Vector2.one, new Vector2(-46f, 0f), Vector2.zero);
         }

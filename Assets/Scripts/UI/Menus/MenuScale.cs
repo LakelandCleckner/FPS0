@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Combat.UI
 {
-    // Makes a menu's canvas follow the player's menu size.
+    // Makes a menu's canvas follow the player's menu size, and its text the text size.
     public class MenuScale : MonoBehaviour
     {
         private CanvasScaler scaler;
@@ -20,6 +20,7 @@ namespace Combat.UI
             scale.normalResolution = scaler.referenceResolution;
             scale.largest = largest;
             scale.Show();
+            MenuText.Follow(scaler.gameObject);
         }
 
         private void Update()

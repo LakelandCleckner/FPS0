@@ -22,7 +22,7 @@ namespace Combat.UI
             string back = Key(input != null ? input.UI.Cancel : null, "Escape");
 
             string store = Key(input != null ? input.UI.Store : null, "V");
-            string delete = "Hold " + Key(input != null ? input.UI.Delete : null, "X");
+            string delete = (GameSettings.PressInsteadOfHold.Value ? "" : "Hold ") + Key(input != null ? input.UI.Delete : null, "X");
             string compare = Key(input != null ? input.UI.Compare : null, "C");
             string tabs = Key(input != null ? input.UI.PrevTab : null, "Q") + " / " + Key(input != null ? input.UI.NextTab : null, "E");
             if (ActiveDevice.UsingController) ControllerHints(root, screen, store, delete, compare);

@@ -29,6 +29,7 @@ namespace Combat.UI
         private readonly List<UITile> rows = new List<UITile>();
         private PlayerInputRouter input;
         private RectTransform root;
+        private Image backdrop;
         private RectTransform list;
         private TMP_Text note;
         private TMP_Text hints;
@@ -63,6 +64,7 @@ namespace Combat.UI
             FillHints();
             ActiveDevice.Changed += FillHints;
             Fill(newest);
+            backdrop.color = style.backdrop;
 
             root.gameObject.SetActive(true);
             IsOpen = true;
@@ -132,7 +134,7 @@ namespace Combat.UI
             gameObject.AddComponent<GraphicRaycaster>();
 
             root = UIKit.Stretch(UIKit.Node(transform, "Picker"));
-            var backdrop = UIKit.Solid(root, "Backdrop", style.backdrop);
+            backdrop = UIKit.Solid(root, "Backdrop", style.backdrop);
             backdrop.raycastTarget = true;
             UIKit.Stretch(backdrop.rectTransform);
 

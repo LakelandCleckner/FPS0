@@ -95,6 +95,10 @@ namespace Combat.UI
         private object holdItem;
         private float held;
         private bool waitRelease;
+        // Pressed once, with presses instead of holding; a second press before the time scraps it
+        private const float SecondPressSeconds = 3f;
+        private object pressedItem;
+        private float pressedUntil;
         private bool open, dirty = true, detailDirty, footerDirty, carriedDirty, headerDirty, building, previewBuilt, subscribed;
         private float slotHoverClearAt = -1f;
         private float messageUntil;
@@ -174,6 +178,7 @@ namespace Combat.UI
             PlayerHealth = PlayerStats != null ? PlayerStats.GetComponent<CombatantHealth>() : null;
             PlayerAttributes = PlayerStats != null ? PlayerStats.GetComponentInChildren<PlayerAttributes>(true) : null;
             Subscribe(true);
+            WatchLook(true);
         }
 
         private void OnDisable()
@@ -191,7 +196,24 @@ namespace Combat.UI
         {
             ActiveDevice.Changed -= DeviceChanged;
             if (Active == this) Active = null;
+            WatchLook(false);
         }
+
+        // Tiles stay between refreshes, so new colors, text sizes and dots need everything built again.
+        private void WatchLook(bool on)
+        {
+            GameSettings.TextSize.Changed -= LookChanged;
+            GameSettings.RarityDots.Changed -= LookChanged;
+            GameSettings.SolidMenuBackground.Changed -= MarkDirty;
+            ColorSets.Unwatch(LookChanged);
+            if (!on) return;
+            GameSettings.TextSize.Changed += LookChanged;
+            GameSettings.RarityDots.Changed += LookChanged;
+            GameSettings.SolidMenuBackground.Changed += MarkDirty;
+            ColorSets.Watch(LookChanged);
+        }
+
+        private void LookChanged() => dirty = FullRebuild = true;
 
         private void Subscribe(bool on)
         {
@@ -468,15 +490,26 @@ namespace Combat.UI
                 return;
             }
 
+            if (GameSettings.PressInsteadOfHold.Value) { PressToScrap(item); return; }
             if (item == null || !CanDelete(item) || !input.UI.Delete.IsPressed()) { ResetHold(); return; }
             if (holdItem != item) { holdItem = item; held = 0f; }
             held += Time.unscaledDeltaTime;
             if (held >= HoldTime(item)) Delete(item);
         }
 
+        private void PressToScrap(object item)
+        {
+            if (pressedItem != null && (pressedItem != item || Time.unscaledTime >= pressedUntil)) ResetHold();
+            if (item == null || !CanDelete(item) || !input.UI.Delete.WasPressedThisFrame()) return;
+            if (pressedItem == item) { Delete(item); return; }
+            pressedItem = item;
+            pressedUntil = Time.unscaledTime + SecondPressSeconds;
+            Say("Press " + KeyNames.Of(input.UI.Delete, "X") + " again to scrap " + ItemText.Name(item) + ".");
+        }
+
         private void ResetHold()
         {
-            holdItem = null;
+            holdItem = pressedItem = null;
             held = 0f;
         }
 
@@ -486,9 +519,9 @@ namespace Combat.UI
             return r.HasValue && r.Value >= longHoldFrom ? GameSettings.ScrapHoldTimeBest.Value : GameSettings.ScrapHoldTime.Value;
         }
 
-        // 0..1 for the item being held, else 0.
+        // 0..1 for the item being held, 1 once pressed, else 0.
         public float DeleteProgress(object item)
-            => item != null && item == holdItem ? Mathf.Clamp01(held / HoldTime(item)) : 0f;
+            => item != null && item == pressedItem ? 1f : item != null && item == holdItem ? Mathf.Clamp01(held / HoldTime(item)) : 0f;
 
         public bool CanDelete(object item) => IsLive && (view.IsCarried(item) || view.IsVaulted(item));
 

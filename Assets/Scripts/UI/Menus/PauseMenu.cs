@@ -161,6 +161,7 @@ namespace Combat.UI
             settings.Open(root, style, input, () =>
             {
                 page.gameObject.SetActive(true);
+                ColorShade();
                 shade.enabled = true;
                 MenuParts.Focus(from);
             });
@@ -208,8 +209,7 @@ namespace Combat.UI
             shade = UIKit.Solid(root, "Shade", Color.white);
             shade.raycastTarget = true;
             UIKit.Stretch(shade.rectTransform);
-            var dark = s.backdrop;
-            UIKit.Gradient(shade, new Color(dark.r, dark.g, dark.b, 0.95f), new Color(dark.r, dark.g, dark.b, 0.72f), horizontal: true);
+            ColorShade();
 
             var body = UIKit.Stretch(UIKit.Node(root, "Page"));
             page = body.gameObject.AddComponent<CanvasGroup>();
@@ -239,6 +239,13 @@ namespace Combat.UI
             if (!IsOpen || hints == null) return;
             MenuParts.Clear(hints);
             MenuParts.Hint(hints, style, KeyNames.Of(input.UI.Cancel, "Escape"), "Resume");
+        }
+
+        private void ColorShade()
+        {
+            var dark = style.backdrop;
+            bool solid = GameSettings.SolidMenuBackground.Value;
+            UIKit.Gradient(shade, new Color(dark.r, dark.g, dark.b, solid ? 1f : 0.95f), new Color(dark.r, dark.g, dark.b, solid ? 1f : 0.72f), horizontal: true);
         }
 
         private void Button(Transform parent, string label, string note, Action<UITile> onClick)
