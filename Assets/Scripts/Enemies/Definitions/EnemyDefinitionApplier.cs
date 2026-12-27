@@ -94,6 +94,8 @@ namespace Combat.Enemies
             }
         }
         public IReadOnlyList<EnemyModifierSO> Layers => layers;
+        // The body, without a shield or status effects
+        public IReadOnlyList<Renderer> Body => renderers;
 
         // Element from the last Element layer; null when none.
         public DamageTypeSO Element

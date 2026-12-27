@@ -35,6 +35,24 @@ namespace Combat.UI
             public float Strength;
         }
 
+        // Red is the ring's own color
+        private Color Shown
+        {
+            get
+            {
+                var c = color;
+                switch (GameSettings.DamageRingColor.Value)
+                {
+                    case GameSettings.DamageRingColorChoice.Orange: c = new Color(1f, 0.55f, 0.1f); break;
+                    case GameSettings.DamageRingColorChoice.Yellow: c = new Color(1f, 0.9f, 0.25f); break;
+                    case GameSettings.DamageRingColorChoice.Cyan: c = new Color(0.3f, 0.9f, 1f); break;
+                    case GameSettings.DamageRingColorChoice.White: c = Color.white; break;
+                }
+                c.a = color.a;
+                return c;
+            }
+        }
+
         private readonly List<Arc> active = new List<Arc>();
         private readonly Stack<Arc> pool = new Stack<Arc>();
         private Sprite ringSprite;
@@ -97,7 +115,7 @@ namespace Combat.UI
 
                 Place(arc);
                 float fade = age <= holdTime ? 1f : 1f - (age - holdTime) / Mathf.Max(0.01f, fadeTime);
-                var c = color;
+                var c = Shown;
                 c.a *= arc.Strength * fade;
                 arc.Image.color = c;
             }
@@ -133,7 +151,7 @@ namespace Combat.UI
             img.fillMethod = Image.FillMethod.Radial360;
             img.fillOrigin = (int)Image.Origin360.Top;
             img.fillClockwise = true;
-            img.color = color;
+            img.color = Shown;
 
             return new Arc { Image = img };
         }

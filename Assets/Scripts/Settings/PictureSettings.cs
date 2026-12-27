@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// Puts brightness, contrast, color strength and the screen effects on the picture, over whatever the scene's own volume does. Menus aren't affected.
+// Puts brightness, contrast, color strength, the screen effects and the world color filter on the picture, over whatever the scene's own volume does. Menus aren't affected.
 public static class PictureSettings
 {
     // Above every volume in the scenes
@@ -15,11 +15,13 @@ public static class PictureSettings
     private static Bloom glow;
     private static Vignette corners;
     private static MotionBlur blur;
+    private static ChannelMixer filter;
     // The game's own look, which 100% stands for
     private static float glowNormal, cornersNormal;
 
     private static GameSetting[] Settings => new GameSetting[] { GameSettings.Brightness, GameSettings.Contrast, GameSettings.ColorStrength,
-        GameSettings.Glow, GameSettings.DarkCorners, GameSettings.MotionBlur };
+        GameSettings.Glow, GameSettings.DarkCorners, GameSettings.MotionBlur,
+        GameSettings.WorldFilter, GameSettings.WorldFilterStrength };
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Begin()
@@ -30,6 +32,7 @@ public static class PictureSettings
         glow = profile.Add<Bloom>();
         corners = profile.Add<Vignette>();
         blur = profile.Add<MotionBlur>();
+        filter = profile.Add<ChannelMixer>();
         ReadNormal();
         var holder = new GameObject("Picture Settings");
         Object.DontDestroyOnLoad(holder);
@@ -61,6 +64,7 @@ public static class PictureSettings
         Scale(glow.intensity, glowNormal, GameSettings.Glow);
         Scale(corners.intensity, cornersNormal, GameSettings.DarkCorners);
         blur.intensity.Override(GameSettings.MotionBlur.Value / 100f);
+        WorldColorFilter.Show(filter);
         volume.enabled = Settings.Any(s => !s.IsDefault);
     }
 
