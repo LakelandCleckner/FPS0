@@ -107,7 +107,7 @@ namespace Combat.Weapons
             // noticeable than the single stray shot the same bug caused on auto.
             if (trigger.Pressed) fireBuffer = BufferWindow;
 
-            bool wantsBurst = fireBuffer > 0f || (repeatWhileHeld && trigger.Held);
+            bool wantsBurst = fireBuffer > 0f || ((repeatWhileHeld || GameSettings.HoldToKeepFiring.Value) && trigger.Held);
 
             if (wantsBurst && cooldown <= 0f)
             {
