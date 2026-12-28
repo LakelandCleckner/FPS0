@@ -1,10 +1,10 @@
 using Combat.Perks;
+using UnityEngine;
 
 // The Interface tab.
 public static partial class GameSettings
 {
     public enum CrosshairShape { Cross, Dot, Circle, Off }
-    public enum CrosshairColorChoice { White, Green, Cyan, Yellow, Red, Pink }
     public enum DamageNumberChoice { All, CriticalOnly, Off }
     public enum EnemyHealthBarChoice { AimedAtOrHurt, HurtOnly, Off }
     public enum FrameRateCounterKind { Off, Simple, Detailed }
@@ -47,8 +47,16 @@ public static partial class GameSettings
     public static readonly NumberSetting CrosshairSize = new NumberSetting("interface.crosshair_size", SettingsTab.Interface, "Crosshair",
         "Crosshair size", 100f, 25f, 300f, 5f, " %", "");
 
-    public static readonly ChoiceSetting<CrosshairColorChoice> CrosshairColor = new ChoiceSetting<CrosshairColorChoice>("interface.crosshair_color", SettingsTab.Interface, "Crosshair",
-        "Crosshair color", CrosshairColorChoice.White, new[] { "White", "Green", "Cyan", "Yellow", "Red", "Pink" }, "");
+    public static readonly ColorSetting CrosshairColor = new ColorSetting("interface.crosshair_color", SettingsTab.Interface, "Crosshair",
+        "Crosshair color", "White", new[]
+        {
+            ("White", Color.white),
+            ("Green", new Color(0.42f, 1f, 0.49f)),
+            ("Cyan", new Color(0.42f, 0.91f, 1f)),
+            ("Yellow", new Color(1f, 0.91f, 0.36f)),
+            ("Red", new Color(1f, 0.35f, 0.3f)),
+            ("Pink", new Color(1f, 0.56f, 0.85f))
+        }, "");
 
     public static readonly NumberSetting CrosshairOpacity = new NumberSetting("interface.crosshair_opacity", SettingsTab.Interface, "Crosshair",
         "Crosshair opacity", 100f, 10f, 100f, 5f, " %", "");

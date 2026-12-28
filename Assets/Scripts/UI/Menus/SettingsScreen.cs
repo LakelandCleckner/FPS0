@@ -42,6 +42,8 @@ namespace Combat.UI
         private RectTransform rowsArea, help, hints;
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly KeyListener listener = new KeyListener();
+        private readonly ColorPicker picker = new ColorPicker();
+        private readonly ChoiceList choices = new ChoiceList();
         private readonly List<SettingRow> rows = new List<SettingRow>();
         private readonly List<UITile> tabTiles = new List<UITile>();
         private readonly List<TMP_Text> tabTexts = new List<TMP_Text>();
@@ -103,6 +105,8 @@ namespace Combat.UI
             if (tryingDisplay) DisplaySettings.Show();
             tryingDisplay = false;
             listener.Close();
+            choices.Close();
+            picker.Close();
             dialog.Close();
             MenuParts.ClearFocus();
             rows.Clear();
@@ -124,6 +128,8 @@ namespace Combat.UI
             if (tryingDisplay) CountDownDisplay();
             if (!IsOpen) return;
             if (listener.IsOpen) { listener.Tick(); return; }
+            if (picker.IsOpen) { picker.Tick(input); return; }
+            if (choices.IsOpen) { choices.Tick(input); return; }
             // A text field may end its own typing before this runs, so the last frame counts too
             bool typing = Typing;
             bool keysTaken = typing || wasTyping;
@@ -306,6 +312,7 @@ namespace Combat.UI
                 var row = SettingRow.Make(list, style, s);
                 row.HoverChanged += (t, on) => { if (on) Pick((SettingRow)t); };
                 row.KeyPicked += (r, slot) => listener.Open(root, page, r, slot);
+                row.ListAsked += OpenChoices;
                 rows.Add(row);
             }
             if (rows.Count == 0)
@@ -316,6 +323,14 @@ namespace Combat.UI
             LayoutRebuilder.ForceRebuildLayoutImmediate(list);
             if (rows.Count > 0) Pick(rows[0]);
             else Clear(help);
+        }
+
+        // A color setting's list ends with the way to the color picker.
+        private void OpenChoices(SettingRow row)
+        {
+            Action pickColor = null;
+            if (row.Setting is ColorSetting) pickColor = () => picker.Open(rowsArea, page, style, row, () => ShowHelp(row.Setting));
+            choices.Open(root, style, row, pickColor);
         }
 
         private bool Shows(GameSetting s, bool all)
@@ -340,7 +355,7 @@ namespace Combat.UI
             Link(backTile, up: last, left: apply != null ? apply : reset);
         }
 
-        private static void Link(Selectable s, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
+        internal static void Link(Selectable s, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
             => s.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = up, selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
         private void Pick(SettingRow row)
@@ -377,6 +392,7 @@ namespace Combat.UI
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
             if (s is ButtonSetting button) ButtonHelp(button);
+            if (s is ColorSetting) ColorHelp();
             if (CrosshairLook.InPreview(s)) CrosshairLook.Preview(help, PreviewHeight);
             if (ColorSets.Uses(s)) ColorPreview.Show(help, style, ColorSets.IsCustomColor(s));
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
@@ -411,6 +427,12 @@ namespace Combat.UI
             var others = button.AlsoUsed();
             if (others.Count > 0)
                 UIKit.Text(help, "Clash", style, $"{button.ShownLabel} is also used for: {string.Join(", ", others)}.", MenuParts.TextSize, style.negative, wrap: true);
+        }
+
+        private void ColorHelp()
+        {
+            UIKit.Text(help, "HowTo", style, $"The list has the named colors. {ChoiceList.OtherColor} at its end is for any other one.",
+                       MenuParts.TextSize, style.textMuted, wrap: true);
         }
 
         private void KeyChanged()

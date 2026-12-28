@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace Combat.UI
 {
-    // One setting on the settings screen: name, control and reset. Left and right change it, Enter switches it.
+    // One setting on the settings screen: name, control and reset. Left and right move a slider; Enter turns a switch or opens what the setting is picked with.
     public class SettingRow : UITile, ISubmitHandler
     {
         private const float Height = 56f;
@@ -19,12 +19,11 @@ namespace Combat.UI
         private const float ResetWidth = 84f;
         private const float FieldWidth = 128f;
         private const float KnobWidth = 14f;
-        // Holding left or right speeds a number up: steps this close together count as held
-        private const float HeldGap = 0.2f;
-        private const int SlowSteps = 8;
-        private const int FastStep = 5;
+        internal const float SwatchSize = 24f;
+        private const float TrackWidth = 54f;
+        private const float TrackHeight = 26f;
 
-        private static readonly Color Dark = new Color(0.043f, 0.043f, 0.047f, 1f);
+        internal static readonly Color Dark = new Color(0.043f, 0.043f, 0.047f, 1f);
 
         private UIStyleSO style;
         private GameObject reset;
@@ -35,15 +34,25 @@ namespace Combat.UI
         private readonly UITile[] boxes = new UITile[KeySetting.Slots];
         private readonly TMP_Text[] boxTexts = new TMP_Text[KeySetting.Slots];
         private int slot, listening = -1;
-        private int heldSteps;
-        private float steppedAt;
+        private readonly HeldSteps steps = new HeldSteps();
+        // Choices: the box the list opens from, and the color of a color setting
+        private UITile box;
+        private Image swatch;
+        // Switches
+        private Image track;
         private bool lit;
 
         // A box of a key or button setting was picked to be changed.
         public event Action<SettingRow, int> KeyPicked;
+        // The list of a choice was asked for.
+        public event Action<SettingRow> ListAsked;
 
         public GameSetting Setting { get; private set; }
         public bool Typing => field != null && field.isFocused;
+
+        // Where the list of a choice opens, and whether it is open.
+        public RectTransform ListBox => (RectTransform)box.transform;
+        public bool ListOpen { set => box.SetSelected(value); }
 
         // The box waiting for a key or button, or -1.
         public int Listening
@@ -105,7 +114,14 @@ namespace Combat.UI
         public new void OnSubmit(BaseEventData e)
         {
             if (Setting is KeySetting || Setting is ButtonSetting) KeyPicked?.Invoke(this, slot);
-            else if (!(Setting is NumberSetting)) Step(1);
+            else if (Setting is SwitchSetting) Switch();
+            else if (Setting is IChoiceSetting) ListAsked?.Invoke(this);
+        }
+
+        private void Switch()
+        {
+            var w = (SwitchSetting)Setting;
+            w.Value = !w.ShownValue;
         }
 
         public void EndTyping()
@@ -117,18 +133,9 @@ namespace Combat.UI
         {
             switch (Setting)
             {
-                case NumberSetting n: n.Value = n.Stepped(by * StepSize()); break;
-                case SwitchSetting w: w.Value = !w.ShownValue; break;
+                case NumberSetting n: n.Value = n.Stepped(by * steps.Next()); break;
                 case KeySetting _: slot = by < 0 ? 0 : 1; ShowSlot(); break;
-                case IChoiceSetting c: c.Index = (c.Index + by + c.Labels.Count) % c.Labels.Count; break;
             }
-        }
-
-        private int StepSize()
-        {
-            heldSteps = Time.unscaledTime - steppedAt < HeldGap ? heldSteps + 1 : 0;
-            steppedAt = Time.unscaledTime;
-            return heldSteps > SlowSteps ? FastStep : 1;
         }
 
         // Takes "1.5", "1,5" and "1.5 s"; anything else puts the old number back.
@@ -153,9 +160,10 @@ namespace Combat.UI
             if (Setting is NumberSetting) Number(control);
             else if (Setting is KeySetting) Boxes(control, KeySetting.Slots);
             else if (Setting is ButtonSetting) Boxes(control, 1);
+            else if (Setting is SwitchSetting) Toggle(control);
             else Pick(control);
 
-            var undo = Small(transform, "Reset", "Reset", s.accent, () => Setting.Reset());
+            var undo = Small(transform, "Reset", "Reset", s.accent, () => Setting.Reset(), out _);
             UIKit.Anchor(undo, new Vector2(1f, 0f), Vector2.one, new Vector2(-ResetWidth + 6f, 6f), new Vector2(-6f, -6f));
             reset = undo.gameObject;
         }
@@ -181,18 +189,61 @@ namespace Combat.UI
             field.onEndEdit.AddListener(Typed);
         }
 
+        // Shows the choice; the list to pick from opens over the screen.
         private void Pick(RectTransform control)
         {
             var s = style;
-            var back = UIKit.Solid(control, "Back", Dark);
-            UIKit.Stretch(back.rectTransform);
-            // A click on the value itself moves on to the next one
-            var middle = Small(control, "Value", "", s.text, () => Step(1));
-            UIKit.Stretch(middle, 46f, 0f, 46f);
-            shown = middle.GetComponentInChildren<TMP_Text>();
+            var fill = UIKit.Box(control, "Value", s, Dark, small: true);
+            var border = UIKit.Outline(fill.rectTransform, s, s.textFaint, small: true);
+            UIKit.Stretch(fill.rectTransform);
+            box = fill.gameObject.AddComponent<UITile>();
+            box.Setup(fill, border, null, Dark, s.tileHover, s.textFaint, s.accent);
+            box.navigation = new Navigation { mode = Navigation.Mode.None };
+            box.LeftClick += _ => ListAsked?.Invoke(this);
+
+            float left = 14f;
+            if (Setting is ColorSetting)
+            {
+                swatch = Swatch(fill.transform, s, left);
+                left += SwatchSize + 12f;
+            }
+            shown = UIKit.Text(fill.transform, "Text", s, "", MenuParts.TextSize, s.text);
+            UIKit.Stretch(shown.rectTransform, left, 0f, 40f);
+
+            // Two short lines make the arrow that points down
+            var arrow = UIKit.Node(fill.transform, "Arrow");
+            UIKit.Anchor(arrow, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-21f, 0f), new Vector2(-21f, 0f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var line = UIKit.Solid(arrow, "Line", s.accent).rectTransform;
+                line.sizeDelta = new Vector2(10f, 2f);
+                line.anchoredPosition = new Vector2(side * 3f, 0f);
+                line.localRotation = Quaternion.Euler(0f, 0f, side * 45f);
+            }
+        }
+
+        private void Toggle(RectTransform control)
+        {
+            var s = style;
+            Small(control, "Switch", "", s.text, Switch, out shown);
             shown.fontSizeMax = MenuParts.TextSize * MenuText.Scale(transform);
-            UIKit.Anchor(Small(control, "Previous", "<", s.accent, () => Step(-1)), Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(46f, 0f));
-            UIKit.Anchor(Small(control, "Next", ">", s.accent, () => Step(1)), new Vector2(1f, 0f), Vector2.one, new Vector2(-46f, 0f), Vector2.zero);
+            shown.alignment = TextAlignmentOptions.MidlineLeft;
+            var hit = (RectTransform)shown.transform.parent;
+            UIKit.Stretch(hit);
+            UIKit.Stretch(shown.rectTransform, TrackWidth + 16f);
+            track = UIKit.Solid(hit, "Track", s.textFaint);
+            UIKit.Anchor(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, -TrackHeight * 0.5f), new Vector2(TrackWidth, TrackHeight * 0.5f));
+            knob = UIKit.Solid(track.transform, "Knob", s.text).rectTransform;
+        }
+
+        // A color with an edge around it, at the left of a box.
+        internal static Image Swatch(Transform parent, UIStyleSO s, float left)
+        {
+            var edge = UIKit.Solid(parent, "Swatch", s.textFaint);
+            UIKit.Anchor(edge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(left, -SwatchSize * 0.5f), new Vector2(left + SwatchSize, SwatchSize * 0.5f));
+            var color = UIKit.Solid(edge.transform, "Color", Color.white);
+            UIKit.Stretch(color.rectTransform, 1f, 1f, 1f, 1f);
+            return color;
         }
 
         private void Boxes(RectTransform control, int count)
@@ -248,10 +299,10 @@ namespace Combat.UI
         }
 
         // Mouse only; the row itself takes the keys.
-        private RectTransform Small(Transform parent, string name, string label, Color color, Action onClick)
+        private RectTransform Small(Transform parent, string name, string label, Color color, Action onClick, out TMP_Text text)
         {
             var fill = UIKit.Solid(parent, name, Color.clear);
-            var text = UIKit.Text(fill.transform, "Text", style, label, MenuParts.SmallSize, color, TextAlignmentOptions.Center);
+            text = UIKit.Text(fill.transform, "Text", style, label, MenuParts.SmallSize, color, TextAlignmentOptions.Center);
             UIKit.Stretch(text.rectTransform);
             var tile = fill.gameObject.AddComponent<UITile>();
             tile.Setup(fill, null, null, Color.clear, new Color(1f, 1f, 1f, 0.06f), Color.clear, color);
@@ -265,6 +316,18 @@ namespace Combat.UI
             reset.SetActive(!Setting.IsDefault);
             nameText.color = Setting.IsApplied ? style.text : style.accent;
             if (shown != null) shown.text = Setting.ShownLabel;
+            if (Setting is ColorSetting color)
+            {
+                swatch.transform.parent.gameObject.SetActive(color.ShownValue != ColorSetting.Off);
+                swatch.color = color.ShownColor;
+            }
+            if (Setting is SwitchSetting toggle)
+            {
+                bool on = toggle.ShownValue;
+                track.color = on ? style.accent : style.textFaint;
+                float left = on ? TrackWidth - TrackHeight + 3f : 3f, size = TrackHeight - 6f;
+                UIKit.Anchor(knob, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(left, -size * 0.5f), new Vector2(left + size, size * 0.5f));
+            }
             if (Setting is KeySetting key) RefreshKeys(key);
             if (Setting is ButtonSetting button) RefreshButton(button);
             if (!(Setting is NumberSetting n)) return;

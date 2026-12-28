@@ -109,6 +109,7 @@ public class SettingsLabWindow : EditorWindow
                     if (EditorGUI.EndChangeCheck()) toggle.Value = on;
                     break;
                 }
+                case ColorSetting color: ColorRow(color); break;
                 case IChoiceSetting choice:
                 {
                     EditorGUI.BeginChangeCheck();
@@ -148,6 +149,30 @@ public class SettingsLabWindow : EditorWindow
         float typed = EditorGUILayout.DelayedFloatField(s.ShownValue, GUILayout.Width(60));
         if (EditorGUI.EndChangeCheck()) s.Value = typed;
         GUILayout.Label(s.Unit.Trim(), GUILayout.Width(24));
+    }
+
+    // A named color, a hex value or the color picker. Text that isn't a color changes nothing.
+    private static void ColorRow(ColorSetting s)
+    {
+        EditorGUI.BeginChangeCheck();
+        int index = EditorGUILayout.Popup(s.Index, s.Labels.ToArray());
+        if (EditorGUI.EndChangeCheck())
+        {
+            s.Index = index;
+            GUI.FocusControl(null);
+        }
+
+        EditorGUI.BeginChangeCheck();
+        string typed = EditorGUILayout.DelayedTextField(s.ShownValue == ColorSetting.Off ? "" : ColorSetting.HexOf(s.ShownColor), GUILayout.Width(70));
+        if (EditorGUI.EndChangeCheck() && ColorSetting.TryHex(typed, out string hex)) ColorSets.Pick(s, hex);
+
+        EditorGUI.BeginChangeCheck();
+        var picked = EditorGUILayout.ColorField(GUIContent.none, s.ShownColor, true, false, false, GUILayout.Width(60));
+        if (EditorGUI.EndChangeCheck())
+        {
+            ColorSets.Pick(s, ColorSetting.HexOf(picked));
+            GUI.FocusControl(null);
+        }
     }
 
     // ------------------------------------------------------------------ checks
