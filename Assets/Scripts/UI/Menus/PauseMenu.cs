@@ -180,21 +180,12 @@ namespace Combat.UI
 
         private void AskQuit(UITile from)
         {
-            if (!GameSettings.AskBeforeQuitting.Value) { Quit(); return; }
+            if (!GameSettings.AskBeforeQuitting.Value) { MenuParts.QuitGame(); return; }
             var run = RunManager.Active;
             bool inRun = run != null && run.InRun;
             dialog.Show(root, page, style, "Quit the game?",
                 inRun ? "This run ends and can't be continued. You keep the items and Gold you picked up." : "Your progress is saved.",
-                "Quit", style.negative, Quit, from);
-        }
-
-        private static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
+                "Quit", style.negative, MenuParts.QuitGame, from);
         }
 
         // ------------------------------------------------------------------ building
@@ -249,34 +240,7 @@ namespace Combat.UI
         }
 
         private void Button(Transform parent, string label, string note, Action<UITile> onClick)
-        {
-            var s = style;
-            // White, so the tile can colour it; the gradient fades it out to the right
-            var fill = UIKit.Solid(parent, "Button_" + label, Color.white);
-            UIKit.Gradient(fill, Color.white, new Color(1f, 1f, 1f, 0f), horizontal: true);
-            UIKit.VStack(fill, 0f, UIKit.Pad(22f, 22f, 12f, 12f));
-
-            var text = UIKit.Text(fill.transform, "Label", s, label, MenuParts.ButtonSize, s.textMuted, role: TextRole.Title);
-            if (note != null) UIKit.Text(fill.transform, "Note", s, note, MenuParts.SmallSize, s.textMuted);
-
-            var mark = UIKit.Solid(fill.transform, "Mark", s.accent);
-            UIKit.Anchor(mark.rectTransform, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(3f, 0f));
-            UIKit.Ignore(mark);
-
-            var a = s.accent;
-            var tile = fill.gameObject.AddComponent<UITile>();
-            tile.Setup(fill, null, mark, Color.clear, new Color(a.r, a.g, a.b, 0.18f), a, a);
-            tile.navigation = new Navigation { mode = Navigation.Mode.Vertical };
-            tile.HoverChanged += (t, on) =>
-            {
-                t.SetSelected(on);
-                text.color = on ? s.text : s.textMuted;
-                // The pointer takes the focus along, so only one button is ever lit
-                if (on) MenuParts.Focus(t);
-            };
-            tile.LeftClick += onClick;
-            buttons.Add(tile);
-        }
+            => buttons.Add(MenuParts.ListButton(parent, style, label, note, onClick));
 
         private void Summary(Transform parent, RunManager run)
         {

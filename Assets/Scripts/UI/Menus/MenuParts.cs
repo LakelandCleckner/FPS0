@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -36,6 +37,45 @@ namespace Combat.UI
             var line = UIKit.Solid(row, "Line", s.divider);
             UIKit.Anchor(line.rectTransform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 1f));
             UIKit.Ignore(line);
+        }
+
+        // Large text button for a menu's main list, with an optional note under it. Lights up under the pointer or the focus.
+        public static UITile ListButton(Transform parent, UIStyleSO s, string label, string note, Action<UITile> onClick)
+        {
+            // White, so the tile can color it; the gradient fades it out to the right
+            var fill = UIKit.Solid(parent, "Button_" + label, Color.white);
+            UIKit.Gradient(fill, Color.white, new Color(1f, 1f, 1f, 0f), horizontal: true);
+            UIKit.VStack(fill, 0f, UIKit.Pad(22f, 22f, 12f, 12f));
+
+            var text = UIKit.Text(fill.transform, "Label", s, label, ButtonSize, s.textMuted, role: TextRole.Title);
+            if (note != null) UIKit.Text(fill.transform, "Note", s, note, SmallSize, s.textMuted);
+
+            var mark = UIKit.Solid(fill.transform, "Mark", s.accent);
+            UIKit.Anchor(mark.rectTransform, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(3f, 0f));
+            UIKit.Ignore(mark);
+
+            var a = s.accent;
+            var tile = fill.gameObject.AddComponent<UITile>();
+            tile.Setup(fill, null, mark, Color.clear, new Color(a.r, a.g, a.b, 0.18f), a, a);
+            tile.navigation = new Navigation { mode = Navigation.Mode.Vertical };
+            tile.HoverChanged += (t, on) =>
+            {
+                t.SetSelected(on);
+                text.color = on ? s.text : s.textMuted;
+                // The pointer takes the focus along, so only one button is ever lit
+                if (on) Focus(t);
+            };
+            tile.LeftClick += onClick;
+            return tile;
+        }
+
+        public static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         // Framed button; strong = the accent one.
