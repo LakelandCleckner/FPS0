@@ -28,6 +28,8 @@ namespace Combat.Runs
         public float Progress { get; private set; }
         public int Deaths { get; private set; }
         public int Kills { get; private set; }
+        // Seconds the death penalties took off the timer.
+        public float TimeLostToDeaths { get; private set; }
         // The player ended the last run from the pause menu.
         public bool GaveUp { get; private set; }
         // Best tier cleared this session; the next one up is unlocked.
@@ -120,6 +122,7 @@ namespace Combat.Runs
             Progress = 0f;
             Deaths = 0;
             Kills = 0;
+            TimeLostToDeaths = 0f;
             GaveUp = false;
             chosen = PickSpace();
             var prepare = chosen.Prepare(this);
@@ -223,7 +226,7 @@ namespace Combat.Runs
             Ended?.Invoke(this);
         }
 
-        // The player's own choice: a failed run, without the wait to read why.
+        // The player's own choice: a failed run, without the results screen.
         public void GiveUp()
         {
             if (!InRun) return;
@@ -236,7 +239,10 @@ namespace Combat.Runs
         {
             if (!InRun || settings == null) return;
             Deaths++;
-            TimeLeft -= Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            float penalty = Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            // The last penalty can be longer than what was left
+            TimeLostToDeaths += Mathf.Min(penalty, TimeLeft);
+            TimeLeft -= penalty;
             Died?.Invoke(this);
             if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
         }
