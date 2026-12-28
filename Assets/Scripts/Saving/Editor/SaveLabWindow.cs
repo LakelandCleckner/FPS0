@@ -173,7 +173,7 @@ namespace Combat.Saving.EditorTools
                         bool exists = SaveFiles.Exists(copyTarget);
                         if (!exists || EditorUtility.DisplayDialog("Copy save", $"Slot {copyTarget} has a save. Replace it with slot {selected}?", "Replace", "Cancel"))
                         {
-                            if (SaveFiles.Copy(selected, copyTarget)) Debug.Log($"[SaveLab] Slot {selected} copied to slot {copyTarget}.");
+                            if (SaveFiles.Copy(selected, copyTarget, info.data != null ? info.data.name : "")) Debug.Log($"[SaveLab] Slot {selected} copied to slot {copyTarget}.");
                             cache.Clear();
                         }
                     }

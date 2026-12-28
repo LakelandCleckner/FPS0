@@ -45,6 +45,7 @@ namespace Combat.Saving
         private bool ready;
         private bool dirty;
         private float dueAt;
+        private double playSeconds;
         // Autosave still being written, and what it holds
         private Task<bool> writing;
         private SaveData writingData;
@@ -93,8 +94,10 @@ namespace Combat.Saving
             {
                 current = data;
                 loadedFromFile = true;
+                playSeconds = data.playSeconds;
                 ApplyItems(data);
             }
+            else current.name = SaveFiles.TakeNewName(Slot);
         }
 
         private void Start()
@@ -103,8 +106,10 @@ namespace Combat.Saving
             if (loadedFromFile) ApplyProgress(current);
             Subscribe(true);
             ready = true;
-            // A new profile is written on its first autosave.
-            if (!loadedFromFile) MarkDirty();
+            // A new profile is written on the first frame, once everything in the scene has started
+            if (loadedFromFile || Blocked) return;
+            dirty = true;
+            dueAt = Time.unscaledTime;
         }
 
         private void OnDestroy()
@@ -116,6 +121,8 @@ namespace Combat.Saving
 
         private void Update()
         {
+            // Stands still while the game is paused
+            if (!SceneLoader.Busy) playSeconds += Time.deltaTime;
             if (writing != null)
             {
                 if (!writing.IsCompleted) return;
@@ -202,6 +209,7 @@ namespace Combat.Saving
         {
             var d = current.ShallowCopy();
             d.version = SaveData.CurrentVersion;
+            d.playSeconds = playSeconds;
 
             if (xp != null && xp.Player != null)
                 d.player = new PlayerData

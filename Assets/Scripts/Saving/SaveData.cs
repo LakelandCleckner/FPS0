@@ -15,6 +15,10 @@ namespace Combat.Saving
         public string slot = "";
         [UnityEngine.Tooltip("UTC, round-trip format.")]
         public string savedAt = "";
+        [UnityEngine.Tooltip("The profile's name. Empty = Profile and the slot's number.")]
+        public string name = "";
+        [UnityEngine.Tooltip("Seconds played, without pauses and loading.")]
+        public double playSeconds;
 
         public PlayerData player = new PlayerData();
         public List<AttributeData> attributes = new List<AttributeData>();

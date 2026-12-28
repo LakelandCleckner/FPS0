@@ -22,6 +22,9 @@ namespace Combat.Saving
         // The latest background write; everything else that touches the files waits for it first.
         private static Task<bool> writing;
         private static bool oldSavesKept;
+        // Name for a profile that has no save yet, until its first save
+        private static int newSlot;
+        private static string newName;
 
         public static string Folder => Path.Combine(Application.persistentDataPath, "Saves");
         public static string DeletedFolder => Path.Combine(Folder, "Deleted");
@@ -240,12 +243,55 @@ namespace Combat.Saving
             return int.TryParse(name.Substring(Prefix.Length, end - Prefix.Length), out int slot) ? slot : 0;
         }
 
-        // Saves a slot under another number. The slot it replaces, if any, goes to the Deleted folder.
-        public static bool Copy(int from, int to)
+        // ------------------------------------------------------------------ profiles
+
+        // Makes the slot active with a name for its first save. Writing an empty save here would skip the starting kit.
+        public static void StartNew(int slot, string name)
         {
-            if (from == to || Read(from, out var data, out _) != ReadResult.Loaded || !Delete(to)) return false;
+            ActiveSlot = slot;
+            newSlot = slot;
+            newName = name;
+        }
+
+        // The name given to a new profile; empty if it has none.
+        public static string TakeNewName(int slot)
+        {
+            string name = slot == newSlot ? newName : null;
+            newSlot = 0;
+            newName = null;
+            return name ?? "";
+        }
+
+        // Leaves the time it was last played as it was.
+        public static bool Rename(int slot, string name)
+        {
+            KeepOldSaves();
+            if (!CanChange(slot, out var data)) return false;
+            data.name = name;
+            data.slot = slot.ToString();
+            return Write(slot, data);
+        }
+
+        // Saves a slot under another number, with its own name. The slot it replaces, if any, goes to the Deleted folder.
+        public static bool Copy(int from, int to, string name)
+        {
+            if (from == to || !CanRead(from, out var data) || !Delete(to)) return false;
+            data.name = name;
             data.slot = to.ToString();
             return Write(to, data);
+        }
+
+        private static bool CanRead(int slot, out SaveData data)
+            => Usable(slot, Read(slot, out data, out string problem), problem);
+
+        private static bool CanChange(int slot, out SaveData data)
+            => Usable(slot, ReadToSave(slot, out data, out string problem), problem);
+
+        private static bool Usable(int slot, ReadResult result, string problem)
+        {
+            if (result == ReadResult.Loaded) return true;
+            Debug.LogError($"[Save] Slot {slot} can't be changed: {problem ?? "there is no save."}");
+            return false;
         }
 
         // Moves the slot's save to the Deleted folder, or its backup if that is all there is. False (and logged) on failure.
@@ -294,6 +340,8 @@ namespace Combat.Saving
         private static void ResetState()
         {
             oldSavesKept = false;
+            newSlot = 0;
+            newName = null;
         }
     }
 }
