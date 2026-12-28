@@ -32,12 +32,13 @@ namespace Combat.Runs
             Launch(run != null ? run.HighestCleared + 1 : 1);
         }
 
-        public static bool Launch(int tier)
+        // cut = black at once instead of fading out.
+        public static bool Launch(int tier, bool cut = false)
         {
             var run = RunManager.Active;
             if (run != null && !run.IsUnlocked(tier)) { Debug.LogWarning($"[RunStone] Tier {tier} is locked."); return false; }
             RunLaunch.Request(tier);
-            if (SceneLoader.Travel(RunLaunch.DungeonScene)) return true;
+            if (SceneLoader.Travel(RunLaunch.DungeonScene, cut)) return true;
             RunLaunch.Clear();
             return false;
         }
