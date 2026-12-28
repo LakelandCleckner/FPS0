@@ -8,7 +8,7 @@ using Combat.Runs;
 
 namespace Combat.UI
 {
-    // The pause menu: stops the game, sums up the run, and leads to settings, giving up and quitting. Made once and kept across scene loads.
+    // The pause menu: stops the game, sums up the run, and leads to settings, giving up, the main menu and quitting. Made once and kept across scene loads.
     public class PauseMenu : MonoBehaviour
     {
         private const string PrefabPath = "Menus/PauseMenu";
@@ -178,6 +178,24 @@ namespace Combat.UI
                 "Give up", style.negative, giveUp, from);
         }
 
+        private void AskLeave(UITile from)
+        {
+            var run = RunManager.Active;
+            if (run == null || !run.InRun) { Leave(); return; }
+            dialog.Show(root, page, style, "Leave for the main menu?", "This run ends and counts as failed. You keep the items and Gold you picked up.",
+                "Leave", style.negative, Leave, from);
+        }
+
+        private void Leave()
+        {
+            var run = RunManager.Active;
+            Close();
+            // First, so the end of the run can't send the player to the Hub instead. The loader saves after the run has ended.
+            if (!SceneLoader.Travel(RunLaunch.MainMenuScene, cut: true) || run == null) return;
+            if (run.InRun) run.GiveUp();
+            else run.ExitRun();
+        }
+
         private void AskQuit(UITile from)
         {
             if (!GameSettings.AskBeforeQuitting.Value) { MenuParts.QuitGame(); return; }
@@ -215,6 +233,7 @@ namespace Combat.UI
             Button(column, "Resume", null, _ => Close());
             Button(column, "Settings", null, OpenSettings);
             if (run != null && run.InRun) Button(column, "Give up run", run.Launched ? "Back to the Hub. You keep what you picked up." : "You keep what you picked up.", AskGiveUp);
+            Button(column, "Main menu", null, AskLeave);
             Button(column, "Quit game", null, AskQuit);
 
             if (inRun) Summary(body, run);
