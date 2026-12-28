@@ -26,6 +26,8 @@ namespace Combat.Runs
         private readonly List<ItemDrop> left = new List<ItemDrop>();
 
         public RunChest Chest => chest;
+        // Clear XP paid for the current or last run, with the player's XP bonus in it.
+        public ClearXpParts PaidXp { get; private set; }
 
         // Chest drops still on the floor.
         public int DropsLeft
@@ -46,26 +48,31 @@ namespace Combat.Runs
 
         private void OnEnable()
         {
+            run.Started += HandleStarted;
             run.Cleared += HandleCleared;
             run.Ended += HandleEnded;
         }
 
         private void OnDisable()
         {
+            run.Started -= HandleStarted;
             run.Cleared -= HandleCleared;
             run.Ended -= HandleEnded;
         }
 
-        public float ClearXp(int tier, int deaths)
-            => run.Settings != null && xp != null ? run.Settings.ClearXp(xp.Settings, tier, deaths) : 0f;
+        private void HandleStarted(RunManager r) => PaidXp = default;
 
         public int ChestDrops(int deaths) => run.Settings != null ? run.Settings.ChestDrops(deaths) : 0;
 
         private void HandleCleared(RunManager r)
         {
-            float amount = ClearXp(r.RunTier, r.Deaths);
-            if (amount > 0f) xp.AddXp(amount);
-            Debug.Log($"[RunRewards] Clear XP {amount:0} (before bonus stats), {ChestDrops(r.Deaths)} chest drops.");
+            var clear = r.Settings != null && xp != null ? r.Settings.ClearXp(xp.Settings, r.RunTier, r.Deaths, r.NewBest) : default;
+            if (clear.Total > 0f)
+            {
+                PaidXp = clear.Times(xp.Bonus(xp.Settings.player));
+                xp.AddXp(clear.Total);
+            }
+            Debug.Log($"[RunRewards] Clear XP {clear.Total:0} (before bonus stats; {clear.NewBest:0} for a new highest tier), {ChestDrops(r.Deaths)} chest drops.");
 
             var space = r.Space;
             if (space == null || !space.TryGetRewardSpot(exitInset, chestGap, out var parent, out var chestAt, out var exitAt))

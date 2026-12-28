@@ -28,10 +28,14 @@ namespace Combat.Runs
         public float Progress { get; private set; }
         public int Deaths { get; private set; }
         public int Kills { get; private set; }
+        // Seconds the death penalties took off the timer.
+        public float TimeLostToDeaths { get; private set; }
         // The player ended the last run from the pause menu.
         public bool GaveUp { get; private set; }
         // Best tier cleared this session; the next one up is unlocked.
         public int HighestCleared { get; private set; }
+        // The current or last run cleared a tier that had never been cleared.
+        public bool NewBest { get; private set; }
 
         // Started from a hub launch; its end returns to the hub.
         public bool Launched { get; private set; }
@@ -120,7 +124,9 @@ namespace Combat.Runs
             Progress = 0f;
             Deaths = 0;
             Kills = 0;
+            TimeLostToDeaths = 0f;
             GaveUp = false;
+            NewBest = false;
             chosen = PickSpace();
             var prepare = chosen.Prepare(this);
             if (prepare == null) Begin();
@@ -201,6 +207,7 @@ namespace Combat.Runs
             if (!InRun) return;
             Current = State.Cleared;
             AwaitingExit = true;
+            NewBest = RunTier > HighestCleared;
             HighestCleared = Mathf.Max(HighestCleared, RunTier);
             Debug.Log($"[RunManager] Tier {RunTier} cleared with {TimeLeft:0}s left, {Deaths} deaths.");
             Cleared?.Invoke(this);
@@ -223,7 +230,7 @@ namespace Combat.Runs
             Ended?.Invoke(this);
         }
 
-        // The player's own choice: a failed run, without the wait to read why.
+        // The player's own choice: a failed run, without the results screen.
         public void GiveUp()
         {
             if (!InRun) return;
@@ -236,7 +243,10 @@ namespace Combat.Runs
         {
             if (!InRun || settings == null) return;
             Deaths++;
-            TimeLeft -= Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            float penalty = Current == State.Boss ? settings.bossDeathPenalty : settings.deathPenalty;
+            // The last penalty can be longer than what was left
+            TimeLostToDeaths += Mathf.Min(penalty, TimeLeft);
+            TimeLeft -= penalty;
             Died?.Invoke(this);
             if (TimeLeft <= 0f) { TimeLeft = 0f; FailRun(); }
         }

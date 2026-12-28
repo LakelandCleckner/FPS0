@@ -2,19 +2,36 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Combat.UI;
 
 namespace Combat.Loading
 {
-    // Black cover over everything, with a progress bar and a line saying what is loading. Built in code by SceneLoader.
+    // Dark cover over everything, with a progress bar and a line saying what is loading, in the look of the menus. Made by SceneLoader.
     public class LoadingScreen : MonoBehaviour
     {
-        private const float BarWidth = 640f;
-        private const float BarHeight = 6f;
+        private const string PrefabPath = "Menus/LoadingScreen";
+        // Along the bottom, on the same side margin as the menus
+        private const float Side = 120f;
+        private const float Bottom = 90f;
+        private const float BarHeight = 4f;
+
+        [Tooltip("Plain black and white without one.")]
+        [SerializeField] private UIStyleSO style;
 
         private CanvasGroup cover;
         private GameObject panel;
         private RectTransform fill;
         private TextMeshProUGUI label;
+
+        public static LoadingScreen Create(Transform parent)
+        {
+            var prefab = Resources.Load<LoadingScreen>(PrefabPath);
+            if (prefab != null) return Instantiate(prefab, parent);
+            Debug.LogWarning($"[LoadingScreen] No prefab at Resources/{PrefabPath}; using plain black and white.");
+            var go = new GameObject("LoadingScreen");
+            go.transform.SetParent(parent, false);
+            return go.AddComponent<LoadingScreen>();
+        }
 
         private void Awake()
         {
@@ -27,22 +44,26 @@ namespace Combat.Loading
             scaler.matchWidthOrHeight = 0.5f;
             cover = gameObject.AddComponent<CanvasGroup>();
 
-            Stretch(Box("Black", transform, Color.black));
+            var dark = style != null ? style.backdrop : Color.black;
+            Stretch(Box("Cover", transform, new Color(dark.r, dark.g, dark.b, 1f)));
 
             panel = new GameObject("Progress", typeof(RectTransform));
             var p = (RectTransform)panel.transform;
             p.SetParent(transform, false);
-            p.anchorMin = p.anchorMax = new Vector2(0.5f, 0.15f);
-            p.sizeDelta = new Vector2(BarWidth, BarHeight);
+            p.anchorMin = Vector2.zero;
+            p.anchorMax = new Vector2(1f, 0f);
+            p.offsetMin = new Vector2(Side, Bottom);
+            p.offsetMax = new Vector2(-Side, Bottom + BarHeight);
 
-            Stretch(Box("Track", p, new Color(1f, 1f, 1f, 0.15f)));
-            fill = Box("Fill", p, Color.white);
+            Stretch(Box("Track", p, style != null ? style.barTrack : new Color(1f, 1f, 1f, 0.15f)));
+            fill = Box("Fill", p, style != null ? style.accent : Color.white);
             Stretch(fill);
 
             label = new GameObject("Label", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             label.transform.SetParent(p, false);
-            label.fontSize = 22f;
-            label.color = new Color(1f, 1f, 1f, 0.8f);
+            if (style != null) label.font = style.BodyFont;
+            label.fontSize = MenuParts.TextSize;
+            label.color = style != null ? style.text : new Color(1f, 1f, 1f, 0.8f);
             label.alignment = TextAlignmentOptions.BottomLeft;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
@@ -53,6 +74,7 @@ namespace Combat.Loading
             l.anchoredPosition = new Vector2(0f, 10f);
             l.sizeDelta = new Vector2(0f, 32f);
 
+            MenuScale.Follow(scaler);
             Hide();
             SetCover(0f);
         }

@@ -110,8 +110,9 @@ namespace Combat.Progression.EditorTools
             EditorGUILayout.LabelField("Room budget", s.roomSettings != null ? s.RoomBudget(runPreviewTier).ToString() : "no room settings");
             EditorGUILayout.LabelField("Minor kills to fill", minor > 0f
                 ? $"{Mathf.CeilToInt(s.progressTarget / minor)} in rooms, {Mathf.CeilToInt(s.mapProgressTarget / minor)} on a map" : "-");
+            var clear = s.ClearXp(xpSettings, runPreviewTier, 0, true);
             EditorGUILayout.LabelField("Clear XP", xpSettings != null
-                ? $"{Short(s.ClearXp(xpSettings, runPreviewTier, 1))}   deathless {Short(s.ClearXp(xpSettings, runPreviewTier, 0))}"
+                ? $"{Short(clear.Clear)}   deathless +{Short(clear.Deathless)}   new highest tier +{Short(clear.NewBest)}   all {Short(clear.Total)}"
                 : "no XP settings");
             EditorGUILayout.LabelField("Chest drops", $"{s.ChestDrops(1)}   deathless {s.ChestDrops(0)}");
             var eco = s.economy;

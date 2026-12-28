@@ -59,7 +59,7 @@ namespace Combat.Runs
             var go = new GameObject("[SceneLoader]");
             DontDestroyOnLoad(go);
             instance = go.AddComponent<SceneLoader>();
-            instance.screen = go.AddComponent<LoadingScreen>();
+            instance.screen = LoadingScreen.Create(go.transform);
             return instance;
         }
 
