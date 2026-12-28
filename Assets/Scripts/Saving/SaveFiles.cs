@@ -27,6 +27,26 @@ namespace Combat.Saving
             set { PlayerPrefs.SetInt(ActiveSlotKey, Mathf.Max(1, value)); PlayerPrefs.Save(); }
         }
 
+        // The slot to go on with: the remembered one, else the last one saved. 0 if there are no saves.
+        // The editor and a build share the saves but not what they remember.
+        public static int LastPlayed()
+        {
+            WaitForWrite();
+            if (PlayerPrefs.HasKey(ActiveSlotKey) && Exists(ActiveSlot)) return ActiveSlot;
+            int last = 0;
+            var lastTime = DateTime.MinValue;
+            foreach (int slot in Slots())
+            {
+                if (!Exists(slot)) continue;
+                string path = File.Exists(PathOf(slot)) ? PathOf(slot) : BackupOf(slot);
+                var time = File.GetLastWriteTimeUtc(path);
+                if (last > 0 && time <= lastTime) continue;
+                last = slot;
+                lastTime = time;
+            }
+            return last;
+        }
+
         public static bool Exists(int slot) => File.Exists(PathOf(slot)) || File.Exists(BackupOf(slot));
 
         // The slot's save, or its backup if the save is missing or unreadable.

@@ -7,6 +7,7 @@ namespace Combat.Runs
     {
         public const string HubScene = "Hub";
         public const string DungeonScene = "Dungeon";
+        public const string MainMenuScene = "MainMenu";
 
         private static int pending;
         private static MapSO pendingMap;
