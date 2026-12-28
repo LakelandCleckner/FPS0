@@ -3,9 +3,11 @@ using System.Collections.Generic;
 
 namespace Combat.Saving
 {
+    public interface IVersioned { int Version { get; } }
+
     // One save slot's contents, written as JSON. Assets are stored by stable id.
     [Serializable]
-    public class SaveData
+    public class SaveData : IVersioned
     {
         public const int CurrentVersion = 1;
 
@@ -13,6 +15,10 @@ namespace Combat.Saving
         public string slot = "";
         [UnityEngine.Tooltip("UTC, round-trip format.")]
         public string savedAt = "";
+        [UnityEngine.Tooltip("The profile's name. Empty = Profile and the slot's number.")]
+        public string name = "";
+        [UnityEngine.Tooltip("Seconds played, without pauses and loading.")]
+        public double playSeconds;
 
         public PlayerData player = new PlayerData();
         public List<AttributeData> attributes = new List<AttributeData>();
@@ -34,6 +40,8 @@ namespace Combat.Saving
         // Items that didn't load (missing assets), kept as saved so they come back once the assets do.
         public List<WeaponData> orphanWeapons = new List<WeaponData>();
         public List<ArmorData> orphanArmor = new List<ArmorData>();
+
+        public int Version => version;
 
         // A new save sharing this one's sections; replace a section to change it, never edit it in place.
         public SaveData ShallowCopy() => (SaveData)MemberwiseClone();

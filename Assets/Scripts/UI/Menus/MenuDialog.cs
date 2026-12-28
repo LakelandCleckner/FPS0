@@ -12,6 +12,7 @@ namespace Combat.UI
         private Component returnTo;
         private Action onCancel;
         private TMP_Text bodyText;
+        private Action confirmNow;
 
         public bool IsOpen => cover != null;
         // Cancel, so Enter pressed twice doesn't confirm.
@@ -19,7 +20,7 @@ namespace Combat.UI
         public string Body { set => bodyText.text = value; }
 
         public void Show(RectTransform root, CanvasGroup page, UIStyleSO style, string title, string body, string confirm, Color color,
-                         Action onConfirm, Component returnTo, string cancel = "Cancel", string other = null, Action onOther = null, Action onCancel = null)
+                         Action onConfirm, Component returnTo, string cancel = "Cancel", string other = null, Action onOther = null, Action onCancel = null, Func<bool> ready = null)
         {
             if (IsOpen) return;
             this.page = page;
@@ -32,13 +33,45 @@ namespace Combat.UI
             UIKit.Stretch(dim.rectTransform);
             cover = dim.gameObject;
 
-            var card = UIDialog.Confirm(dim.rectTransform, style, title, body, confirm, color, () => { Close(); onConfirm(); }, Cancel, 620f,
+            // Not ready: the dialog stays up
+            confirmNow = () => { if (ready == null || ready()) { Close(); onConfirm(); } };
+            var card = UIDialog.Confirm(dim.rectTransform, style, title, body, confirm, color, confirmNow, Cancel, 620f,
                                         cancel, other, () => { Close(); onOther(); });
             card.anchorMin = card.anchorMax = card.pivot = new Vector2(0.5f, 0.5f);
             card.anchoredPosition = Vector2.zero;
             bodyText = card.Find("Body").GetComponent<TMP_Text>();
             First = card.GetComponentInChildren<UITile>();
             MenuParts.Focus(First);
+        }
+
+        // Asks for a name instead, starting from the one given. Enter confirms, and an empty name is not taken.
+        public void ShowName(RectTransform root, CanvasGroup page, UIStyleSO style, string title, string name, int longest, Func<char, bool> allowed,
+                             string confirm, Component returnTo, Action<string> onConfirm)
+        {
+            if (IsOpen) return;
+            TMP_InputField field = null;
+            string typed = null;
+            int openedFrame = Time.frameCount;
+            Show(root, page, style, title, "", confirm, style.accent, () => onConfirm(typed), returnTo, ready: () =>
+            {
+                typed = field.text.Trim();
+                // The Enter that opened the dialog doesn't count
+                if (typed.Length > 0 && Time.frameCount > openedFrame + 1) return true;
+                field.ActivateInputField();
+                return false;
+            });
+
+            var body = bodyText.transform;
+            field = MenuParts.Field(body.parent, style, "Name", TextAlignmentOptions.MidlineLeft);
+            field.transform.SetSiblingIndex(body.GetSiblingIndex() + 1);
+            body.gameObject.SetActive(false);
+            UIKit.Size(field, height: 50f).layoutPriority = 2;
+            field.characterLimit = longest;
+            field.richText = false;
+            field.onValidateInput = (_, _, c) => allowed(c) ? c : '\0';
+            field.text = name;
+            field.onSubmit.AddListener(_ => confirmNow());
+            MenuParts.Focus(field);
         }
 
         // What the cancel button does.
@@ -57,6 +90,7 @@ namespace Combat.UI
             UIKit.Destroy(cover);
             cover = null;
             onCancel = null;
+            confirmNow = null;
             First = null;
             if (page != null) page.interactable = true;
             MenuParts.Focus(returnTo);

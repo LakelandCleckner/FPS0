@@ -65,7 +65,7 @@ namespace Combat.Saving.EditorTools
             if (m == null) { EditorGUILayout.HelpBox("No SaveManager in this scene. Saving runs in Dungeon (FPS0/Save/Setup Save).", MessageType.Warning); return; }
 
             if (m.Blocked)
-                EditorGUILayout.HelpBox($"Slot {m.Slot} couldn't be read when it loaded, so autosave is off to keep the file safe. Fix or delete the slot, then reload.", MessageType.Error);
+                EditorGUILayout.HelpBox($"Slot {m.Slot} couldn't be read when it loaded, so autosave is off to keep the file safe. Delete the slot or play another one, then reload.", MessageType.Error);
 
             var old = GUI.contentColor;
             GUI.contentColor = m.Blocked ? Bad : m.Dirty ? Warn : Good;
@@ -96,6 +96,9 @@ namespace Combat.Saving.EditorTools
                 EditorGUILayout.LabelField("Slots", EditorStyles.boldLabel);
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("Refresh", GUILayout.Width(70))) cache.Clear();
+                using (new EditorGUI.DisabledScope(!Directory.Exists(SaveFiles.OldSavesFolder)))
+                    if (GUILayout.Button(new GUIContent("Open old saves", "The saves as they were before profiles had names."), GUILayout.Width(110)))
+                        EditorUtility.RevealInFinder(SaveFiles.OldSavesFolder);
                 if (GUILayout.Button("Open folder", GUILayout.Width(90)))
                 {
                     Directory.CreateDirectory(SaveFiles.Folder);
@@ -114,13 +117,13 @@ namespace Combat.Saving.EditorTools
                 var info = Info(n);
                 string label = (n == active ? "> " : "   ") + "Slot " + n + (n == active ? " (active)" : "");
                 string line = info.result == SaveFiles.ReadResult.Missing ? "empty (written on the next save)"
-                            : info.result == SaveFiles.ReadResult.Failed ? "unreadable: " + info.problem
-                            : Summary(info.data);
+                            : info.result == SaveFiles.ReadResult.Loaded ? Summary(info.data)
+                            : info.problem;
                 var style = n == selected ? EditorStyles.boldLabel : EditorStyles.label;
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     var old = GUI.contentColor;
-                    if (info.result == SaveFiles.ReadResult.Failed) GUI.contentColor = Bad;
+                    if (info.result == SaveFiles.ReadResult.Failed || info.result == SaveFiles.ReadResult.Newer) GUI.contentColor = Bad;
                     if (GUILayout.Button(label, style, GUILayout.Width(130))) selected = n;
                     if (GUILayout.Button(line, EditorStyles.miniLabel)) selected = n;
                     GUI.contentColor = old;
@@ -131,19 +134,18 @@ namespace Combat.Saving.EditorTools
             {
                 if (GUILayout.Button("New slot"))
                 {
-                    selected = SaveFiles.NextFree();
+                    selected = SaveFiles.NextNumber();
                     SaveFiles.ActiveSlot = selected;
                 }
                 using (new EditorGUI.DisabledScope(selected == active))
                     if (GUILayout.Button($"Set slot {selected} active")) SaveFiles.ActiveSlot = selected;
             }
-            // Deletes the selected slot so playing it next starts from the starter kit.
+            // Moves the selected slot to the Deleted folder so playing it next starts from the starter kit.
             using (new EditorGUI.DisabledScope(Application.isPlaying || !SaveFiles.Exists(selected)))
                 if (GUILayout.Button($"Reset profile (delete slot {selected})")
-                    && EditorUtility.DisplayDialog("Reset profile", $"Delete slot {selected} and its backup? Playing it next starts from the starter kit.", "Reset", "Cancel"))
+                    && EditorUtility.DisplayDialog("Reset profile", $"Move slot {selected} to the Deleted folder? Playing it next starts from the starter kit.", "Reset", "Cancel"))
                 {
-                    SaveFiles.Delete(selected);
-                    Debug.Log($"[SaveLab] Profile reset: slot {selected} deleted.");
+                    if (SaveFiles.Delete(selected)) Debug.Log($"[SaveLab] Profile reset: slot {selected} is in the Deleted folder.");
                     cache.Clear();
                 }
             if (Application.isPlaying) EditorGUILayout.HelpBox("Stop play mode to reset the profile.", MessageType.None);
@@ -164,6 +166,7 @@ namespace Combat.Saving.EditorTools
             {
                 using (new EditorGUI.DisabledScope(!SaveFiles.Exists(selected)))
                 {
+                    if (GUILayout.Button(new GUIContent("Damage", "Cuts the save and its backup in half, to test a save that can't be read."), GUILayout.Width(70))) Damage(selected, playingThis);
                     GUILayout.Label("Copy to slot", GUILayout.Width(80));
                     copyTarget = Mathf.Max(1, EditorGUILayout.IntField(copyTarget, GUILayout.Width(40)));
                     if (GUILayout.Button("Copy", GUILayout.Width(60)) && copyTarget != selected)
@@ -171,17 +174,16 @@ namespace Combat.Saving.EditorTools
                         bool exists = SaveFiles.Exists(copyTarget);
                         if (!exists || EditorUtility.DisplayDialog("Copy save", $"Slot {copyTarget} has a save. Replace it with slot {selected}?", "Replace", "Cancel"))
                         {
-                            if (SaveFiles.Copy(selected, copyTarget)) Debug.Log($"[SaveLab] Slot {selected} copied to slot {copyTarget}.");
+                            if (SaveFiles.Copy(selected, copyTarget, info.data != null ? info.data.name : "")) Debug.Log($"[SaveLab] Slot {selected} copied to slot {copyTarget}.");
                             cache.Clear();
                         }
                     }
                     GUILayout.FlexibleSpace();
                     using (new EditorGUI.DisabledScope(playingThis))
                         if (GUILayout.Button("Delete", GUILayout.Width(70))
-                            && EditorUtility.DisplayDialog("Delete save", $"Delete slot {selected} and its backup?", "Delete", "Cancel"))
+                            && EditorUtility.DisplayDialog("Delete save", $"Move slot {selected} to the Deleted folder?", "Delete", "Cancel"))
                         {
-                            SaveFiles.Delete(selected);
-                            Debug.Log($"[SaveLab] Slot {selected} deleted.");
+                            if (SaveFiles.Delete(selected)) Debug.Log($"[SaveLab] Slot {selected} is in the Deleted folder.");
                             cache.Clear();
                             return;
                         }
@@ -190,10 +192,12 @@ namespace Combat.Saving.EditorTools
             if (playingThis) EditorGUILayout.HelpBox("This slot is in play; stop play mode to delete it.", MessageType.None);
 
             if (info.result == SaveFiles.ReadResult.Missing) { EditorGUILayout.HelpBox("No save yet.", MessageType.None); return; }
-            if (info.result == SaveFiles.ReadResult.Failed) { EditorGUILayout.HelpBox("Unreadable: " + info.problem, MessageType.Error); return; }
+            if (info.result != SaveFiles.ReadResult.Loaded) { EditorGUILayout.HelpBox(info.problem, MessageType.Error); return; }
 
             var d = info.data;
             var reg = SaveRegistry.Active;
+            EditorGUILayout.LabelField("Name", d.name.Length > 0 ? d.name : ProfileFacts.NameOf(selected) + " (no name saved)");
+            EditorGUILayout.LabelField("Play time", TimeSpan.FromSeconds(d.playSeconds).TotalHours.ToString("0.0", CultureInfo.InvariantCulture) + " hours");
             EditorGUILayout.LabelField("Saved", Local(d.savedAt) + "   (version " + d.version + ")");
             EditorGUILayout.LabelField("Player", $"Level {d.player.level}   {d.player.xp:0} XP   attribute {d.player.attributePoints}, talent {d.player.talentPoints}, non-combat {d.player.nonCombatPoints} unspent");
             EditorGUILayout.LabelField("Highest cleared", "Tier " + d.runs.highestCleared);
@@ -310,16 +314,58 @@ namespace Combat.Saving.EditorTools
             p.starter = (Combat.Loadout.StartingLoadoutSO)EditorGUILayout.ObjectField(new GUIContent("Equipped kit", "Equipped at Common and the highest cleared level, with its ammo."), p.starter, typeof(Combat.Loadout.StartingLoadoutSO), false);
             p.pools = (Combat.Loot.LootTableSO)EditorGUILayout.ObjectField(new GUIContent("Gear pools", "Empty = every weapon and armor in the save registry."), p.pools, typeof(Combat.Loot.LootTableSO), false);
 
-            if (profileSlot < 1) profileSlot = SaveFiles.NextFree();
+            if (profileSlot < 1) profileSlot = SaveFiles.NextNumber();
             using (new EditorGUILayout.HorizontalScope())
             {
                 profileSlot = Mathf.Max(1, EditorGUILayout.IntField("Slot", profileSlot));
-                if (GUILayout.Button("Next free", GUILayout.Width(80))) profileSlot = SaveFiles.NextFree();
+                if (GUILayout.Button("Next free", GUILayout.Width(80))) profileSlot = SaveFiles.NextNumber();
             }
             using (new EditorGUI.DisabledScope(Application.isPlaying))
                 if (GUILayout.Button($"Write test profile to slot {profileSlot}")) WriteProfile();
             if (Application.isPlaying) EditorGUILayout.HelpBox("Stop play mode to write a test profile.", MessageType.None);
             if (profileResult != null) EditorGUILayout.HelpBox(profileResult, MessageType.Info);
+            ManyProfilesRow();
+        }
+
+        private const int ManyProfiles = 200;
+
+        // For testing the profile list with a lot in it.
+        private void ManyProfilesRow()
+        {
+            EditorGUILayout.LabelField("Many profiles", EditorStyles.miniBoldLabel);
+            using (new EditorGUI.DisabledScope(Application.isPlaying))
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button($"Make {ManyProfiles} test profiles")) { TestProfile.WriteMany(ManyProfiles); cache.Clear(); }
+                if (GUILayout.Button("Remove them")) RemoveMany();
+            }
+            EditorGUILayout.HelpBox("Remove erases every test profile that was not played, damaged, renamed or copied since. Delete those one by one.", MessageType.None);
+        }
+
+        private void RemoveMany()
+        {
+            int removed = 0;
+            foreach (int slot in SaveFiles.Slots())
+            {
+                if (SaveFiles.Read(slot, out var data, out _) != SaveFiles.ReadResult.Loaded || !TestProfile.IsBulk(data)) continue;
+                SaveFiles.Erase(slot);
+                removed++;
+            }
+            cache.Clear();
+            Debug.Log($"[SaveLab] {removed} test profiles removed.");
+        }
+
+        private void Damage(int slot, bool playing)
+        {
+            if (playing) { Debug.LogWarning("[SaveLab] That slot is in play; stop play mode first."); return; }
+            if (!EditorUtility.DisplayDialog("Damage save", $"Slot {slot} can't be read or repaired after this. Only do it to a save made for testing.", "Damage it", "Cancel")) return;
+            foreach (string file in new[] { SaveFiles.PathOf(slot), SaveFiles.BackupOf(slot) })
+            {
+                if (!File.Exists(file)) continue;
+                string text = File.ReadAllText(file);
+                File.WriteAllText(file, text.Substring(0, text.Length / 2));
+            }
+            cache.Clear();
         }
 
         private static void CountRow(string label, int[] counts)
@@ -359,7 +405,7 @@ namespace Combat.Saving.EditorTools
 
             info = new SlotInfo { stamp = stamp };
             info.result = SaveFiles.Read(slot, out info.data, out info.problem);
-            if (info.result == SaveFiles.ReadResult.Loaded) info.json = File.Exists(path) ? File.ReadAllText(path) : File.ReadAllText(SaveFiles.BackupOf(slot));
+            if (info.result == SaveFiles.ReadResult.Loaded) info.json = JsonUtility.ToJson(info.data, true);
             cache[slot] = info;
             return info;
         }
@@ -368,7 +414,7 @@ namespace Combat.Saving.EditorTools
         {
             int items = d.loadout.weapons.Count + d.loadout.armor.Count + d.carriedWeapons.Count + d.carriedArmor.Count + d.vaultWeapons.Count + d.vaultArmor.Count;
             int orphans = d.orphanWeapons.Count + d.orphanArmor.Count;
-            return $"Level {d.player.level}   tier {d.runs.highestCleared} cleared   {items} items" + (orphans > 0 ? $" (+{orphans} kept aside)" : "") + "   " + Local(d.savedAt);
+            return (d.name.Length > 0 ? d.name + "   " : "") + $"Level {d.player.level}   tier {d.runs.highestCleared} cleared   {items} items" + (orphans > 0 ? $" (+{orphans} kept aside)" : "") + "   " + Local(d.savedAt);
         }
 
         private static string Label(WeaponData d, SaveRegistrySO reg)

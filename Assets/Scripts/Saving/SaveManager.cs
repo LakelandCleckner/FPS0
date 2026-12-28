@@ -45,12 +45,13 @@ namespace Combat.Saving
         private bool ready;
         private bool dirty;
         private float dueAt;
+        private double playSeconds;
         // Autosave still being written, and what it holds
         private Task<bool> writing;
         private SaveData writingData;
 
         public int Slot { get; private set; }
-        // A save exists but couldn't be read; autosave stays off so it isn't overwritten.
+        // A save exists but couldn't be read, or is from a newer version; autosave stays off so it isn't overwritten.
         public bool Blocked { get; private set; }
         public bool Dirty => dirty || writing != null;
         public SaveData Current => current;
@@ -83,18 +84,20 @@ namespace Combat.Saving
             wallet = FindFirstObjectByType<PlayerWallet>();
 
             Slot = SaveFiles.ActiveSlot;
-            var result = SaveFiles.Read(Slot, out var data, out var problem);
-            if (result == SaveFiles.ReadResult.Failed)
+            var result = SaveFiles.ReadToSave(Slot, out var data, out var problem);
+            if (result == SaveFiles.ReadResult.Failed || result == SaveFiles.ReadResult.Newer)
             {
                 Blocked = true;
-                Debug.LogError($"[Save] Slot {Slot} couldn't be read ({problem}). Autosave is off so the file isn't overwritten.", this);
+                Debug.LogError($"[Save] Slot {Slot} can't be used. {problem} Autosave is off so the file isn't overwritten.", this);
             }
             else if (result == SaveFiles.ReadResult.Loaded)
             {
                 current = data;
                 loadedFromFile = true;
+                playSeconds = data.playSeconds;
                 ApplyItems(data);
             }
+            else current.name = SaveFiles.TakeNewName(Slot);
         }
 
         private void Start()
@@ -103,8 +106,10 @@ namespace Combat.Saving
             if (loadedFromFile) ApplyProgress(current);
             Subscribe(true);
             ready = true;
-            // A new profile is written on its first autosave.
-            if (!loadedFromFile) MarkDirty();
+            // A new profile is written on the first frame, once everything in the scene has started
+            if (loadedFromFile || Blocked) return;
+            dirty = true;
+            dueAt = Time.unscaledTime;
         }
 
         private void OnDestroy()
@@ -116,6 +121,8 @@ namespace Combat.Saving
 
         private void Update()
         {
+            // Stands still while the game is paused
+            if (!SceneLoader.Busy) playSeconds += Time.deltaTime;
             if (writing != null)
             {
                 if (!writing.IsCompleted) return;
@@ -202,6 +209,7 @@ namespace Combat.Saving
         {
             var d = current.ShallowCopy();
             d.version = SaveData.CurrentVersion;
+            d.playSeconds = playSeconds;
 
             if (xp != null && xp.Player != null)
                 d.player = new PlayerData

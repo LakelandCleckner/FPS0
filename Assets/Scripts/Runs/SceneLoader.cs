@@ -38,7 +38,8 @@ namespace Combat.Runs
             if (Busy) return false;
             if (!Application.CanStreamedLevelBeLoaded(scene))
             {
-                Debug.LogWarning($"[SceneLoader] Scene '{scene}' isn't in Build Settings; staying here. Run FPS0/Runs/Setup Hub.");
+                string setup = scene == RunLaunch.MainMenuScene ? "FPS0/UI/Setup Main Menu" : "FPS0/Runs/Setup Hub";
+                Debug.LogWarning($"[SceneLoader] Scene '{scene}' isn't in Build Settings; staying here. Run {setup}.");
                 return false;
             }
             var loader = Instance();
@@ -48,6 +49,9 @@ namespace Combat.Runs
             loader.StartCoroutine(loader.Load(scene, cut));
             return true;
         }
+
+        // What the loading screen calls a scene
+        private static string LabelOf(string scene) => scene == RunLaunch.MainMenuScene ? "main menu" : scene;
 
         private static SceneLoader Instance()
         {
@@ -69,7 +73,9 @@ namespace Combat.Runs
             yield return null;
 
             var save = SaveManager.Active;
-            if (save != null && !save.SaveNow())
+            // A save that couldn't be read is never written, so it mustn't keep the player from the main menu
+            bool leaveUnsaved = save != null && save.Blocked && scene == RunLaunch.MainMenuScene;
+            if (save != null && !leaveUnsaved && !save.SaveNow())
             {
                 Debug.LogWarning($"[SceneLoader] Save failed; not loading '{scene}' so nothing is lost.");
                 RunLaunch.Clear();
@@ -89,7 +95,7 @@ namespace Combat.Runs
             {
                 // Unity reports 0.9 once loaded, then activates the scene in one go
                 float p = Mathf.Clamp01(op.progress / 0.9f);
-                screen.Show(p < 1f ? $"Loading {scene} {p * 100f:0}%" : $"Starting {scene}", p * LoadShare);
+                screen.Show(p < 1f ? $"Loading {LabelOf(scene)} {p * 100f:0}%" : $"Starting {LabelOf(scene)}", p * LoadShare);
                 yield return null;
             }
             traveling = false;
@@ -114,7 +120,7 @@ namespace Combat.Runs
         {
             var input = PlayerInputRouter.Local;
             if (input != null) input.PushLock(lockOwner);
-            screen.Show("Starting " + SceneManager.GetActiveScene().name, from);
+            screen.Show("Starting " + LabelOf(SceneManager.GetActiveScene().name), from);
             // Every Start has run by the next frame, so the player's weapons are there to hand over their hit sounds
             yield return null;
 
