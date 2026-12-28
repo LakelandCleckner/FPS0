@@ -50,7 +50,7 @@ namespace Combat.Saving
         private SaveData writingData;
 
         public int Slot { get; private set; }
-        // A save exists but couldn't be read; autosave stays off so it isn't overwritten.
+        // A save exists but couldn't be read, or is from a newer version; autosave stays off so it isn't overwritten.
         public bool Blocked { get; private set; }
         public bool Dirty => dirty || writing != null;
         public SaveData Current => current;
@@ -83,11 +83,11 @@ namespace Combat.Saving
             wallet = FindFirstObjectByType<PlayerWallet>();
 
             Slot = SaveFiles.ActiveSlot;
-            var result = SaveFiles.Read(Slot, out var data, out var problem);
-            if (result == SaveFiles.ReadResult.Failed)
+            var result = SaveFiles.ReadToSave(Slot, out var data, out var problem);
+            if (result == SaveFiles.ReadResult.Failed || result == SaveFiles.ReadResult.Newer)
             {
                 Blocked = true;
-                Debug.LogError($"[Save] Slot {Slot} couldn't be read ({problem}). Autosave is off so the file isn't overwritten.", this);
+                Debug.LogError($"[Save] Slot {Slot} can't be used. {problem} Autosave is off so the file isn't overwritten.", this);
             }
             else if (result == SaveFiles.ReadResult.Loaded)
             {

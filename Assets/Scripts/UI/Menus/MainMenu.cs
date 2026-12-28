@@ -79,7 +79,7 @@ namespace Combat.UI
         private void Continue(UITile from)
         {
             if (SceneLoader.Busy) return;
-            SaveFiles.ActiveSlot = profile > 0 ? profile : SaveFiles.NextFree();
+            SaveFiles.ActiveSlot = profile > 0 ? profile : SaveFiles.NextNumber();
             RunLaunch.Clear();
             // The next scene has to load at full speed and start unpaused
             if (SceneLoader.Travel(RunLaunch.HubScene)) GamePause.Pop(owner);

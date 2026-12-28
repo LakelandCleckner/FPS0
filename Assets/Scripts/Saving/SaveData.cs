@@ -3,9 +3,11 @@ using System.Collections.Generic;
 
 namespace Combat.Saving
 {
+    public interface IVersioned { int Version { get; } }
+
     // One save slot's contents, written as JSON. Assets are stored by stable id.
     [Serializable]
-    public class SaveData
+    public class SaveData : IVersioned
     {
         public const int CurrentVersion = 1;
 
@@ -34,6 +36,8 @@ namespace Combat.Saving
         // Items that didn't load (missing assets), kept as saved so they come back once the assets do.
         public List<WeaponData> orphanWeapons = new List<WeaponData>();
         public List<ArmorData> orphanArmor = new List<ArmorData>();
+
+        public int Version => version;
 
         // A new save sharing this one's sections; replace a section to change it, never edit it in place.
         public SaveData ShallowCopy() => (SaveData)MemberwiseClone();
