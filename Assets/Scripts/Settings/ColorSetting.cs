@@ -12,6 +12,9 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
     private readonly bool canBeOff;
     private readonly string[] names;
 
+    // The last hex value it had, so moving on to a named color doesn't lose it; and that as of the last Apply
+    private string lastHex, appliedHex;
+
     // The color of the text it was last worked out for
     private string colorText;
     private Color color;
@@ -24,6 +27,7 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
         this.canBeOff = canBeOff;
         names = (canBeOff ? new[] { Off } : new string[0]).Concat(named.Select(n => n.name)).ToArray();
         if (!IsName(defaultValue)) Debug.LogError($"[Settings] {id} has no color named {defaultValue}.");
+        Changed += KeepHex;
     }
 
     public bool IsOff => canBeOff && Value == Off;
@@ -47,9 +51,9 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
         }
     }
 
-    // The names alone, and the ones a choice goes through: a hex value is one more at the end.
+    // The names alone, and the ones a choice goes through: the last hex value is one more at the end.
     public IReadOnlyList<string> Names => names;
-    public IReadOnlyList<string> Labels => IsName(ShownValue) ? names : names.Append(ShownValue).ToArray();
+    public IReadOnlyList<string> Labels => lastHex == null ? names : names.Append(lastHex).ToArray();
 
     public int Index
     {
@@ -73,6 +77,43 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
         if (text.Length != 3 && text.Length != 6 || !text.All(Uri.IsHexDigit)) return false;
         if (text.Length == 3) text = string.Concat(text.Select(c => new string(c, 2)));
         hex = "#" + text.ToUpperInvariant();
+        return true;
+    }
+
+    // Gives what puts back the color, the last hex value and the color set as they are now.
+    public Action Remember()
+    {
+        string value = ShownValue, hex = lastHex;
+        var set = GameSettings.ColorSet.ShownValue;
+        return () =>
+        {
+            lastHex = hex;
+            Value = value;
+            GameSettings.ColorSet.Value = set;
+        };
+    }
+
+    private void KeepHex()
+    {
+        if (!IsName(ShownValue)) lastHex = ShownValue;
+    }
+
+    internal override void Keep()
+    {
+        base.Keep();
+        appliedHex = lastHex;
+    }
+
+    internal override void PutBack()
+    {
+        lastHex = appliedHex;
+        base.PutBack();
+    }
+
+    internal override bool TryLoad(string text)
+    {
+        if (!base.TryLoad(text)) return false;
+        KeepHex();
         return true;
     }
 

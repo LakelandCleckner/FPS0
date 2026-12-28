@@ -42,6 +42,7 @@ namespace Combat.UI
         private RectTransform rowsArea, help, hints;
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly KeyListener listener = new KeyListener();
+        private readonly ColorPicker picker = new ColorPicker();
         private readonly List<SettingRow> rows = new List<SettingRow>();
         private readonly List<UITile> tabTiles = new List<UITile>();
         private readonly List<TMP_Text> tabTexts = new List<TMP_Text>();
@@ -103,6 +104,7 @@ namespace Combat.UI
             if (tryingDisplay) DisplaySettings.Show();
             tryingDisplay = false;
             listener.Close();
+            picker.Close();
             dialog.Close();
             MenuParts.ClearFocus();
             rows.Clear();
@@ -124,6 +126,7 @@ namespace Combat.UI
             if (tryingDisplay) CountDownDisplay();
             if (!IsOpen) return;
             if (listener.IsOpen) { listener.Tick(); return; }
+            if (picker.IsOpen) { picker.Tick(input); return; }
             // A text field may end its own typing before this runs, so the last frame counts too
             bool typing = Typing;
             bool keysTaken = typing || wasTyping;
@@ -306,6 +309,7 @@ namespace Combat.UI
                 var row = SettingRow.Make(list, style, s);
                 row.HoverChanged += (t, on) => { if (on) Pick((SettingRow)t); };
                 row.KeyPicked += (r, slot) => listener.Open(root, page, r, slot);
+                row.ColorPicked += r => picker.Open(rowsArea, page, style, r, () => ShowHelp(r.Setting));
                 rows.Add(row);
             }
             if (rows.Count == 0)
@@ -340,7 +344,7 @@ namespace Combat.UI
             Link(backTile, up: last, left: apply != null ? apply : reset);
         }
 
-        private static void Link(Selectable s, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
+        internal static void Link(Selectable s, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
             => s.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = up, selectOnDown = down, selectOnLeft = left, selectOnRight = right };
 
         private void Pick(SettingRow row)
@@ -377,6 +381,7 @@ namespace Combat.UI
             if (s.Note.Length > 0) UIKit.Text(help, "Note", style, s.Note, MenuParts.TextSize, style.text, wrap: true);
             if (s is KeySetting key) KeyHelp(key);
             if (s is ButtonSetting button) ButtonHelp(button);
+            if (s is ColorSetting) ColorHelp();
             if (CrosshairLook.InPreview(s)) CrosshairLook.Preview(help, PreviewHeight);
             if (ColorSets.Uses(s)) ColorPreview.Show(help, style, ColorSets.IsCustomColor(s));
             UIKit.Size(UIKit.Node(help, "Gap"), height: 8f);
@@ -413,10 +418,17 @@ namespace Combat.UI
                 UIKit.Text(help, "Clash", style, $"{button.ShownLabel} is also used for: {string.Join(", ", others)}.", MenuParts.TextSize, style.negative, wrap: true);
         }
 
+        private void ColorHelp()
+        {
+            string pick = ActiveDevice.UsingController ? ButtonNames.Of(input.UI.Submit) : "Enter";
+            UIKit.Text(help, "HowTo", style, $"Left and right go through the named colors. Press {pick} or click the color for any other.",
+                       MenuParts.TextSize, style.textMuted, wrap: true);
+        }
+
         private void KeyChanged()
         {
             FillHints();
-            if (picked != null && (picked.Setting is KeySetting || picked.Setting is ButtonSetting)) ShowHelp(picked.Setting);
+            if (picked != null && (picked.Setting is KeySetting || picked.Setting is ButtonSetting || picked.Setting is ColorSetting)) ShowHelp(picked.Setting);
         }
 
         // Another device, or other names for the controller's buttons.

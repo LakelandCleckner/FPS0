@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace Combat.UI
 {
-    // One setting on the settings screen: name, control and reset. Left and right change it, Enter switches it.
+    // One setting on the settings screen: name, control and reset. Left and right change it; Enter switches it or opens what it is picked with.
     public class SettingRow : UITile, ISubmitHandler
     {
         private const float Height = 56f;
@@ -19,10 +19,7 @@ namespace Combat.UI
         private const float ResetWidth = 84f;
         private const float FieldWidth = 128f;
         private const float KnobWidth = 14f;
-        // Holding left or right speeds a number up: steps this close together count as held
-        private const float HeldGap = 0.2f;
-        private const int SlowSteps = 8;
-        private const int FastStep = 5;
+        private const float SwatchSize = 24f;
 
         private static readonly Color Dark = new Color(0.043f, 0.043f, 0.047f, 1f);
 
@@ -35,12 +32,16 @@ namespace Combat.UI
         private readonly UITile[] boxes = new UITile[KeySetting.Slots];
         private readonly TMP_Text[] boxTexts = new TMP_Text[KeySetting.Slots];
         private int slot, listening = -1;
-        private int heldSteps;
-        private float steppedAt;
+        private readonly HeldSteps steps = new HeldSteps();
+        // Color settings: the color itself, and the edge around it
+        private Image swatch;
+        private GameObject swatchEdge;
         private bool lit;
 
         // A box of a key or button setting was picked to be changed.
         public event Action<SettingRow, int> KeyPicked;
+        // The color of a color setting was picked to be changed.
+        public event Action<SettingRow> ColorPicked;
 
         public GameSetting Setting { get; private set; }
         public bool Typing => field != null && field.isFocused;
@@ -105,7 +106,14 @@ namespace Combat.UI
         public new void OnSubmit(BaseEventData e)
         {
             if (Setting is KeySetting || Setting is ButtonSetting) KeyPicked?.Invoke(this, slot);
-            else if (!(Setting is NumberSetting)) Step(1);
+            else if (!(Setting is NumberSetting)) Next();
+        }
+
+        // Enter, or a click on the value.
+        private void Next()
+        {
+            if (Setting is ColorSetting) ColorPicked?.Invoke(this);
+            else Step(1);
         }
 
         public void EndTyping()
@@ -117,18 +125,11 @@ namespace Combat.UI
         {
             switch (Setting)
             {
-                case NumberSetting n: n.Value = n.Stepped(by * StepSize()); break;
+                case NumberSetting n: n.Value = n.Stepped(by * steps.Next()); break;
                 case SwitchSetting w: w.Value = !w.ShownValue; break;
                 case KeySetting _: slot = by < 0 ? 0 : 1; ShowSlot(); break;
                 case IChoiceSetting c: c.Index = (c.Index + by + c.Labels.Count) % c.Labels.Count; break;
             }
-        }
-
-        private int StepSize()
-        {
-            heldSteps = Time.unscaledTime - steppedAt < HeldGap ? heldSteps + 1 : 0;
-            steppedAt = Time.unscaledTime;
-            return heldSteps > SlowSteps ? FastStep : 1;
         }
 
         // Takes "1.5", "1,5" and "1.5 s"; anything else puts the old number back.
@@ -186,13 +187,25 @@ namespace Combat.UI
             var s = style;
             var back = UIKit.Solid(control, "Back", Dark);
             UIKit.Stretch(back.rectTransform);
-            // A click on the value itself moves on to the next one
-            var middle = Small(control, "Value", "", s.text, () => Step(1));
+            // A click on the value itself moves on to the next one, or opens the color picker
+            var middle = Small(control, "Value", "", s.text, Next);
             UIKit.Stretch(middle, 46f, 0f, 46f);
             shown = middle.GetComponentInChildren<TMP_Text>();
             shown.fontSizeMax = MenuParts.TextSize * MenuText.Scale(transform);
+            if (Setting is ColorSetting) Swatch(middle);
             UIKit.Anchor(Small(control, "Previous", "<", s.accent, () => Step(-1)), Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(46f, 0f));
             UIKit.Anchor(Small(control, "Next", ">", s.accent, () => Step(1)), new Vector2(1f, 0f), Vector2.one, new Vector2(-46f, 0f), Vector2.zero);
+        }
+
+        private void Swatch(RectTransform value)
+        {
+            var edge = UIKit.Solid(value, "Swatch", style.textFaint);
+            UIKit.Anchor(edge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, -SwatchSize * 0.5f), new Vector2(8f + SwatchSize, SwatchSize * 0.5f));
+            swatch = UIKit.Solid(edge.transform, "Color", Color.white);
+            UIKit.Stretch(swatch.rectTransform, 1f, 1f, 1f, 1f);
+            swatchEdge = edge.gameObject;
+            // The same room on both sides keeps the name in the middle
+            UIKit.Stretch(shown.rectTransform, SwatchSize + 16f, 0f, SwatchSize + 16f);
         }
 
         private void Boxes(RectTransform control, int count)
@@ -265,6 +278,11 @@ namespace Combat.UI
             reset.SetActive(!Setting.IsDefault);
             nameText.color = Setting.IsApplied ? style.text : style.accent;
             if (shown != null) shown.text = Setting.ShownLabel;
+            if (Setting is ColorSetting color)
+            {
+                swatchEdge.SetActive(color.ShownValue != ColorSetting.Off);
+                swatch.color = color.ShownColor;
+            }
             if (Setting is KeySetting key) RefreshKeys(key);
             if (Setting is ButtonSetting button) RefreshButton(button);
             if (!(Setting is NumberSetting n)) return;
