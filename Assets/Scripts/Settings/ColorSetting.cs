@@ -51,7 +51,7 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
         }
     }
 
-    // The names alone, and the ones a choice goes through: the last hex value is one more at the end.
+    // The names alone, and the ones in its list: the last hex value is one more at the end.
     public IReadOnlyList<string> Names => names;
     public IReadOnlyList<string> Labels => lastHex == null ? names : names.Append(lastHex).ToArray();
 
@@ -132,7 +132,8 @@ public sealed class ColorSetting : GameSetting<string>, IChoiceSetting
 
     private bool IsName(string text) => Array.IndexOf(names, text) >= 0;
 
-    private Color ColorOf(string text)
+    // The color behind a name or hex value; white for off.
+    public Color ColorOf(string text)
     {
         foreach (var n in named) if (n.name == text) return n.color;
         return ColorUtility.TryParseHtmlString(text, out var c) ? c : Color.white;

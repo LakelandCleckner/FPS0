@@ -43,6 +43,7 @@ namespace Combat.UI
         private readonly MenuDialog dialog = new MenuDialog();
         private readonly KeyListener listener = new KeyListener();
         private readonly ColorPicker picker = new ColorPicker();
+        private readonly ChoiceList choices = new ChoiceList();
         private readonly List<SettingRow> rows = new List<SettingRow>();
         private readonly List<UITile> tabTiles = new List<UITile>();
         private readonly List<TMP_Text> tabTexts = new List<TMP_Text>();
@@ -104,6 +105,7 @@ namespace Combat.UI
             if (tryingDisplay) DisplaySettings.Show();
             tryingDisplay = false;
             listener.Close();
+            choices.Close();
             picker.Close();
             dialog.Close();
             MenuParts.ClearFocus();
@@ -127,6 +129,7 @@ namespace Combat.UI
             if (!IsOpen) return;
             if (listener.IsOpen) { listener.Tick(); return; }
             if (picker.IsOpen) { picker.Tick(input); return; }
+            if (choices.IsOpen) { choices.Tick(input); return; }
             // A text field may end its own typing before this runs, so the last frame counts too
             bool typing = Typing;
             bool keysTaken = typing || wasTyping;
@@ -309,7 +312,7 @@ namespace Combat.UI
                 var row = SettingRow.Make(list, style, s);
                 row.HoverChanged += (t, on) => { if (on) Pick((SettingRow)t); };
                 row.KeyPicked += (r, slot) => listener.Open(root, page, r, slot);
-                row.ColorPicked += r => picker.Open(rowsArea, page, style, r, () => ShowHelp(r.Setting));
+                row.ListAsked += OpenChoices;
                 rows.Add(row);
             }
             if (rows.Count == 0)
@@ -320,6 +323,14 @@ namespace Combat.UI
             LayoutRebuilder.ForceRebuildLayoutImmediate(list);
             if (rows.Count > 0) Pick(rows[0]);
             else Clear(help);
+        }
+
+        // A color setting's list ends with the way to the color picker.
+        private void OpenChoices(SettingRow row)
+        {
+            Action pickColor = null;
+            if (row.Setting is ColorSetting) pickColor = () => picker.Open(rowsArea, page, style, row, () => ShowHelp(row.Setting));
+            choices.Open(root, style, row, pickColor);
         }
 
         private bool Shows(GameSetting s, bool all)
@@ -420,15 +431,14 @@ namespace Combat.UI
 
         private void ColorHelp()
         {
-            string pick = ActiveDevice.UsingController ? ButtonNames.Of(input.UI.Submit) : "Enter";
-            UIKit.Text(help, "HowTo", style, $"Left and right go through the named colors. Press {pick} or click the color for any other.",
+            UIKit.Text(help, "HowTo", style, $"The list has the named colors. {ChoiceList.OtherColor} at its end is for any other one.",
                        MenuParts.TextSize, style.textMuted, wrap: true);
         }
 
         private void KeyChanged()
         {
             FillHints();
-            if (picked != null && (picked.Setting is KeySetting || picked.Setting is ButtonSetting || picked.Setting is ColorSetting)) ShowHelp(picked.Setting);
+            if (picked != null && (picked.Setting is KeySetting || picked.Setting is ButtonSetting)) ShowHelp(picked.Setting);
         }
 
         // Another device, or other names for the controller's buttons.
