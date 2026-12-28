@@ -40,11 +40,11 @@ public static class ColorSets
         Kill = new Color(1f, 0.88f, 0.12f)
     };
 
-    private static readonly ChoiceSetting<GameSettings.NamedColor>[] CustomRarities =
+    private static readonly ColorSetting[] CustomRarities =
         { GameSettings.CommonColor, GameSettings.UncommonColor, GameSettings.RareColor, GameSettings.LegendaryColor, GameSettings.MythicColor };
-    private static readonly ChoiceSetting<GameSettings.NamedColor>[] CustomRanks =
+    private static readonly ColorSetting[] CustomRanks =
         { GameSettings.MinorColor, GameSettings.MajorColor, GameSettings.EliteColor, GameSettings.MinibossColor, GameSettings.BossColor };
-    private static readonly ChoiceSetting<GameSettings.NamedColor>[] CustomElements =
+    private static readonly ColorSetting[] CustomElements =
         { GameSettings.BallisticColor, GameSettings.FireColor, GameSettings.FrostColor, GameSettings.ShockColor, GameSettings.ToxicColor };
 
     // Set only while the settings screen builds its preview of the custom colors
@@ -73,12 +73,12 @@ public static class ColorSets
     // By the damage type's id; types the sets don't know keep their own color.
     public static Color Element(string id, Color normal) => Normal ? normal : Pick(p => p.Elements, CustomElements, Array.IndexOf(Elements, id), normal);
 
-    public static Color Better(Color normal) => Normal ? normal : Custom ? Of(GameSettings.BetterColor.Value) : Shown.Better;
+    public static Color Better(Color normal) => Normal ? normal : Custom ? GameSettings.BetterColor.Color : Shown.Better;
 
-    public static Color Worse(Color normal) => Normal ? normal : Custom ? Of(GameSettings.WorseColor.Value) : Shown.Worse;
+    public static Color Worse(Color normal) => Normal ? normal : Custom ? GameSettings.WorseColor.Color : Shown.Worse;
 
     // The hit marker of a kill, unlike every element's hit marker.
-    public static Color Kill(Color normal) => Normal ? normal : Custom ? Of(GameSettings.BetterColor.Value) : Shown.Kill;
+    public static Color Kill(Color normal) => Normal ? normal : Custom ? GameSettings.BetterColor.Color : Shown.Kill;
 
     // Keywords made in an element's color follow that element.
     public static Color Keyword(Color normal)
@@ -89,33 +89,13 @@ public static class ColorSets
         return normal;
     }
 
-    private static Color Pick(Func<Palette, Color[]> group, ChoiceSetting<GameSettings.NamedColor>[] custom, int at, Color normal)
+    private static Color Pick(Func<Palette, Color[]> group, ColorSetting[] custom, int at, Color normal)
     {
         if (Normal || at < 0 || at >= custom.Length) return normal;
-        return Custom ? Of(custom[at].Value) : group(Shown)[at];
+        return Custom ? custom[at].Color : group(Shown)[at];
     }
 
     private static bool Same(Color a, Color b) => Mathf.Approximately(a.r, b.r) && Mathf.Approximately(a.g, b.g) && Mathf.Approximately(a.b, b.b);
-
-    private static Color Of(GameSettings.NamedColor color)
-    {
-        switch (color)
-        {
-            case GameSettings.NamedColor.Red: return new Color(0.95f, 0.25f, 0.22f);
-            case GameSettings.NamedColor.Orange: return new Color(1f, 0.55f, 0.12f);
-            case GameSettings.NamedColor.Brown: return new Color(0.65f, 0.42f, 0.22f);
-            case GameSettings.NamedColor.Yellow: return new Color(1f, 0.88f, 0.3f);
-            case GameSettings.NamedColor.Lime: return new Color(0.66f, 0.95f, 0.25f);
-            case GameSettings.NamedColor.Green: return new Color(0.3f, 0.75f, 0.35f);
-            case GameSettings.NamedColor.Teal: return new Color(0.1f, 0.7f, 0.62f);
-            case GameSettings.NamedColor.Cyan: return new Color(0.35f, 0.88f, 1f);
-            case GameSettings.NamedColor.Blue: return new Color(0.3f, 0.55f, 1f);
-            case GameSettings.NamedColor.Purple: return new Color(0.7f, 0.42f, 1f);
-            case GameSettings.NamedColor.Pink: return new Color(1f, 0.5f, 0.8f);
-            case GameSettings.NamedColor.Gray: return new Color(0.6f, 0.63f, 0.67f);
-            default: return new Color(0.95f, 0.95f, 0.95f);
-        }
-    }
 
     // ------------------------------------------------------------------ changes
 
@@ -125,6 +105,14 @@ public static class ColorSets
         Array.IndexOf(CustomRarities, s) >= 0 || Array.IndexOf(CustomRanks, s) >= 0 || Array.IndexOf(CustomElements, s) >= 0;
 
     public static bool IsCustomColor(GameSetting s) => s != GameSettings.ColorSet && Uses(s);
+
+    // A color the player picked. A custom color turns the custom set on, so it shows; reset and Discard don't come through here.
+    public static void Pick(ColorSetting s, string value)
+    {
+        string old = s.ShownValue;
+        s.Value = value;
+        if (s.ShownValue != old && IsCustomColor(s)) GameSettings.ColorSet.Value = GameSettings.ColorSetKind.Custom;
+    }
 
     // Calls it when any color changes, for things that are only colored once.
     public static void Watch(Action changed)

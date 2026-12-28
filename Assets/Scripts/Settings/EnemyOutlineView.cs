@@ -26,8 +26,7 @@ public static class EnemyOutlineView
     private static void Show()
     {
         RenderPipelineManager.beginCameraRendering -= AddTo;
-        var choice = GameSettings.EnemyOutline.Value;
-        if (choice == GameSettings.EnemyOutlineChoice.Off || !Application.isPlaying) return;
+        if (GameSettings.EnemyOutline.IsOff || !Application.isPlaying) return;
         if (material == null)
         {
             var shader = Resources.Load<Shader>(ShaderPath);
@@ -35,19 +34,8 @@ public static class EnemyOutlineView
             material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             pass = new OutlinePass(material);
         }
-        material.SetColor(OutlinePass.ColorId, ColorOf(choice));
+        material.SetColor(OutlinePass.ColorId, GameSettings.EnemyOutline.Color);
         RenderPipelineManager.beginCameraRendering += AddTo;
-    }
-
-    private static Color ColorOf(GameSettings.EnemyOutlineChoice choice)
-    {
-        switch (choice)
-        {
-            case GameSettings.EnemyOutlineChoice.Red: return new Color(1f, 0.15f, 0.1f);
-            case GameSettings.EnemyOutlineChoice.Yellow: return new Color(1f, 0.9f, 0.1f);
-            case GameSettings.EnemyOutlineChoice.Cyan: return new Color(0.1f, 0.9f, 1f);
-            default: return Color.white;
-        }
     }
 
     // Only the player's own view, not the weapon's camera or one that draws into a texture.

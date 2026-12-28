@@ -45,7 +45,7 @@ namespace Combat.UI
             var shape = GameSettings.Crosshair.Value;
             image.enabled = shape != GameSettings.CrosshairShape.Off;
             image.texture = Picture(shape);
-            var color = ColorOf(GameSettings.CrosshairColor.Value);
+            var color = GameSettings.CrosshairColor.Color;
             color.a = GameSettings.CrosshairOpacity.Value / 100f;
             image.color = color;
             transform.localScale = Vector3.one * (GameSettings.CrosshairSize.Value / 100f);
@@ -73,19 +73,6 @@ namespace Combat.UI
                 spot.gameObject.AddComponent<CrosshairLook>();
                 var edge = spot.gameObject.AddComponent<Outline>();
                 edge.effectColor = new Color(0f, 0f, 0f, 0.5f);
-            }
-        }
-
-        private static Color ColorOf(GameSettings.CrosshairColorChoice color)
-        {
-            switch (color)
-            {
-                case GameSettings.CrosshairColorChoice.Green: return new Color(0.42f, 1f, 0.49f);
-                case GameSettings.CrosshairColorChoice.Cyan: return new Color(0.42f, 0.91f, 1f);
-                case GameSettings.CrosshairColorChoice.Yellow: return new Color(1f, 0.91f, 0.36f);
-                case GameSettings.CrosshairColorChoice.Red: return new Color(1f, 0.35f, 0.3f);
-                case GameSettings.CrosshairColorChoice.Pink: return new Color(1f, 0.56f, 0.85f);
-                default: return Color.white;
             }
         }
 

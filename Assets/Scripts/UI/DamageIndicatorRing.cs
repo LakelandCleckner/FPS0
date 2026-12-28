@@ -17,6 +17,7 @@ namespace Combat.UI
         [SerializeField] private float diameter = 260f;
         [Range(0.02f, 0.5f)][SerializeField] private float thickness = 0.08f;
         [Range(5f, 180f)][SerializeField] private float arcDegrees = 50f;
+        [Tooltip("Only the alpha is used; the color is the Damage ring color setting.")]
         [SerializeField] private Color color = new Color(0.9f, 0.12f, 0.1f, 0.9f);
 
         [Header("Timing")]
@@ -35,19 +36,12 @@ namespace Combat.UI
             public float Strength;
         }
 
-        // Red is the ring's own color
+        // The player's color, as solid as the ring was made
         private Color Shown
         {
             get
             {
-                var c = color;
-                switch (GameSettings.DamageRingColor.Value)
-                {
-                    case GameSettings.DamageRingColorChoice.Orange: c = new Color(1f, 0.55f, 0.1f); break;
-                    case GameSettings.DamageRingColorChoice.Yellow: c = new Color(1f, 0.9f, 0.25f); break;
-                    case GameSettings.DamageRingColorChoice.Cyan: c = new Color(0.3f, 0.9f, 1f); break;
-                    case GameSettings.DamageRingColorChoice.White: c = Color.white; break;
-                }
+                var c = GameSettings.DamageRingColor.Color;
                 c.a = color.a;
                 return c;
             }
