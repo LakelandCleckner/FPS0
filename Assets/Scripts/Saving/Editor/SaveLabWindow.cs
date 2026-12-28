@@ -166,6 +166,7 @@ namespace Combat.Saving.EditorTools
             {
                 using (new EditorGUI.DisabledScope(!SaveFiles.Exists(selected)))
                 {
+                    if (GUILayout.Button(new GUIContent("Damage", "Cuts the save and its backup in half, to test a save that can't be read."), GUILayout.Width(70))) Damage(selected, playingThis);
                     GUILayout.Label("Copy to slot", GUILayout.Width(80));
                     copyTarget = Mathf.Max(1, EditorGUILayout.IntField(copyTarget, GUILayout.Width(40)));
                     if (GUILayout.Button("Copy", GUILayout.Width(60)) && copyTarget != selected)
@@ -195,6 +196,8 @@ namespace Combat.Saving.EditorTools
 
             var d = info.data;
             var reg = SaveRegistry.Active;
+            EditorGUILayout.LabelField("Name", d.name.Length > 0 ? d.name : ProfileFacts.NameOf(selected) + " (no name saved)");
+            EditorGUILayout.LabelField("Play time", TimeSpan.FromSeconds(d.playSeconds).TotalHours.ToString("0.0", CultureInfo.InvariantCulture) + " hours");
             EditorGUILayout.LabelField("Saved", Local(d.savedAt) + "   (version " + d.version + ")");
             EditorGUILayout.LabelField("Player", $"Level {d.player.level}   {d.player.xp:0} XP   attribute {d.player.attributePoints}, talent {d.player.talentPoints}, non-combat {d.player.nonCombatPoints} unspent");
             EditorGUILayout.LabelField("Highest cleared", "Tier " + d.runs.highestCleared);
@@ -321,6 +324,48 @@ namespace Combat.Saving.EditorTools
                 if (GUILayout.Button($"Write test profile to slot {profileSlot}")) WriteProfile();
             if (Application.isPlaying) EditorGUILayout.HelpBox("Stop play mode to write a test profile.", MessageType.None);
             if (profileResult != null) EditorGUILayout.HelpBox(profileResult, MessageType.Info);
+            ManyProfilesRow();
+        }
+
+        private const int ManyProfiles = 200;
+
+        // For testing the profile list with a lot in it.
+        private void ManyProfilesRow()
+        {
+            EditorGUILayout.LabelField("Many profiles", EditorStyles.miniBoldLabel);
+            using (new EditorGUI.DisabledScope(Application.isPlaying))
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button($"Make {ManyProfiles} test profiles")) { TestProfile.WriteMany(ManyProfiles); cache.Clear(); }
+                if (GUILayout.Button("Remove them")) RemoveMany();
+            }
+            EditorGUILayout.HelpBox("Remove erases every test profile that was not played, damaged, renamed or copied since. Delete those one by one.", MessageType.None);
+        }
+
+        private void RemoveMany()
+        {
+            int removed = 0;
+            foreach (int slot in SaveFiles.Slots())
+            {
+                if (SaveFiles.Read(slot, out var data, out _) != SaveFiles.ReadResult.Loaded || !TestProfile.IsBulk(data)) continue;
+                SaveFiles.Erase(slot);
+                removed++;
+            }
+            cache.Clear();
+            Debug.Log($"[SaveLab] {removed} test profiles removed.");
+        }
+
+        private void Damage(int slot, bool playing)
+        {
+            if (playing) { Debug.LogWarning("[SaveLab] That slot is in play; stop play mode first."); return; }
+            if (!EditorUtility.DisplayDialog("Damage save", $"Slot {slot} can't be read or repaired after this. Only do it to a save made for testing.", "Damage it", "Cancel")) return;
+            foreach (string file in new[] { SaveFiles.PathOf(slot), SaveFiles.BackupOf(slot) })
+            {
+                if (!File.Exists(file)) continue;
+                string text = File.ReadAllText(file);
+                File.WriteAllText(file, text.Substring(0, text.Length / 2));
+            }
+            cache.Clear();
         }
 
         private static void CountRow(string label, int[] counts)
@@ -369,7 +414,7 @@ namespace Combat.Saving.EditorTools
         {
             int items = d.loadout.weapons.Count + d.loadout.armor.Count + d.carriedWeapons.Count + d.carriedArmor.Count + d.vaultWeapons.Count + d.vaultArmor.Count;
             int orphans = d.orphanWeapons.Count + d.orphanArmor.Count;
-            return $"Level {d.player.level}   tier {d.runs.highestCleared} cleared   {items} items" + (orphans > 0 ? $" (+{orphans} kept aside)" : "") + "   " + Local(d.savedAt);
+            return (d.name.Length > 0 ? d.name + "   " : "") + $"Level {d.player.level}   tier {d.runs.highestCleared} cleared   {items} items" + (orphans > 0 ? $" (+{orphans} kept aside)" : "") + "   " + Local(d.savedAt);
         }
 
         private static string Label(WeaponData d, SaveRegistrySO reg)

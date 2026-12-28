@@ -82,6 +82,30 @@ namespace Combat.Saving.EditorTools
             return d;
         }
 
+        // Marks a save made in bulk, until the game saves it.
+        private const string BulkMark = "test";
+
+        public static bool IsBulk(SaveData d) => d.slot == BulkMark;
+
+        // Writes many small profiles with names, levels, tiers and dates, for testing the profile list.
+        public static void WriteMany(int count)
+        {
+            int first = SaveFiles.NextNumber();
+            for (int i = 0; i < count; i++)
+            {
+                var d = new SaveData
+                {
+                    slot = BulkMark,
+                    name = "Test profile " + (i + 1),
+                    savedAt = DateTime.UtcNow.AddHours(-7 * (i + 1)).ToString("o"),
+                    playSeconds = UnityEngine.Random.Range(0, 200000),
+                };
+                d.player.level = UnityEngine.Random.Range(1, 60);
+                d.runs.highestCleared = UnityEngine.Random.Range(0, 40);
+                if (!SaveFiles.Write(first + i, d)) return;
+            }
+        }
+
         // Starter weapons and armor equipped at Common and the top level, with its ammo.
         private static void Starter(StartingLoadoutSO st, int level, SaveData d)
         {
