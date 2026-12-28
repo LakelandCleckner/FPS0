@@ -34,6 +34,8 @@ namespace Combat.Runs
         public bool GaveUp { get; private set; }
         // Best tier cleared this session; the next one up is unlocked.
         public int HighestCleared { get; private set; }
+        // The current or last run cleared a tier that had never been cleared.
+        public bool NewBest { get; private set; }
 
         // Started from a hub launch; its end returns to the hub.
         public bool Launched { get; private set; }
@@ -124,6 +126,7 @@ namespace Combat.Runs
             Kills = 0;
             TimeLostToDeaths = 0f;
             GaveUp = false;
+            NewBest = false;
             chosen = PickSpace();
             var prepare = chosen.Prepare(this);
             if (prepare == null) Begin();
@@ -204,6 +207,7 @@ namespace Combat.Runs
             if (!InRun) return;
             Current = State.Cleared;
             AwaitingExit = true;
+            NewBest = RunTier > HighestCleared;
             HighestCleared = Mathf.Max(HighestCleared, RunTier);
             Debug.Log($"[RunManager] Tier {RunTier} cleared with {TimeLeft:0}s left, {Deaths} deaths.");
             Cleared?.Invoke(this);

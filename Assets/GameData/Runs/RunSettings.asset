@@ -40,7 +40,8 @@ MonoBehaviour:
   bossDeathPenalty: 60
   respawnDelay: 1.5
   respawnInvulnerability: 2
-  clearXpKills: 30
+  clearXpKills: 60
+  newBestXpKills: 60
   deathlessXpBonus: 0.25
   rewardDrops: 5
   deathlessExtraDrops: 1

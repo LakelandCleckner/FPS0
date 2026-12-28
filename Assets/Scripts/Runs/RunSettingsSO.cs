@@ -8,6 +8,16 @@ namespace Combat.Runs
 {
     public enum RunSpaceMode { Rooms, Maps }
 
+    // What a clear pays in XP, by reason.
+    public struct ClearXpParts
+    {
+        public float Clear, Deathless, NewBest;
+        public float Total => Clear + Deathless + NewBest;
+
+        public ClearXpParts Times(float factor)
+            => new ClearXpParts { Clear = Clear * factor, Deathless = Deathless * factor, NewBest = NewBest * factor };
+    }
+
     // Timer, progress, run space (rooms or maps), death penalties and clear rewards for a run.
     [CreateAssetMenu(fileName = "RunSettings", menuName = "Combat/Runs/Run Settings")]
     public class RunSettingsSO : ScriptableObject
@@ -66,8 +76,10 @@ namespace Combat.Runs
 
         [Header("Clear rewards")]
         [Tooltip("Clear XP, as this many tier kills of a Minor enemy.")]
-        [Min(0f)] public float clearXpKills = 30f;
-        [Tooltip("Extra clear XP for a run with no deaths (0.25 = +25%).")]
+        [Min(0f)] public float clearXpKills = 60f;
+        [Tooltip("Extra XP for clearing a new highest tier, as this many tier kills of a Minor enemy.")]
+        [Min(0f)] public float newBestXpKills = 60f;
+        [Tooltip("Extra clear XP for a run with no deaths (0.25 = +25%). Doesn't raise the new highest tier XP.")]
         [Min(0f)] public float deathlessXpBonus = 0.25f;
         [Tooltip("Drops in the reward chest.")]
         [Min(0)] public int rewardDrops = 5;
@@ -80,13 +92,19 @@ namespace Combat.Runs
         [Tooltip("Chest Gold and rarity coins. Empty = the chest drops gear only.")]
         public Combat.Economy.EconomySettingsSO economy;
 
-        // Clear XP to the player: Minor kills at the tier (with the player's kill share), more for a deathless run.
-        public float ClearXp(Combat.Progression.XpSettingsSO xp, int tier, int deaths)
+        // Clear XP to the player: Minor kills at the tier (with the player's kill share), more for a deathless run and a new highest tier.
+        public ClearXpParts ClearXp(Combat.Progression.XpSettingsSO xp, int tier, int deaths, bool newBest)
         {
-            if (xp == null) return 0f;
+            if (xp == null) return default;
             float share = xp.player != null ? xp.player.killShare : 1f;
-            float amount = xp.KillXp(EnemyRank.Minor, tier) * share * clearXpKills;
-            return deaths == 0 ? amount * (1f + deathlessXpBonus) : amount;
+            float kill = xp.KillXp(EnemyRank.Minor, tier) * share;
+            float clear = kill * clearXpKills;
+            return new ClearXpParts
+            {
+                Clear = clear,
+                Deathless = deaths == 0 ? clear * deathlessXpBonus : 0f,
+                NewBest = newBest ? kill * newBestXpKills : 0f
+            };
         }
 
         public bool UsesMaps => mode == RunSpaceMode.Maps;
