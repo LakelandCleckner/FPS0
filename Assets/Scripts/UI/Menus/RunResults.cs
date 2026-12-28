@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -30,6 +31,11 @@ namespace Combat.UI
         private const float ButtonDelay = 0.8f;
         // Units a second with the stick fully pushed
         private const float StickScrollSpeed = 1400f;
+        // The level bar waits, then moves for this long however many levels it passes
+        private const float BarDelay = 0.4f;
+        private const float BarSeconds = 2.5f;
+        // As on the HUD's XP bar
+        private static readonly Color XpColor = new Color(0.62f, 0.52f, 0.95f, 1f);
 
         [SerializeField] private UIStyleSO style;
 
@@ -39,7 +45,10 @@ namespace Combat.UI
         private PlayerLoadout loadout;
         private RectTransform root, runList, earnedList;
         private CanvasGroup page;
-        private TMP_Text note;
+        private TMP_Text note, levelText, xpText;
+        private RectTransform levelFill;
+        // Seconds into the bar's move; it plays once
+        private float barTime;
         private UITile itemsButton, hubButton;
         private float readyAt;
         // The inventory is open on top of nothing; the results come back when it closes
@@ -122,6 +131,7 @@ namespace Combat.UI
                 if (inventory == null || !inventory.IsOpen) EndBrowsing();
                 return;
             }
+            if (page != null) MoveBar();
             if (page == null || Time.unscaledTime < readyAt) return;
             if (!page.interactable)
             {
@@ -184,6 +194,7 @@ namespace Combat.UI
             browsing = false;
             GamePause.Push(this);
             root.gameObject.SetActive(true);
+            barTime = BarDelay + BarSeconds;
             page.gameObject.SetActive(false);
             UIKit.Destroy(page.gameObject);
             BuildPage();
@@ -252,7 +263,7 @@ namespace Combat.UI
 
         private string Closing(bool cleared)
         {
-            if (cleared) return record.NewBest ? $"New best. Tier {run.RunTier + 1} is open." : null;
+            if (cleared) return run.NewBest ? $"New best. Tier {run.RunTier + 1} is open." : null;
             if (record.ReachedBoss) return $"The boss had {Mathf.CeilToInt(record.BossHealth * 100f)}% health left.";
             if (run.ProgressFull) return "The bar was full, but you never reached the boss.";
             return $"The bar was {Mathf.FloorToInt(run.ProgressFraction * 100f)}% full.";
@@ -261,10 +272,9 @@ namespace Combat.UI
         private void BuildEarned(RectTransform list)
         {
             var s = style;
+            BuildLevel(list);
             foreach (var coin in record.Coins.OrderBy(c => c.Key.sortOrder))
                 MenuParts.StatRow(list, s, coin.Key.DisplayName, "+" + PlayerWallet.Abbreviate(coin.Value));
-            int before = record.LevelBefore, after = record.LevelAfter;
-            MenuParts.StatRow(list, s, "Player level", after > before ? $"{before} to {after}" : after.ToString());
             if (record.AttributePoints > 0) MenuParts.StatRow(list, s, "Attribute points", "+" + record.AttributePoints);
             foreach (var m in record.Mastery)
             {
@@ -272,6 +282,71 @@ namespace Combat.UI
                 MenuParts.StatRow(list, s, name + " mastery", m.Value == 1 ? "+1 level" : $"+{m.Value} levels");
             }
         }
+
+        // The level counting up over a bar that fills once per level, and where the XP came from.
+        private void BuildLevel(RectTransform list)
+        {
+            var s = style;
+            var top = UIKit.Node(list, "Level");
+            UIKit.HStack(top, 20f);
+            levelText = UIKit.Text(top, "Now", s, "", MenuParts.ButtonSize, s.text, role: TextRole.Title);
+            UIKit.Spacer(top);
+            int gained = record.LevelAfter - record.LevelBefore;
+            string side = record.MaxLevel ? "Max level" : gained == 1 ? "+1 level" : gained > 1 ? $"+{gained} levels" : null;
+            if (side != null) UIKit.Text(top, "Gained", s, side, MenuParts.TextSize, XpColor, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+
+            UIKit.Size(UIKit.Node(list, "Gap"), height: 8f);
+            var track = UIKit.Solid(list, "LevelBar", s.barTrack);
+            UIKit.Size(track, height: 14f);
+            levelFill = UIKit.Solid(track.transform, "Fill", XpColor).rectTransform;
+            UIKit.Size(UIKit.Node(list, "Gap"), height: 6f);
+            xpText = UIKit.Text(list, "Xp", s, "", MenuParts.SmallSize, s.textMuted, TextAlignmentOptions.MidlineRight, role: TextRole.Number);
+            UIKit.Size(xpText, height: UIKit.LineHeight(xpText.fontSizeMax));
+            UIKit.Size(UIKit.Node(list, "Gap"), height: 8f);
+            if (!GameSettings.MenuAnimations.Value) barTime = BarDelay + BarSeconds;
+            ShowBar();
+
+            var clear = record.ClearXp;
+            XpRow(list, "XP from kills", record.XpGained - clear.Total);
+            XpRow(list, "Clear bonus", clear.Clear);
+            XpRow(list, "No deaths", clear.Deathless);
+            XpRow(list, "New highest tier", clear.NewBest);
+        }
+
+        private void XpRow(RectTransform list, string label, float amount)
+        {
+            int whole = Mathf.RoundToInt(amount);
+            if (whole > 0) MenuParts.StatRow(list, style, label, $"+{PlayerWallet.Abbreviate(whole)} XP");
+        }
+
+        private void MoveBar()
+        {
+            if (barTime >= BarDelay + BarSeconds) return;
+            // Capped, so a long frame at the end of the run doesn't skip the move
+            barTime += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            ShowBar();
+        }
+
+        private void ShowBar()
+        {
+            int level = record.LevelAfter;
+            float full = record.LevelProgressAfter;
+            float t = Mathf.Clamp01((barTime - BarDelay) / BarSeconds);
+            if (t < 1f)
+            {
+                // Whole levels plus how full the last one is
+                float at = Mathf.Lerp(record.LevelBefore + record.LevelProgressBefore, level + full, Mathf.SmoothStep(0f, 1f, t));
+                level = Mathf.Min(Mathf.FloorToInt(at), level);
+                full = Mathf.Clamp01(at - level);
+            }
+            levelText.text = "Level " + level;
+            UIKit.Anchor(levelFill, Vector2.zero, new Vector2(full, 1f), Vector2.zero, Vector2.zero);
+            // XP into this level out of what it takes, rolling with the bar; nothing to reach at the max level
+            float needed = record.XpNeeded(level);
+            xpText.text = record.MaxLevel && level == record.LevelAfter ? "" : $"{Whole(full * needed + 0.01f)} / {Whole(Mathf.Ceil(needed))} XP";
+        }
+
+        private static string Whole(float v) => ((long)v).ToString("N0", CultureInfo.InvariantCulture);
 
         // Best first; returns the rows for the focus to move through.
         private List<UITile> BuildItems(RectTransform list)

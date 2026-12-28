@@ -34,6 +34,8 @@ namespace Combat.Progression
 
         // A kill's XP before any type's share or bonus: rank, tier, the weapon that got it, the amount.
         public event Action<EnemyRank, int, WeaponDamageSource, float> KillAwarded;
+        // XP added, with the bonus stat in it.
+        public event Action<float> Gained;
         public event Action<int> LevelledUp;
         public event Action PointsChanged;
 
@@ -89,7 +91,13 @@ namespace Combat.Progression
         }
 
         // Player XP with its bonus stat applied.
-        public void AddXp(float amount) => player.Add(amount * Bonus(settings != null ? settings.player : null));
+        public void AddXp(float amount)
+        {
+            amount *= Bonus(settings != null ? settings.player : null);
+            if (amount <= 0f) return;
+            player.Add(amount);
+            Gained?.Invoke(amount);
+        }
 
         public void GrantLevels(int levels) => player.SetLevel(player.Level + levels);
 

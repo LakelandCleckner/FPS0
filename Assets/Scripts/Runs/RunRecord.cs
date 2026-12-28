@@ -16,6 +16,7 @@ namespace Combat.Runs
     public class RunRecord : MonoBehaviour
     {
         private RunManager run;
+        private RunRewards rewards;
         private PlayerXp xp;
         private GearXp gear;
         private WeaponEventBus bus;
@@ -24,13 +25,20 @@ namespace Combat.Runs
         public string MapLabel { get; private set; }
         public int LevelBefore { get; private set; }
         public int LevelAfter => xp != null ? xp.Level : LevelBefore;
+        // How full the level was, 0 to 1
+        public float LevelProgressBefore { get; private set; }
+        public float LevelProgressAfter => xp != null ? xp.Player.Progress : LevelProgressBefore;
+        // XP from this level to the next
+        public float XpNeeded(int level) => xp != null && xp.Player.Type != null ? xp.Player.Type.Needed(level) : 0f;
+        public bool MaxLevel => xp != null && xp.Player.Type != null && xp.Player.Type.IsCapped(xp.Level);
+        // All XP the player got, the clear XP included
+        public float XpGained { get; private set; }
+        public ClearXpParts ClearXp => rewards != null ? rewards.PaidXp : default;
         public int AttributePoints { get; private set; }
         public int Majors { get; private set; }
         public int Elites { get; private set; }
         public int Minibosses { get; private set; }
         public float HighestHit { get; private set; }
-        // Cleared a tier that had never been cleared
-        public bool NewBest { get; private set; }
         public bool ReachedBoss { get; private set; }
         // Share of the boss's health left when the run failed
         public float BossHealth { get; private set; }
@@ -44,7 +52,6 @@ namespace Combat.Runs
         private readonly List<object> items = new List<object>();
         private readonly Dictionary<CurrencySO, int> coins = new Dictionary<CurrencySO, int>();
         private readonly Dictionary<WeaponArchetypeSO, int> mastery = new Dictionary<WeaponArchetypeSO, int>();
-        private int bestBefore;
 
         // The pellets of one shot, added up per target like the damage numbers
         private readonly Dictionary<ICombatant, float> pellets = new Dictionary<ICombatant, float>();
@@ -53,6 +60,7 @@ namespace Combat.Runs
         private void Awake()
         {
             run = GetComponent<RunManager>();
+            rewards = GetComponent<RunRewards>();
             xp = FindFirstObjectByType<PlayerXp>();
             gear = FindFirstObjectByType<GearXp>();
             if (xp != null) bus = xp.transform.root.GetComponentInChildren<WeaponEventBus>(true);
@@ -62,11 +70,10 @@ namespace Combat.Runs
         {
             run.Started += HandleStarted;
             run.BossStarted += HandleBoss;
-            run.Cleared += HandleCleared;
             run.Failed += HandleFailed;
             ItemDrop.Collected += HandleItem;
             CoinDrop.Collected += HandleCoins;
-            if (xp != null) { xp.KillAwarded += HandleKill; xp.LevelledUp += HandleLevel; }
+            if (xp != null) { xp.KillAwarded += HandleKill; xp.LevelledUp += HandleLevel; xp.Gained += HandleXp; }
             if (gear != null) gear.MasteryLevelledUp += HandleMastery;
             if (bus != null) bus.Subscribe(WeaponEventType.Hit, HandleHit, null, HitSourceMask.All);
         }
@@ -75,11 +82,10 @@ namespace Combat.Runs
         {
             run.Started -= HandleStarted;
             run.BossStarted -= HandleBoss;
-            run.Cleared -= HandleCleared;
             run.Failed -= HandleFailed;
             ItemDrop.Collected -= HandleItem;
             CoinDrop.Collected -= HandleCoins;
-            if (xp != null) { xp.KillAwarded -= HandleKill; xp.LevelledUp -= HandleLevel; }
+            if (xp != null) { xp.KillAwarded -= HandleKill; xp.LevelledUp -= HandleLevel; xp.Gained -= HandleXp; }
             if (gear != null) gear.MasteryLevelledUp -= HandleMastery;
             if (bus != null) bus.Unsubscribe(WeaponEventType.Hit, HandleHit);
         }
@@ -88,11 +94,12 @@ namespace Combat.Runs
         {
             // Read now, because the map is unloaded when the run ends
             MapLabel = r.Space is RunMaps maps && maps.Current != null ? maps.Current.Map.Label : null;
-            bestBefore = r.HighestCleared;
             LevelBefore = xp != null ? xp.Level : 1;
+            LevelProgressBefore = xp != null ? xp.Player.Progress : 0f;
+            XpGained = 0f;
             AttributePoints = Majors = Elites = Minibosses = 0;
             HighestHit = BossHealth = 0f;
-            NewBest = ReachedBoss = false;
+            ReachedBoss = false;
             items.Clear();
             coins.Clear();
             mastery.Clear();
@@ -101,7 +108,6 @@ namespace Combat.Runs
         }
 
         private void HandleBoss(RunManager r) => ReachedBoss = true;
-        private void HandleCleared(RunManager r) => NewBest = r.RunTier > bestBefore;
 
         // Before Ended, which takes the boss away
         private void HandleFailed(RunManager r)
@@ -130,6 +136,8 @@ namespace Combat.Runs
             else if (rank == EnemyRank.Elite) Elites++;
             else if (rank == EnemyRank.Miniboss) Minibosses++;
         }
+
+        private void HandleXp(float amount) => XpGained += amount;
 
         private void HandleLevel(int level)
         {
