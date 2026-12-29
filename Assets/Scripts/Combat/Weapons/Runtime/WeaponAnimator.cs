@@ -123,6 +123,9 @@ namespace Combat.Weapons
         private float exitFrom;
         private float lastSpeed;
 
+        // Set from stow start until this weapon is raised again.
+        private bool stowing;
+
         private bool DrivesArms => rig != null && rig.Current == controller && arms.Live;
 
         private void Awake()
@@ -332,7 +335,8 @@ namespace Combat.Weapons
         private void HandleReloadCancelled()
         {
             gun.Trigger(ReloadCancelTrigger);
-            if (DrivesArms) arms.Trigger(ReloadCancelTrigger);
+            // A swap cancels the reload too; that cancel must not cut the stow short.
+            if (DrivesArms && !stowing) arms.Trigger(ReloadCancelTrigger);
         }
 
         // Shell reload interrupted by fire: skip End, blend straight out over the
@@ -350,7 +354,9 @@ namespace Combat.Weapons
         // The loadout raises these for whichever weapon is transitioning.
         private void HandleEquipStarted(WeaponFireController c, float duration)
         {
-            if (c != controller || !DrivesArms) return;
+            if (c != controller) return;
+            stowing = false;
+            if (!DrivesArms) return;
             if (scaleTransitions) arms.Float(EquipSpeedParam, SpeedFor(arms.Equip, duration));
             arms.Trigger(EquipTrigger);
         }
@@ -358,6 +364,7 @@ namespace Combat.Weapons
         private void HandleStowStarted(WeaponFireController c, float duration)
         {
             if (c != controller || !DrivesArms) return;
+            stowing = true;
             if (scaleTransitions) arms.Float(StowSpeedParam, SpeedFor(arms.Stow, duration));
             arms.Trigger(StowTrigger);
         }
