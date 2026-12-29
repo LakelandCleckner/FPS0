@@ -10,7 +10,7 @@ namespace Combat.Audio.EditorTools
     {
         private const string SoundFolder = "Assets/GameData/Audio/Sounds";
         private const string ListFolder = "Assets/Resources/Audio";
-        private const string ListPath = "Assets/Resources/" + GameSoundsSO.ResourcePath + ".asset";
+        internal const string ListPath = "Assets/Resources/" + GameSoundsSO.ResourcePath + ".asset";
         private const string MixerPath = ListFolder + "/GameMixer.mixer";
         private const string Clips = "Assets/Imports/Kits/FPS0/Audio/FX/";
         private const string Shot = Clips + "Weapons/Handgun/Gunfire.wav";

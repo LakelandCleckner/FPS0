@@ -37,6 +37,19 @@ namespace Combat.Audio
         [Tooltip("Keeps playing while the game is paused, for interface sounds and music.")]
         public bool playsWhilePaused;
 
+        // Any of its clips except the last one played
+        public AudioClip Pick(AudioClip previous)
+        {
+            if (clips == null || clips.Length == 0) return null;
+            int start = Random.Range(0, clips.Length);
+            for (int i = 0; i < clips.Length; i++)
+            {
+                var c = clips[(start + i) % clips.Length];
+                if (c != null && c != previous) return c;
+            }
+            return clips[start];
+        }
+
         private void OnValidate()
         {
             volume.x = Mathf.Clamp01(volume.x);

@@ -6,6 +6,31 @@ using Combat.Loading;
 
 namespace Combat.Audio
 {
+    // What happened to one sound since play started, for the Sound Library.
+    public sealed class SoundHistory
+    {
+        public int Played { get; internal set; }
+        // Skipped: the same clip played a moment ago, it started too far away, or more important sounds filled its limit
+        public int TooSoon { get; internal set; }
+        public int TooFar { get; internal set; }
+        public int NoRoom { get; internal set; }
+        // Played, then replaced before it ended
+        public int Replaced { get; internal set; }
+
+        // The last play, for the gap between plays and picking a different clip
+        internal double Time = double.MinValue;
+        internal AudioClip Clip;
+    }
+
+    // A sound that is playing right now.
+    public struct PlayingSound
+    {
+        public SoundSO Sound;
+        public AudioClip Clip;
+        // Meters from the ears; below 0 = the same volume everywhere
+        public float Distance;
+    }
+
     // Plays every sound in the game from a fixed set of sources and keeps each group to its limit. Lives across scenes.
     public class SoundPlayer : MonoBehaviour
     {
@@ -31,13 +56,6 @@ namespace Combat.Audio
             public float FadeLeft;
         }
 
-        // The last play of a sound, for the gap between plays and picking a different clip
-        private sealed class LastPlay
-        {
-            public double Time = double.MinValue;
-            public AudioClip Clip;
-        }
-
         private sealed class Group
         {
             public AudioMixerGroup Output;
@@ -51,7 +69,7 @@ namespace Combat.Audio
         private readonly Group[] groups = new Group[SoundGroups.Count];
         private readonly Stack<Voice> free = new Stack<Voice>();
         private readonly List<Voice> fading = new List<Voice>();
-        private readonly Dictionary<SoundSO, LastPlay> last = new Dictionary<SoundSO, LastPlay>();
+        private readonly Dictionary<SoundSO, SoundHistory> histories = new Dictionary<SoundSO, SoundHistory>();
         private Transform listener;
         private double nextListenerSearch;
 
@@ -80,22 +98,23 @@ namespace Combat.Audio
             if (sound == null) return;
             using var _ = playMarker.Auto();
 
-            if (!last.TryGetValue(sound, out var previous)) last[sound] = previous = new LastPlay();
-            if (clip == null) clip = Pick(sound, previous.Clip);
+            if (!histories.TryGetValue(sound, out var history)) histories[sound] = history = new SoundHistory();
+            if (clip == null) clip = sound.Pick(history.Clip);
             if (clip == null) return;
 
             double now = Time.unscaledTimeAsDouble;
-            if (clip == previous.Clip && now - previous.Time < sound.shortestGap) return;
+            if (clip == history.Clip && now - history.Time < sound.shortestGap) { history.TooSoon++; return; }
 
             bool inWorld = placed && sound.inWorld;
             float distance = inWorld ? DistanceTo(position) : 0f;
-            if (inWorld && distance > sound.farDistance) return;
+            if (inWorld && distance > sound.farDistance) { history.TooFar++; return; }
 
             var group = groups[(int)sound.group];
-            if (!MakeRoom(group, sound, distance)) return;
+            if (!MakeRoom(group, sound, distance)) { history.NoRoom++; return; }
 
-            previous.Time = now;
-            previous.Clip = clip;
+            history.Played++;
+            history.Time = now;
+            history.Clip = clip;
 
             var voice = TakeVoice();
             voice.Sound = sound;
@@ -120,20 +139,6 @@ namespace Combat.Audio
             group.Stat.Out(false);
         }
 
-        // Any of its clips except the last one played
-        private static AudioClip Pick(SoundSO sound, AudioClip previous)
-        {
-            var clips = sound.clips;
-            if (clips == null || clips.Length == 0) return null;
-            int start = Random.Range(0, clips.Length);
-            for (int i = 0; i < clips.Length; i++)
-            {
-                var c = clips[(start + i) % clips.Length];
-                if (c != null && c != previous) return c;
-            }
-            return clips[start];
-        }
-
         // ------------------------------------------------------------------ limits
 
         // False when everything playing matters more than the new sound
@@ -154,6 +159,7 @@ namespace Combat.Audio
 
             var replaced = group.Playing[weakest];
             Remove(group, weakest);
+            histories[replaced.Sound].Replaced++;
             replaced.FadeLeft = FadeSeconds;
             fading.Add(replaced);
             return true;
@@ -186,6 +192,12 @@ namespace Combat.Audio
         // Meters from the ears; 0 while no scene has a listener
         private float DistanceTo(Vector3 position)
         {
+            var ears = FindListener();
+            return ears != null ? Vector3.Distance(ears.position, position) : 0f;
+        }
+
+        private Transform FindListener()
+        {
             if (listener == null || !listener.gameObject.activeInHierarchy)
             {
                 double now = Time.unscaledTimeAsDouble;
@@ -196,7 +208,7 @@ namespace Combat.Audio
                     listener = found != null ? found.transform : null;
                 }
             }
-            return listener != null ? Vector3.Distance(listener.position, position) : 0f;
+            return listener;
         }
 
         // ------------------------------------------------------------------ sources
@@ -258,6 +270,35 @@ namespace Combat.Audio
                 v.Source.volume = v.Volume * Mathf.Clamp01(v.FadeLeft / FadeSeconds);
                 if (v.Follow != null) v.At.position = v.Follow.position;
             }
+        }
+
+        // ------------------------------------------------------------------ what the Sound Library shows
+
+        public static bool Ready => instance != null;
+        // Where the player hears from; null while no scene has a listener
+        public static Transform Ears => instance != null ? instance.FindListener() : null;
+        // By sound, since play started; null when not playing
+        public static IReadOnlyDictionary<SoundSO, SoundHistory> Histories => instance != null ? instance.histories : null;
+
+        public static void GroupUse(SoundGroup id, out int playing, out int limit)
+        {
+            var group = instance != null ? instance.groups[(int)id] : null;
+            playing = group != null ? group.Playing.Count : 0;
+            limit = group != null ? group.Limit : 0;
+        }
+
+        // Every sound playing in the group; the ones fading out are left out
+        public static void GetPlaying(SoundGroup id, List<PlayingSound> into)
+        {
+            into.Clear();
+            if (instance == null) return;
+            foreach (var v in instance.groups[(int)id].Playing)
+                into.Add(new PlayingSound
+                {
+                    Sound = v.Sound,
+                    Clip = v.Source.clip,
+                    Distance = v.Source.spatialBlend > 0f ? instance.DistanceTo(v.At.position) : -1f
+                });
         }
 
         // ------------------------------------------------------------------ setup
