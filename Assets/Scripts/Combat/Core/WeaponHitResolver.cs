@@ -1,18 +1,15 @@
+using Combat.Audio;
 using Combat.Feedback;
 using Combat.Events;
-using Combat.Loading;
 using Combat.Sources;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Combat.Core
 {
-    public class WeaponHitResolver : MonoBehaviour, IHitResolver, IWarmupSource
+    public class WeaponHitResolver : MonoBehaviour, IHitResolver
     {
         [SerializeField] private HitmarkerUI hitmarkerUI;
-        [SerializeField] private PlayerAudio playerAudio;
-        [SerializeField] private AudioClip hitmarkerClip;
-        [SerializeField] private AudioClip killClip;
 
         [Header("Stats")]
         [Tooltip("crit_chance / crit_damage stat definitions (CombatStatKeys asset).")]
@@ -108,7 +105,7 @@ namespace Combat.Core
             {
                 shot.Killed = true;                    // later pellet killed: upgrade
                 if (hitmarkerUI != null) hitmarkerUI.ShowHitmarker(ColorSets.Kill(Color.green), true);
-                if (playerAudio != null && killClip != null) playerAudio.Play2D(killClip);
+                SoundPlayer.Play(GameSoundsSO.Active.kill);
             }
 
             if (!ctx.ShowFloatingNumber || ctx.DamageDealt <= 0f) return;
@@ -153,20 +150,12 @@ namespace Combat.Core
             }
         }
 
-        public void AddWarmup(WarmupPlan plan)
-        {
-            if (!playFeedback) return;
-            plan.AddClip(hitmarkerClip);
-            plan.AddClip(killClip);
-        }
-
         private void Awake()
         {
             bus = WeaponEventBus.FindFor(this);
             chain = new ChainResolver(this);
 
             // A resolver spawned from a prefab can't hold scene refs.
-            if (playerAudio == null) playerAudio = GetComponentInParent<PlayerAudio>();
             if (playFeedback && hitmarkerUI == null) hitmarkerUI = FindFirstObjectByType<HitmarkerUI>();
             HitLog.Enabled = logHits;
         }
@@ -497,23 +486,14 @@ namespace Combat.Core
                 hitmarkerUI.ShowHitmarker(color, ctx.WasKill);
             }
 
-            if (playAudio && playerAudio != null)
+            var sounds = GameSoundsSO.Active;
+            if (playAudio)
             {
-                AudioClip clip = (ctx.DamageType != null && ctx.DamageType.hitSound != null)
-                    ? ctx.DamageType.hitSound
-                    : hitmarkerClip;
-
-                if (clip != null)
-                {
-                    // precision still drives the audio bump (a headshot sounds like a headshot)
-                    float pitch = (!isTick && ctx.WasHeadshot) ? 1.25f : 1f;
-                    float volume = isTick ? 0.25f : (ctx.WasHeadshot ? 1f : 0.5f);
-                    playerAudio.Play2D(clip, volume, pitch);
-                }
+                var sound = isTick ? sounds.statusDamageHit : ctx.WasHeadshot ? sounds.precisionHit : sounds.hit;
+                SoundPlayer.Play(sound, ctx.DamageType != null ? ctx.DamageType.hitSound : null);
             }
 
-            if (ctx.WasKill && playerAudio != null && killClip != null)
-                playerAudio.Play2D(killClip);
+            if (ctx.WasKill) SoundPlayer.Play(sounds.kill);
         }
 
         private void ShowFeedback(HitContext ctx)

@@ -19,7 +19,6 @@ namespace Combat.Loot.EditorTools
         private const string TablePath = LootDir + "/LootTable_Default.asset";
         private const string DropPath = PrefabDir + "/ItemDrop.prefab";
         private const string StylePath = "Assets/GameData/UI/UIStyle.asset";
-        private const string ClipPath = "Assets/Imports/Kits/FPS0/Audio/FX/Weapons/Handgun/AmmoCollect.wav";
         private const string EnemyPath = "Assets/Prefabs/Enemies/EnemyRoot_ZombieAlien_Base.prefab";
         private const string PlayerDir = "Assets/Prefabs/Player";
         private const string Tag = "[ItemDropSetup] ";
@@ -142,7 +141,6 @@ namespace Combat.Loot.EditorTools
             tinted.GetArrayElementAtIndex(0).objectReferenceValue = cubeRenderer;
             so.FindProperty("beam").objectReferenceValue = line;
             so.FindProperty("glow").objectReferenceValue = glow;
-            so.FindProperty("pickupClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             if (so.FindProperty("style").objectReferenceValue == null) Debug.LogWarning(Tag + "No UIStyle at " + StylePath + "; drops will be white.");

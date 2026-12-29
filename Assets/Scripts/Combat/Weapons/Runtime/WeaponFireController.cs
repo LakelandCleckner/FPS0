@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Audio;
 using Combat.Core;
 using Combat.Delivery;
 using Combat.Events;
@@ -39,7 +40,6 @@ namespace Combat.Weapons
         [Tooltip("Layers that block line of sight to a magnetism target.")]
         [SerializeField] private LayerMask lineOfSightMask = ~0;
 
-        private PlayerAudio playerAudio;
         private PlayerAim playerAim;
         private PlayerInputRouter input;
         private WeaponRecoil recoil;
@@ -92,7 +92,6 @@ namespace Combat.Weapons
 
         private void Awake()
         {
-            playerAudio = GetComponentInParent<PlayerAudio>();
             playerAim = GetComponentInParent<PlayerAim>();
             input = PlayerInputRouter.For(this);
             recoil = WeaponRecoil.For(this);
@@ -211,8 +210,7 @@ namespace Combat.Weapons
         {
             if (ammo != null && !ammo.TryConsume())
             {
-                var empty = damageSource.EmptyClip;
-                if (empty != null && playerAudio != null) playerAudio.Play3D(empty);
+                PlaySound(GameSoundsSO.Active.emptyClick, damageSource.EmptyClip);
                 OnDryFire?.Invoke();
                 Bus?.Publish(WeaponEvent.ForWeapon(WeaponEventType.DryFire, damageSource));
 
@@ -235,8 +233,7 @@ namespace Combat.Weapons
             // Pellet patterns recentre on the bent direction
             Vector3 direction = ApplyMagnetism(ray, aimBlend);
 
-            var fire = damageSource.FireClip;
-            if (fire != null && playerAudio != null) playerAudio.Play3D(fire);
+            PlaySound(GameSoundsSO.Active.weaponShot, damageSource.FireClip);
 
             SelectDelivery(in stamped).Fire(ray.origin, direction, damageSource, in stamped);
 
@@ -322,8 +319,12 @@ namespace Combat.Weapons
         private void PlayReloadAudio()
         {
             var rc = damageSource.Weapon != null ? damageSource.Weapon.reloadClip : null;
-            if (rc != null && playerAudio != null) playerAudio.Play3D(rc);
+            PlaySound(GameSoundsSO.Active.reload, rc);
         }
+
+        // From the player's body, so it moves with them
+        private void PlaySound(SoundSO sound, AudioClip clip)
+            => SoundPlayer.PlayOn(sound, playerAim != null ? playerAim.transform : transform, clip);
 
         private void OnDisable()
         {

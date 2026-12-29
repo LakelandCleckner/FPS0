@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Combat.Audio;
 using Combat.Core;
 using Combat.Delivery;
 using Combat.Effects;
@@ -196,6 +197,13 @@ namespace Combat.Loading
         public void AddClip(AudioClip clip)
         {
             if (clip != null && clip.length <= MaxClipSeconds && clip.loadType != AudioClipLoadType.Streaming) clips.Add(clip);
+        }
+
+        // All of a sound's clips
+        public void AddSound(SoundSO sound)
+        {
+            if (sound == null) return;
+            foreach (var clip in sound.clips) AddClip(clip);
         }
 
         // Its aura and end effect, and whatever it converts to
@@ -394,6 +402,7 @@ namespace Combat.Loading
         public List<Step> Build()
         {
             var steps = new List<Step>();
+            foreach (var sound in GameSoundsSO.Active.Shared()) AddSound(sound);
             AddWeapons();
             AddTracers();
 

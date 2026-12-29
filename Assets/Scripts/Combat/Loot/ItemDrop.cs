@@ -1,6 +1,6 @@
 using UnityEngine;
 using Combat.Armor;
-using Combat.Loading;
+using Combat.Audio;
 using Combat.Loadout;
 using Combat.Perks;
 using Combat.UI;
@@ -9,7 +9,7 @@ using Combat.Weapons;
 namespace Combat.Loot
 {
     // A rolled item lying in the world. Walk over it to take it: carried if there's room, else the vault.
-    public class ItemDrop : MonoBehaviour, IWarmupSource
+    public class ItemDrop : MonoBehaviour
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -30,9 +30,6 @@ namespace Combat.Loot
         [SerializeField] private float spinSpeed = 90f;
         [SerializeField] private float bobHeight = 0.08f;
         [SerializeField] private float bobSpeed = 2f;
-
-        [Header("Audio")]
-        [SerializeField] private AudioClip pickupClip;
 
         // Fired on pickup: the receiving inventory, the item, and whether it went to the vault.
         public static event System.Action<PlayerInventory, object, bool> Collected;
@@ -70,8 +67,6 @@ namespace Combat.Loot
 
         public void Init(WeaponInstance item) { weapon = item; armor = null; Tint(); }
         public void Init(ArmorInstance item) { armor = item; weapon = null; Tint(); }
-
-        public void AddWarmup(WarmupPlan plan) => plan.AddClip(pickupClip);
 
         private void Awake()
         {
@@ -167,8 +162,7 @@ namespace Combat.Loot
             taken = true;
             if (trigger != null) trigger.enabled = false;
 
-            var playerAudio = Find<PlayerAudio>(player);
-            if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
+            SoundPlayer.Play(GameSoundsSO.Active.itemPickup);
 
             Debug.Log($"[Loot] {Label} ({Rarity}) -> {where}");
             Collected?.Invoke(inventory, Item, where == "vault");

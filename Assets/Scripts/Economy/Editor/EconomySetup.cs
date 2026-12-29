@@ -20,7 +20,6 @@ namespace Combat.Economy.EditorTools
         private const string SettingsPath = Folder + "/EconomySettings.asset";
         private const string CoinPath = "Assets/Prefabs/Loot/CoinDrop.prefab";
         private const string MarkerPath = "Assets/GameData/Loot/LootMarker.mat";
-        private const string ClipPath = "Assets/Imports/Kits/FPS0/Audio/FX/Weapons/Handgun/AmmoCollect.wav";
         private const string Tag = "[EconomySetup] ";
         private static readonly Color GoldColor = new Color(0.96f, 0.7f, 0.22f, 1f);
 
@@ -172,7 +171,6 @@ namespace Combat.Economy.EditorTools
             tinted.arraySize = 1;
             tinted.GetArrayElementAtIndex(0).objectReferenceValue = renderer;
             so.FindProperty("glow").objectReferenceValue = glow;
-            so.FindProperty("pickupClip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var saved = PrefabUtility.SaveAsPrefabAsset(root, CoinPath);

@@ -1,28 +1,21 @@
 using UnityEngine;
 using System.Collections;
-using Combat.Loading;
+using Combat.Audio;
 
-public class Footsteps : MonoBehaviour, IWarmupSource
+public class Footsteps : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private PlayerMovement playerMovement;
-    [SerializeField] private PlayerAudio playerAudio;
 
     [Header("Footstep Settings")]
-    [SerializeField] private AudioClip[] footstepClips;
     [SerializeField] private float minSpeedToStep = 0.2f;
     [SerializeField] private float baseStepDelay = 0.5f;
 
     private bool isStepping;
 
-    public void AddWarmup(WarmupPlan plan)
-    {
-        foreach (var clip in footstepClips) plan.AddClip(clip);
-    }
-
     void Update()
     {
-        if (playerMovement == null || playerAudio == null) return;
+        if (playerMovement == null) return;
 
         float speed = playerMovement.CurrentSpeed;
 
@@ -39,14 +32,7 @@ public class Footsteps : MonoBehaviour, IWarmupSource
     {
         isStepping = true;
 
-        // Pick random clip
-        AudioClip clip = footstepClips[Random.Range(0, footstepClips.Length)];
-
-        // Slight pitch variation
-        float pitch = Random.Range(0.95f, 1.05f);
-
-        // Play clip from PlayerAudio 3D
-        playerAudio.Play3D(clip, 1f, pitch);
+        SoundPlayer.PlayOn(GameSoundsSO.Active.footstep, transform);
 
         // Faster movement = shorter delay
         float delay = baseStepDelay / Mathf.Max(speed, 1f);
