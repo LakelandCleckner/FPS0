@@ -338,7 +338,11 @@ namespace Combat.Audio
                     if (clip != null && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
         }
 
-        private void Start() => SoundMixer.Attach(GameSoundsSO.Active.mixer);
+        private void Start()
+        {
+            SoundSettings.Connect();
+            SoundMixer.Attach(GameSoundsSO.Active.mixer);
+        }
 
         private Voice MakeVoice(int index)
         {

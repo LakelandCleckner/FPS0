@@ -475,7 +475,7 @@ namespace Combat.Core
             bool isTick = ctx.Source == HitSource.StatusTick;
 
             bool showMarker = !isTick || GameSettings.StatusHitMarkers.Value;
-            bool playAudio = !isTick || playTickAudio;
+            bool playAudio = !isTick || (playTickAudio && GameSettings.StatusDamageSounds.Value);
 
             if (showMarker && hitmarkerUI != null)
             {
@@ -489,7 +489,8 @@ namespace Combat.Core
             var sounds = GameSoundsSO.Active;
             if (playAudio)
             {
-                var sound = isTick ? sounds.statusDamageHit : ctx.WasHeadshot ? sounds.precisionHit : sounds.hit;
+                bool precision = ctx.WasHeadshot && GameSettings.PrecisionHitSound.Value;
+                var sound = isTick ? sounds.statusDamageHit : precision ? sounds.precisionHit : sounds.hit;
                 SoundPlayer.Play(sound, ctx.DamageType != null ? ctx.DamageType.hitSound : null);
             }
 

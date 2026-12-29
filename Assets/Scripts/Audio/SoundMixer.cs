@@ -56,6 +56,12 @@ namespace Combat.Audio
         internal static void Attach(AudioMixer target)
         {
             mixer = target;
+            ApplyAll();
+        }
+
+        // Every volume again, for when sound has restarted
+        internal static void ApplyAll()
+        {
             if (overall < 100f) Apply(OverallParameter, overall);
             for (int i = 0; i < volumes.Length; i++)
                 if (volumes[i] < 100f) Apply(Parameter((SoundGroup)i), volumes[i]);
