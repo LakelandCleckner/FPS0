@@ -1,15 +1,13 @@
 using UnityEngine;
-using Combat.Loading;
+using Combat.Audio;
 using Combat.Loadout;
 
 namespace Combat.Weapons
 {
     // Ammo pickup: refills a shared pool if one is set, otherwise the held weapon's own reserves.
-    public class AmmoPickup : MonoBehaviour, IWarmupSource
+    public class AmmoPickup : MonoBehaviour
     {
         public enum AmountUnit { Rounds, Magazines }
-
-        [SerializeField] private AudioClip ammoCollectClip;
 
         [Tooltip("Pool to refill. Empty = the held weapon's own reserves.")]
         [SerializeField] private AmmoPoolSO pool;
@@ -23,8 +21,6 @@ namespace Combat.Weapons
         [SerializeField] private bool consumeWhenUnused = false;
 
         private bool taken;
-
-        public void AddWarmup(WarmupPlan plan) => plan.AddClip(ammoCollectClip);
 
         // Stay as well as Enter so an unused pickup still works after a swap while standing on it.
         private void OnTriggerEnter(Collider other) => TryCollect(other);
@@ -41,9 +37,7 @@ namespace Combat.Weapons
             var col = GetComponent<Collider>();
             if (col != null) col.enabled = false;
 
-            var playerAudio = Find<PlayerAudio>(other);
-            if (playerAudio != null && ammoCollectClip != null)
-                playerAudio.Play2D(ammoCollectClip);
+            SoundPlayer.Play(GameSoundsSO.Active.ammoPickup);
 
             Destroy(gameObject);
         }

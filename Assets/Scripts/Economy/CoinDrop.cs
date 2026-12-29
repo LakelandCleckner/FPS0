@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Combat.Loading;
+using Combat.Audio;
 using Combat.Loot;
 
 namespace Combat.Economy
 {
     // Currency lying in the world. Pulls toward the player when close; walk over it to take it. Never despawns; pooled.
-    public class CoinDrop : MonoBehaviour, IWarmupSource
+    public class CoinDrop : MonoBehaviour
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -29,9 +29,6 @@ namespace Combat.Economy
         [Min(0f)] [SerializeField] private float magnetSpeed = 6f;
         [Tooltip("Height on the player it flies to (m).")]
         [SerializeField] private float targetHeight = 0.9f;
-
-        [Header("Audio")]
-        [SerializeField] private AudioClip pickupClip;
 
         // Fired on pickup: the receiving wallet, the currency and the amount.
         public static event Action<PlayerWallet, CurrencySO, int> Collected;
@@ -64,8 +61,6 @@ namespace Combat.Economy
 
         // Another drop of the same currency folded into this one
         public void Add(int value) => amount += Mathf.Max(0, value);
-
-        public void AddWarmup(WarmupPlan plan) => plan.AddClip(pickupClip);
 
         private void Awake()
         {
@@ -146,8 +141,7 @@ namespace Combat.Economy
             if (trigger != null) trigger.enabled = false;
 
             wallet.Add(currency, amount);
-            var playerAudio = wallet.transform.root.GetComponentInChildren<PlayerAudio>();
-            if (playerAudio != null && pickupClip != null) playerAudio.Play2D(pickupClip);
+            SoundPlayer.Play(GameSoundsSO.Active.coinPickup);
 
             Collected?.Invoke(wallet, currency, amount);
             PickupPool.Release(this);

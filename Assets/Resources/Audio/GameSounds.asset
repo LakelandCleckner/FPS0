@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2603313012f3e1b4fa37931f6ba71439, type: 3}
+  m_Name: GameSounds
+  m_EditorClassIdentifier: 
+  mixer: {fileID: 24100000, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+  groups:
+  - group: 0
+    output: {fileID: 24300004, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 4
+  - group: 1
+    output: {fileID: 24300006, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 4
+  - group: 2
+    output: {fileID: 24300008, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 6
+  - group: 3
+    output: {fileID: 24300010, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 8
+  - group: 4
+    output: {fileID: 24300012, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 12
+  - group: 5
+    output: {fileID: 24300014, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 5
+  - group: 6
+    output: {fileID: 24300016, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 4
+  - group: 7
+    output: {fileID: 24300018, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 4
+  - group: 8
+    output: {fileID: 24300020, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 3
+  - group: 9
+    output: {fileID: 24300022, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
+    mostAtOnce: 4
+  weaponShot: {fileID: 11400000, guid: e572a683ff381cf458d55d6aea719119, type: 2}
+  emptyClick: {fileID: 11400000, guid: 4b9e022d7e9b236488946e6f2fc6c6e1, type: 2}
+  reload: {fileID: 11400000, guid: c82b77e6ef4b5d14595043c8db5808c0, type: 2}
+  hit: {fileID: 11400000, guid: 7fbe8afc1e5c0404f973b1bb380f101c, type: 2}
+  precisionHit: {fileID: 11400000, guid: c898d06bb4a292a48859747d81e51dde, type: 2}
+  statusDamageHit: {fileID: 11400000, guid: 8d5da361d42b8e345b49724f86be8286, type: 2}
+  kill: {fileID: 11400000, guid: 4fae931595cdefb4bbd0d5743be0594d, type: 2}
+  footstep: {fileID: 11400000, guid: be5f392005c0cf24f99a042ee7872cf7, type: 2}
+  itemPickup: {fileID: 11400000, guid: 51bc576c4622e6344bee3223699fa0f0, type: 2}
+  coinPickup: {fileID: 11400000, guid: 398c4bee48c18ab458f8ca6dcc537c66, type: 2}
+  ammoPickup: {fileID: 11400000, guid: a2202b0722b95084a880540b5631cdc7, type: 2}
