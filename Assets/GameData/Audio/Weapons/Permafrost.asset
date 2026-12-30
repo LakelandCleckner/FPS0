@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Permafrost
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 145e4da546662260b2b534f447ec50bd, type: 3}
+  - {fileID: 8300000, guid: 706359bf4689e9f40ae17dcbce45a9ef, type: 3}
+  - {fileID: 8300000, guid: dbed999c632c56a155c99d27a48a9f43, type: 3}
+  - {fileID: 8300000, guid: 50aacbce71cd85a321c0d541f1b9f5ec, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 47b077abe7a405736d49a62194a6b5d6, type: 3}
+  - {fileID: 8300000, guid: 437c43d986ec9118f3d8e4181e383ecb, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 1c789582472979ad23f5e406fbdafb26, type: 3}
+  - {fileID: 8300000, guid: a2b33c2696789b98b817cf1cac39fbbe, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 487068e93d751c5787220268a9b604bc, type: 3}
+  - {fileID: 8300000, guid: c3931f9054d2f7709262d6302b3ebaed, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 1e49c976315b06a63614e6c6b33349b1, type: 3}
+  - {fileID: 8300000, guid: 081604f387af7753c09110936f9a7a53, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 71a879c86eb7fe3ac77a6cf92ae5aaca, type: 3}
+  - {fileID: 8300000, guid: 13f548d79c041e13c86107d8e20b0832, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

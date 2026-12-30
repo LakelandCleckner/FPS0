@@ -38,7 +38,9 @@ namespace Combat.Audio
         public bool playsWhilePaused;
 
         // Any of its clips except the last one played
-        public AudioClip Pick(AudioClip previous)
+        public AudioClip Pick(AudioClip previous) => Pick(clips, previous);
+
+        public static AudioClip Pick(AudioClip[] clips, AudioClip previous)
         {
             if (clips == null || clips.Length == 0) return null;
             int start = Random.Range(0, clips.Length);

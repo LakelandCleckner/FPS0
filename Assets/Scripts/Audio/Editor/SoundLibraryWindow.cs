@@ -136,7 +136,8 @@ namespace Combat.Audio.EditorTools
                 if (GUILayout.Button(sound.name, open ? EditorStyles.boldLabel : EditorStyles.label, GUILayout.MinWidth(110))) Select(open ? null : sound);
                 GUILayout.FlexibleSpace();
 
-                if (clips < sound.clips.Length || clips == 0) ColoredLabel(clips == 0 ? "No clip" : "A clip is missing", Bad, EditorStyles.label, 105);
+                if (sound.clips.Length == 0 && use.OnlyWeaponClips(sound)) GUILayout.Label("Weapons' clips", GUILayout.Width(105));
+                else if (clips < sound.clips.Length || clips == 0) ColoredLabel(clips == 0 ? "No clip" : "A clip is missing", Bad, EditorStyles.label, 105);
                 else if (!use.IsShared(sound)) ColoredLabel("Nothing plays it", Warn, EditorStyles.label, 105);
                 else GUILayout.Label(clips == 1 ? "1 clip" : clips + " clips", GUILayout.Width(105));
                 GUILayout.Label(new GUIContent("Importance " + sound.importance, "When its group is full, a sound with a higher number replaces one with a lower number."), GUILayout.Width(95));
@@ -228,7 +229,8 @@ namespace Combat.Audio.EditorTools
             Line("Enemies", $"{use.Enemies} enemy types, all silent. Enemies can't be given sounds yet.", false);
 
             EditorGUILayout.Space(4f);
-            EditorGUILayout.LabelField("Weapons, by the clip they play", EditorStyles.boldLabel);
+            Line("Weapons", $"{use.WithOwnSounds} of {use.Weapons} have their own shot, reload, draw and empty click.", use.WithOwnSounds == use.Weapons);
+            if (use.WeaponClips.Count > 0) EditorGUILayout.LabelField("Other weapons, by the clip they play", EditorStyles.boldLabel);
             foreach (var w in use.WeaponClips)
                 EditorGUILayout.LabelField(w.Job, (w.Weapons == 1 ? "1 weapon: " : w.Weapons + " weapons: ") + (w.Clip != null ? w.Clip.name : "the shared sound"));
 
@@ -294,6 +296,7 @@ namespace Combat.Audio.EditorTools
                 EditorUtility.SetDirty(files);
                 GUIUtility.ExitGUI();
             }
+            EditorGUILayout.HelpBox("The weapons' own clips aren't in this list. The recordings they were made from, and the licenses still to check, are in " + SoundFileList.WeaponSourcesPath + ".", MessageType.Info);
             EditorGUILayout.HelpBox("Saved in " + SoundFileList.ListPath + ", so it is committed in fps0-kits with the files. Save the project after changing it.", MessageType.None);
         }
 

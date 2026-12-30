@@ -18,6 +18,7 @@ MonoBehaviour:
   viewmodel: {fileID: 11400000, guid: 6fdf17251f0799d4e9b0d56e286bbddb, type: 2}
   viewmodelSkin: []
   defaultShader: {fileID: 11400000, guid: 6afe353b48cc3a646bf6665295d7e8a2, type: 2}
+  roundOverride: {fileID: 0}
   overrideSlots: 0
   allowedSlotsOverride: 7
   overrideInventorySlot: 0
@@ -32,16 +33,21 @@ MonoBehaviour:
   rangeDelta: 0
   aimAssistDelta: 0
   precisionDelta: 0
+  stabilityDelta: 0
+  recoilDirectionDelta: 0
   startingReserves: 250
   infiniteReservesOverride: 0
+  sounds: {fileID: 11400000, guid: 39e329385cc2f9f489663b601ffef040, type: 2}
   fireClip: {fileID: 8300000, guid: a02ac01715490c646a720c0bcc70ec7a, type: 3}
   emptyClip: {fileID: 8300000, guid: 08eb29cab0988c349bc1c4de52aaf72c, type: 3}
   reloadClip: {fileID: 8300000, guid: 49af6209dec94aa4a9216b5a301d0a88, type: 3}
   riderEffects: []
+  mythic: 0
   intrinsicPerks:
   - {fileID: 11400000, guid: 919a4006e611425ba78db65f432ccd6a, type: 2}
   perkColumns: []
   curatedRoll: []
+  fixedAffixes: []
   faction: 0
   maxChainDepth: 0
   chainFalloff: 1

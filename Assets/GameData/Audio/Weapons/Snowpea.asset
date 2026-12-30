@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Snowpea
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: ea5dac43b07aba7a07b5ce2dc3d56264, type: 3}
+  - {fileID: 8300000, guid: b28162d8b9b220a33df7df44484fbf5f, type: 3}
+  - {fileID: 8300000, guid: a8959ef23565dcfbfc1d1e52249ae043, type: 3}
+  - {fileID: 8300000, guid: 584e82df9e366fc982989d08dc5ae4b5, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 52a87a4170854187182f61ab0592ea83, type: 3}
+  - {fileID: 8300000, guid: 1f5080b1f5d1e271fa072db32ae01f1d, type: 3}
+  empty:
+  - {fileID: 8300000, guid: b6474e23b23e00abb0a306f19bcd8fc7, type: 3}
+  - {fileID: 8300000, guid: 3aff15cb46655548873a8377aeec89c2, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: b4978ae800db208681afb0c8a42ce3e2, type: 3}
+  - {fileID: 8300000, guid: f7cb45eb2dcf1c53410c7653e97ebb69, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 12d726b0bc1d4eaf2f0346d2615665cf, type: 3}
+  - {fileID: 8300000, guid: e5abe06c98b450b1419c6d62dca1c347, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 14648197229ff5d4fbfb2e1b0bc993a3, type: 3}
+  - {fileID: 8300000, guid: 60d043f882acfffaaf26e4fef1ad015a, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

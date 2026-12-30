@@ -623,6 +623,7 @@ namespace Combat.Weapons
 
             // After ApplyHeldState: its Rebind clears triggers, so Equip must fire after.
             OnEquipStarted?.Invoke(Active, duration);
+            Active.PlayDrawSound();
         }
 
         private void TickSwap()
@@ -670,6 +671,7 @@ namespace Combat.Weapons
 
                 // After ApplyHeldState: its Rebind clears triggers, so Equip must fire after.
                 OnEquipStarted?.Invoke(Active, duration);
+                Active.PlayDrawSound();
                 return;
             }
 

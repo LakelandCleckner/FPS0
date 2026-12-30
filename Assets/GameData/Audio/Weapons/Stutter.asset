@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Stutter
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 5c94ecfb6b13a83570943b6cf53faca5, type: 3}
+  - {fileID: 8300000, guid: b9ee39bc256f9d1745c79debcb10f8a7, type: 3}
+  - {fileID: 8300000, guid: 75a16e20d76fe349e6d0851b194033fb, type: 3}
+  - {fileID: 8300000, guid: ea6932da1c8ccb00c41b832fe8261544, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: bf1038da4f53ef4c2ca58ad3dbf90b51, type: 3}
+  - {fileID: 8300000, guid: e8dbd72f57f2a18c8b998433baddfb16, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 4b9d32292ef15d49cc7844d5303f471e, type: 3}
+  - {fileID: 8300000, guid: f11c7e6ad6aaed3b054f58248f812b49, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 9137af97c3fd6ae8fcae592627e04095, type: 3}
+  - {fileID: 8300000, guid: 33b50c6f17549b9fb3e04cf1b35573e2, type: 3}
+  shell:
+  - {fileID: 8300000, guid: c43570512d1d53f157784ed35d131dd2, type: 3}
+  - {fileID: 8300000, guid: f876ddb624223d862b54d30f3abe8ce7, type: 3}
+  - {fileID: 8300000, guid: 8f8f22e6f035b7111eb2195e1c9f6958, type: 3}
+  - {fileID: 8300000, guid: c987276af2d0e6e1607b84ad13dddbbd, type: 3}
+  close:
+  - {fileID: 8300000, guid: 2e23f1fadcb423814e4dba6f4badcd57, type: 3}
+  - {fileID: 8300000, guid: 16a7ab1fb49c05156910fdae39b4d442, type: 3}

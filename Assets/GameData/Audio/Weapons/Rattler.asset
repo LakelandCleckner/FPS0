@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Rattler
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: a983a5b7a974a5f39d26f8b89dfe71c0, type: 3}
+  - {fileID: 8300000, guid: 95ddaed9bca1bdbc4ae88afc42b6296b, type: 3}
+  - {fileID: 8300000, guid: 6b1d2e9000491dad9a3825895f9b8beb, type: 3}
+  - {fileID: 8300000, guid: 4b5f677f0a42126dfce39c032b85b4cf, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 216dc7cb37fe8f0a577f1fb79f888646, type: 3}
+  - {fileID: 8300000, guid: 24e2dbc4c404b3c094ee5fb31d18ebad, type: 3}
+  empty:
+  - {fileID: 8300000, guid: a0d025ff43d86d14d775e04c46c706a7, type: 3}
+  - {fileID: 8300000, guid: bc98ffb3f8bdf9d7d2f1099efa7cdaa4, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 36b8338c3e94dd4835bd67a7ada63bc2, type: 3}
+  - {fileID: 8300000, guid: de3ac54e0b98c16bb75d9c4c0c7d0f16, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 2e85a661b605ef1cdc4f39d427b31b8b, type: 3}
+  - {fileID: 8300000, guid: 195c10a8d20ca80aacd09d76ea385909, type: 3}
+  ready:
+  - {fileID: 8300000, guid: f090c18761f891032c13b8e2a93a0973, type: 3}
+  - {fileID: 8300000, guid: d4f985d35b4b842e69775b601bbb218e, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

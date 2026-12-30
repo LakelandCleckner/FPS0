@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Nettle
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 1b4ee2960407a09af9c887a356b73cf8, type: 3}
+  - {fileID: 8300000, guid: 149f3ee3ff75f7e7136e851431d6810b, type: 3}
+  - {fileID: 8300000, guid: aceeec80bcc47f0e9817e4cc4923d85a, type: 3}
+  - {fileID: 8300000, guid: f03594972cd8867cc3b906a4bcacc537, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: a22049a45c383a897e5976144d9be4e4, type: 3}
+  - {fileID: 8300000, guid: 3ef1958372f976f25d03a406fec96471, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 098c825d5dd27b3e1871404c1e5b9a37, type: 3}
+  - {fileID: 8300000, guid: 3c7fde9b3b5e412f00b370c615aca827, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 194d2a75dc0ba4144dffc35966651227, type: 3}
+  - {fileID: 8300000, guid: f8bc3bf6c59a8badebfef419c362e680, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 01642f7a67b5d61dcb399cf6d2ae4a4e, type: 3}
+  - {fileID: 8300000, guid: 040c9ef42e965fd5101e12883c55e2e8, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 92cd4763ee5fc731aaaee70e7e5ec3a5, type: 3}
+  - {fileID: 8300000, guid: ffa56bc94c066a1b770aedc9b231552b, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

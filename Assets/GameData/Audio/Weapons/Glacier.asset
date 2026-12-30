@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Glacier
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: a1224803963b7fdecf7b2416988afd6f, type: 3}
+  - {fileID: 8300000, guid: 572e11633cef4ca3a99ed5cc1b4d45db, type: 3}
+  - {fileID: 8300000, guid: 13d1bc46a6a31c0aba3ac421f06668f3, type: 3}
+  - {fileID: 8300000, guid: e0494ff8156ec7a875789c6693ea897e, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 3f5d85eb3debc05bc4094db5012fb712, type: 3}
+  - {fileID: 8300000, guid: 5a4f153ad5908a1b2b4edf46e8f6dd0b, type: 3}
+  empty:
+  - {fileID: 8300000, guid: e69ad08fb158c03a8af5b066b1c8d8d6, type: 3}
+  - {fileID: 8300000, guid: 2c1eeed545b8719fbbfee338b29142a7, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 6e9c3efedb885afa007a5db9de122f6c, type: 3}
+  - {fileID: 8300000, guid: 488f5421da8d19b7a437ba35f8770469, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 06d3df50c28ef61141599d030d124549, type: 3}
+  - {fileID: 8300000, guid: 3cfebc89a0a5a5e26417e927dbea52e5, type: 3}
+  - {fileID: 8300000, guid: 5421fc65cde279b02706a421053695f4, type: 3}
+  - {fileID: 8300000, guid: 3dd4dd3da7223f76a5c9709f69b89c6b, type: 3}
+  close:
+  - {fileID: 8300000, guid: 8b41172b6f0ac15018c68364c35d2038, type: 3}
+  - {fileID: 8300000, guid: ffb888097ed4d04277c2317ca84b46b4, type: 3}

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Combat.Audio;
 using Combat.Core;
 using Combat.Delivery;
 using Combat.Events;
@@ -52,6 +51,9 @@ namespace Combat.Weapons
         private IFireBehavior behavior;
         private IDelivery delivery;                       // default for this mode
         private Dictionary<int, IDelivery> burstOverrides; // by burst index, -1 = final
+        private WeaponSoundPlayback sounds;
+        // One empty click per trigger pull
+        private bool clicked;
         private bool triggerHeldLast;
         private float reloadBuffer;
 
@@ -95,6 +97,16 @@ namespace Combat.Weapons
             playerAim = GetComponentInParent<PlayerAim>();
             input = PlayerInputRouter.For(this);
             recoil = WeaponRecoil.For(this);
+            sounds = new WeaponSoundPlayback(damageSource != null ? damageSource.Weapon : null, ammo);
+        }
+
+        private void OnEnable()
+        {
+            if (ammo == null) return;
+            ammo.ReloadStarted += sounds.ReloadStarted;
+            ammo.ReloadCancelled += sounds.Stop;
+            ammo.ShellInserted += sounds.ShellInserted;
+            ammo.ShellsDone += sounds.ShellsDone;
         }
 
         private void Start()
@@ -136,8 +148,10 @@ namespace Combat.Weapons
 
         private void Update()
         {
+            sounds.Tick();
             if (behavior == null) return;
             if (input == null) input = PlayerInputRouter.For(this);
+            if (!TriggerHeld) clicked = false;
 
             // Reload intent is buffered BEFORE the gates, and deliberately so.
             // Pressing reload while sprinting cancels the sprint (WeaponLoadout), but
@@ -171,7 +185,6 @@ namespace Combat.Weapons
                 if (ammo.BeginReload())
                 {
                     reloadBuffer = 0f;
-                    PlayReloadAudio();
                     OnReloadStarted?.Invoke();
                 }
             }
@@ -210,7 +223,8 @@ namespace Combat.Weapons
         {
             if (ammo != null && !ammo.TryConsume())
             {
-                PlaySound(GameSoundsSO.Active.emptyClick, damageSource.EmptyClip);
+                if (!clicked) sounds.Empty();
+                clicked = true;
                 OnDryFire?.Invoke();
                 Bus?.Publish(WeaponEvent.ForWeapon(WeaponEventType.DryFire, damageSource));
 
@@ -233,7 +247,7 @@ namespace Combat.Weapons
             // Pellet patterns recentre on the bent direction
             Vector3 direction = ApplyMagnetism(ray, aimBlend);
 
-            PlaySound(GameSoundsSO.Active.weaponShot, damageSource.FireClip);
+            sounds.Shot(shot.BurstIndex);
 
             SelectDelivery(in stamped).Fire(ray.origin, direction, damageSource, in stamped);
 
@@ -316,18 +330,19 @@ namespace Combat.Weapons
             return delivery;
         }
 
-        private void PlayReloadAudio()
-        {
-            var rc = damageSource.Weapon != null ? damageSource.Weapon.reloadClip : null;
-            PlaySound(GameSoundsSO.Active.reload, rc);
-        }
-
-        // From the player's body, so it moves with them
-        private void PlaySound(SoundSO sound, AudioClip clip)
-            => SoundPlayer.PlayOn(sound, playerAim != null ? playerAim.transform : transform, clip);
+        // Called by WeaponLoadout as the weapon comes up
+        public void PlayDrawSound() => sounds.Draw();
 
         private void OnDisable()
         {
+            if (ammo != null)
+            {
+                ammo.ReloadStarted -= sounds.ReloadStarted;
+                ammo.ReloadCancelled -= sounds.Stop;
+                ammo.ShellInserted -= sounds.ShellInserted;
+                ammo.ShellsDone -= sounds.ShellsDone;
+            }
+            sounds.Stop();
             behavior?.Reset();
         }
     }

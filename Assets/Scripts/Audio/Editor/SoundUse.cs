@@ -26,6 +26,8 @@ namespace Combat.Audio.EditorTools
         public readonly List<string> TypesWithoutHit = new List<string>();
         public readonly List<WeaponClip> WeaponClips = new List<WeaponClip>();
         public readonly int Enemies;
+        // Weapons with their own shot, reload, draw and empty click, out of all of them
+        public readonly int Weapons, WithOwnSounds;
 
         private readonly HashSet<SoundSO> shared = new HashSet<SoundSO>();
         private readonly Dictionary<AudioClip, SortedSet<string>> users = new Dictionary<AudioClip, SortedSet<string>>();
@@ -53,12 +55,25 @@ namespace Combat.Audio.EditorTools
             TypesWithoutHit.Sort(StringComparer.OrdinalIgnoreCase);
 
             var weapons = All<WeaponSO>().ToList();
-            CountWeapons("Shot", weapons, w => w.fireClip);
-            CountWeapons("Empty click", weapons, w => w.emptyClip);
-            CountWeapons("Reload", weapons, w => w.reloadClip);
+            Weapons = weapons.Count;
+            foreach (var weapon in weapons.Where(w => w.sounds != null))
+                foreach (var clip in weapon.sounds.All()) Use(clip, weapon.displayName);
+            WithOwnSounds = weapons.Count(w => HasShot(w) && HasEmpty(w) && HasReload(w) && w.sounds.draw.Length > 0);
+            CountWeapons("Shot", weapons.Where(w => !HasShot(w)), w => w.fireClip);
+            CountWeapons("Empty click", weapons.Where(w => !HasEmpty(w)), w => w.emptyClip);
+            CountWeapons("Reload", weapons.Where(w => !HasReload(w)), w => w.reloadClip);
 
             Enemies = AssetDatabase.FindAssets("t:" + nameof(EnemyArchetypeSO)).Length;
         }
+
+        private static bool HasShot(WeaponSO w) => w.sounds != null && w.sounds.shot.Length > 0;
+        private static bool HasEmpty(WeaponSO w) => w.sounds != null && w.sounds.empty.Length > 0;
+
+        private static bool HasReload(WeaponSO w)
+            => w.sounds != null && (w.archetype != null && w.archetype.reloadStyle == ReloadStyle.PerShell ? w.sounds.HasShellReload : w.sounds.HasMagazineReload);
+
+        // Only plays the clips weapons give it
+        public bool OnlyWeaponClips(SoundSO sound) => List != null && sound == List.weaponDraw;
 
         // The game only reads sounds that are in the GameSounds list
         public bool IsShared(SoundSO sound) => shared.Contains(sound);
@@ -71,7 +86,7 @@ namespace Combat.Audio.EditorTools
         public IEnumerable<KeyValuePair<AudioClip, SortedSet<string>>> ClipsWithSeveralUsers()
             => users.Where(u => u.Value.Count > 1).OrderBy(u => u.Key.name, StringComparer.OrdinalIgnoreCase);
 
-        private void CountWeapons(string job, List<WeaponSO> weapons, Func<WeaponSO, AudioClip> clipOf)
+        private void CountWeapons(string job, IEnumerable<WeaponSO> weapons, Func<WeaponSO, AudioClip> clipOf)
         {
             foreach (var same in weapons.GroupBy(clipOf).OrderByDescending(g => g.Count()))
             {

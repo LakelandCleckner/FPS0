@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Diamondback
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: fe96250929e03157841df21579935cbe, type: 3}
+  - {fileID: 8300000, guid: 55f085c5e0f7c800c650bd0ce8ee63ee, type: 3}
+  - {fileID: 8300000, guid: 0f43fd36c7db0478c32c73838246757d, type: 3}
+  - {fileID: 8300000, guid: 98bf94963a40e67f9f8b9410f27a1847, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: c5221b0e8bb55e8b6214246810de7843, type: 3}
+  - {fileID: 8300000, guid: 2caefdf356528d2a97bc8ea2a8e72701, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 3c59878c6eaa121bf9eaa36714735a5b, type: 3}
+  - {fileID: 8300000, guid: dc336257c3f6991316a7492022ea7f3b, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: cd305e5600e135b87a175bc944d11a8f, type: 3}
+  - {fileID: 8300000, guid: 45fbb339cc0ae4f92123d3e0c2b2b953, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 38a7b603eff1cd82af34a158323a008b, type: 3}
+  - {fileID: 8300000, guid: 23ef1e40d5751e0db787b439ab359616, type: 3}
+  - {fileID: 8300000, guid: 7ea3cd00665ecd68a8b92db787e00178, type: 3}
+  - {fileID: 8300000, guid: 09f059d413209ea9e725ca48cc31bbf7, type: 3}
+  close:
+  - {fileID: 8300000, guid: 340bd2c734321c44111d3f0ee7a5ff19, type: 3}
+  - {fileID: 8300000, guid: cb76455ad392a0f5aad1d5887d944757, type: 3}

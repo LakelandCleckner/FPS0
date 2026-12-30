@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Coach
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 25fc7d9d9836cb280d528e5eafe8c582, type: 3}
+  - {fileID: 8300000, guid: ba8b82d89a431f09eca768387b90ef5e, type: 3}
+  - {fileID: 8300000, guid: 611f0945d6bb5361214f3fadb6af40fa, type: 3}
+  - {fileID: 8300000, guid: fc2da0178f07e6a156357cef7a230006, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 6a9fa5c52b423b58cc0e10391037a7cc, type: 3}
+  - {fileID: 8300000, guid: 89ac8f28bd281a269554bbca49f47469, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 90bcd79b5eb24ac88e10e0d0f565f262, type: 3}
+  - {fileID: 8300000, guid: 23b437e64c6f8cf7217000420aa99e77, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 293478c2b75418c717980a9e8a8916ee, type: 3}
+  - {fileID: 8300000, guid: 51232b187afaf2b23c5fc7d3f313d1b9, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: ce20ed566af25d4473ba629792f60e89, type: 3}
+  - {fileID: 8300000, guid: 439e20e91d23fdf0e4ddff3f6d39ed4e, type: 3}
+  ready:
+  - {fileID: 8300000, guid: dbdd3aacb4434596ee75f9d59b5728b8, type: 3}
+  - {fileID: 8300000, guid: 2c5c75b2c2dea1599a8fca6dcf14b475, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

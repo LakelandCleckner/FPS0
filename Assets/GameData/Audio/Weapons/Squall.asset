@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Squall
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: f1b3ef00f48a39765d8d0551ab052563, type: 3}
+  - {fileID: 8300000, guid: 283d6f505106e6eee13889d2358dc274, type: 3}
+  - {fileID: 8300000, guid: 5c56f963a6b431c1b19ab326121daba5, type: 3}
+  - {fileID: 8300000, guid: 7a291e5395619f5d611d1353daedab40, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 08735fe2f005b287572c559d9bc45451, type: 3}
+  - {fileID: 8300000, guid: cf851a17f299d3679b993d1741ef60b0, type: 3}
+  empty:
+  - {fileID: 8300000, guid: a716276a2dbf718fbe0d54e1a6368dc1, type: 3}
+  - {fileID: 8300000, guid: 98a277c8f645182226d7ce5208e79e0e, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 44f9ab0052bbd680d800aa795ca61dd6, type: 3}
+  - {fileID: 8300000, guid: 2f000453c5c3e55a5495a0b62f933e86, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 0c3538e9b8e1659a2c40034f53f37b33, type: 3}
+  - {fileID: 8300000, guid: 4f67a0ea45c339a4e2ea096ed1f25614, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 6cb29c39671915f3faa733d990fa1b39, type: 3}
+  - {fileID: 8300000, guid: 7b663eef219cbe297d87515e09216271, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Tinderbox
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: d1640ffc311e213885ba18e0ab3f232c, type: 3}
+  - {fileID: 8300000, guid: 32be4ea9f8fda4d37f5cb7e093b61be8, type: 3}
+  - {fileID: 8300000, guid: 95d4aac9fe7bc66ca675279b509a847c, type: 3}
+  burstInOrder: 1
+  draw:
+  - {fileID: 8300000, guid: 15bf159a1f19b5f60cbd8f06ba9d603a, type: 3}
+  - {fileID: 8300000, guid: f3c8fd7f3417c6823e7138e4e0c72478, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 37c58a2bc1d1fb2056ca0645eea1e688, type: 3}
+  - {fileID: 8300000, guid: b317e0873a83891957bcaef716b36440, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: d5edfc38e3ea44bf618befeba2bf20d8, type: 3}
+  - {fileID: 8300000, guid: f738a3b6b1876a1d819633b27bf446f8, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 396949d0df5126f1c8aa349e7af35a9f, type: 3}
+  - {fileID: 8300000, guid: 05a9d58283a7debe9093c48f046d3548, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 399d54fe84cd57c8a426f999fece1445, type: 3}
+  - {fileID: 8300000, guid: 385472d90455a76b995aaa334ba3fc64, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

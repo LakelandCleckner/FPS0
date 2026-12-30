@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Inferno
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: e945d5df7123bd490ce368b52e1650db, type: 3}
+  - {fileID: 8300000, guid: f1b47d0af4c1545bf6d42ae4d2afae3d, type: 3}
+  - {fileID: 8300000, guid: a6de925053249714b70627ac240f985b, type: 3}
+  - {fileID: 8300000, guid: ba76bbcec25146f2a5c537553d6f0778, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: f8284def1f8b8529b2869a2915fef7e6, type: 3}
+  - {fileID: 8300000, guid: 9266b42672503aafa0a91e55c5381ea7, type: 3}
+  empty:
+  - {fileID: 8300000, guid: e8518a9e3e6e2ea9c6526bfaa76773a1, type: 3}
+  - {fileID: 8300000, guid: ccf271ac6bdcdac0723e015d837c9e1c, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 41605c4e8db3a3fd08fd92a1d180933b, type: 3}
+  - {fileID: 8300000, guid: c94fe7d200457f3d5c02cdc810896f68, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 868a514ab4cd6d426254123a1c0ddac3, type: 3}
+  - {fileID: 8300000, guid: 57ebe5f8f6bfa8f63169fb1b95d6934f, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 455e70ffefda33dbbcfc1eb2af89e851, type: 3}
+  - {fileID: 8300000, guid: fef8ec31b60d2c5af45a810aead8c962, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

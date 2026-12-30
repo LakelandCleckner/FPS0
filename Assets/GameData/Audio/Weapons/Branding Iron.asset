@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Branding Iron
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: a8cf6f31380c28cdd72da20319046f9f, type: 3}
+  - {fileID: 8300000, guid: f4844272e38bc1408c47f05a94005c54, type: 3}
+  - {fileID: 8300000, guid: 539cd460b0ce2e75b3167f5b38400198, type: 3}
+  - {fileID: 8300000, guid: 212d2e02e8f2b8f4466949a9b05708fa, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: a7de1a737c7985d06e580b30835fc536, type: 3}
+  - {fileID: 8300000, guid: 35bb06e98c9dd9c2c74f348963c8f75a, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 83f766e03c91d4f473558bc2d06429bf, type: 3}
+  - {fileID: 8300000, guid: 549484ebb0ea17480b36858ccf15646e, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 2df7a6aa12012c2b7f0e2f9eb25ca64c, type: 3}
+  - {fileID: 8300000, guid: 2c2ca85d8418f62d7129ca09793f5cc7, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 88946e7df666dc6dc3c9473c68fe9681, type: 3}
+  - {fileID: 8300000, guid: 9945eef85f1f8b9666b7a64e7a3f2790, type: 3}
+  - {fileID: 8300000, guid: ccb133e72dc79bfae95953c3ce21dc58, type: 3}
+  - {fileID: 8300000, guid: 659a8ba77937a46b4cc0128c1ad576fe, type: 3}
+  close:
+  - {fileID: 8300000, guid: 4a4dd1215226bb54f7b78be1895d573c, type: 3}
+  - {fileID: 8300000, guid: 55d3f5272afaf196aa5a934f3a37786a, type: 3}

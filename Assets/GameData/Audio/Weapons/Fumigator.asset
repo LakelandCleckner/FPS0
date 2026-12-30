@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Fumigator
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 608df51724620fe23e5863c25542b90b, type: 3}
+  - {fileID: 8300000, guid: 65b1f7d6b12f0018aa580bf7e12f2e0e, type: 3}
+  - {fileID: 8300000, guid: b349c1b41729c4b7fc7f2c58bc432fd0, type: 3}
+  - {fileID: 8300000, guid: e903a589abc0d7baccb4002795b17f05, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 3bd9e618aa44f50bfaad3a27bbea54c8, type: 3}
+  - {fileID: 8300000, guid: 6724bf30e9f9873037a7cfb43e408d3a, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 0f414fcab237587abdd7366751466991, type: 3}
+  - {fileID: 8300000, guid: d0e6fdce5e2d641fd61e1d19846289c4, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 63221cd28d114038256fcd0e2d5618d6, type: 3}
+  - {fileID: 8300000, guid: 66aa46fdde346b491dfdbe195dc0fc4e, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 5cf4cffbbcce2f15db9f88d41278fab8, type: 3}
+  - {fileID: 8300000, guid: 25802bb5fdc6ac6ba017d4e8356e64de, type: 3}
+  ready:
+  - {fileID: 8300000, guid: b27c4caa1518aacf34ee45e4a296eab5, type: 3}
+  - {fileID: 8300000, guid: ec2f8bd5730006b68f83cb3d53c23453, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

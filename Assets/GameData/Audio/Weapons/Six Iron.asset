@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Six Iron
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 06db875859bebc2d07011216dd883f53, type: 3}
+  - {fileID: 8300000, guid: 46d03a75de82bc93d6654802215bd7bf, type: 3}
+  - {fileID: 8300000, guid: b09606f7edd2357630d3c34c4c476a2d, type: 3}
+  - {fileID: 8300000, guid: c067540ffc86f8e0ca8ab13d78eaa3ae, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 20aa9afc5a331a054eecfe453cdfef89, type: 3}
+  - {fileID: 8300000, guid: 9bba6f26639a7e6f0a689cece81a960d, type: 3}
+  empty:
+  - {fileID: 8300000, guid: b3ce19e543d43d35249d0dc474164912, type: 3}
+  - {fileID: 8300000, guid: e6895ca5002a8ec627e142fe40bfc64a, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: cbee76c95256d79cdbdd1fb8aefc4de6, type: 3}
+  - {fileID: 8300000, guid: 4c0ab98e8ef18ce8a0c5fb2b73aaf985, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 063c2292cb3b63bb071a6ee889ca9ace, type: 3}
+  - {fileID: 8300000, guid: 0812932be93cbf6e1cc192e5fc218e48, type: 3}
+  - {fileID: 8300000, guid: b504c838fe450b15f58164e3008d8c1f, type: 3}
+  - {fileID: 8300000, guid: 9b0f158df8476cbb060de064b3c02142, type: 3}
+  close:
+  - {fileID: 8300000, guid: 99cc11d96edba6dbe412bb39322d89b0, type: 3}
+  - {fileID: 8300000, guid: dba1c1a26b0fdd1abb77676870d5858e, type: 3}

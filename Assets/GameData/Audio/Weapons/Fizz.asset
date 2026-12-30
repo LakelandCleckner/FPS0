@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Fizz
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 065f07ef396b761e8270b05667ec1a66, type: 3}
+  - {fileID: 8300000, guid: c50bc7ff3577870977bb27bd0ae0bc67, type: 3}
+  - {fileID: 8300000, guid: cca018f643b80277685093032ae07be7, type: 3}
+  - {fileID: 8300000, guid: 3beffdfe644e7ec090bbef01eaf2d4e0, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 1b2b1a90a0030fc9db377f0c2d56b368, type: 3}
+  - {fileID: 8300000, guid: 4b2ae7c292fdec6c6ab3ad6d57971e65, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 97eaec34e894656726f9cbbf2e41fe95, type: 3}
+  - {fileID: 8300000, guid: 1cdb4ee3c395014dae5dd431297a2776, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 7305810eba3e2fe281e0efaa00f8c2ca, type: 3}
+  - {fileID: 8300000, guid: 598d1b5bbec078bdfe443002892871d6, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: c30914db38d8d6f0d415d4e35b38db32, type: 3}
+  - {fileID: 8300000, guid: 9dc41ee050fe88f4b5ab92ff57ac9f09, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 5e10115f583ea0c9830828c87901f640, type: 3}
+  - {fileID: 8300000, guid: 87a6cd17c9ba812fc4adcf1006ad784f, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

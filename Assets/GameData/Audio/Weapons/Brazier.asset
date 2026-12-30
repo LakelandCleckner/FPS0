@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Brazier
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 9d35398676885bdf4b14e253315236c9, type: 3}
+  - {fileID: 8300000, guid: 874bcc248920049e63c6287df0f4154a, type: 3}
+  - {fileID: 8300000, guid: b305908d60bdd225c8de6102a45d3f35, type: 3}
+  - {fileID: 8300000, guid: c720da64ed7ba20c3aa1060d2cb46742, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 3d6f2fb46e1e39ad49147a771494bab5, type: 3}
+  - {fileID: 8300000, guid: 455100d9f57a3bfd8a967418609c9604, type: 3}
+  empty:
+  - {fileID: 8300000, guid: f69db2484ee5882c4b347ee2e2ad40fb, type: 3}
+  - {fileID: 8300000, guid: 2575f902a6ef05df47a66fea504e1292, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: b67e551dcc7cec7b6f28b4d21285d285, type: 3}
+  - {fileID: 8300000, guid: 621fe354f4664eab9c1d3fa0f96ca79d, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: a67e3bfd58faaf9386884166ab65f6ba, type: 3}
+  - {fileID: 8300000, guid: 7be8e4a3d279400791c57a8862001e71, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 10ea1efdbf800da6701a7cb2749fd4d3, type: 3}
+  - {fileID: 8300000, guid: a5d2fb1c47baced9f6a8b828c451c3c9, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

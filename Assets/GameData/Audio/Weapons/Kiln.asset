@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Kiln
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 430bcea726f25aa6920527c2aafd1376, type: 3}
+  - {fileID: 8300000, guid: 8ebf112567273fefbfded60c358a1a0e, type: 3}
+  - {fileID: 8300000, guid: f8b65b0a58dd790aa6c79e681ab91d79, type: 3}
+  - {fileID: 8300000, guid: ca015cc7792573a13e2fd65c4febe068, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 78848d49cd7384a4789289e6d59c0b2c, type: 3}
+  - {fileID: 8300000, guid: f52ec3d4935bf005db2dd77ecdc9c5ba, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 2891887ea2def9f09ba5379d1fdae18c, type: 3}
+  - {fileID: 8300000, guid: 0480166725417c79ab964f0c76992dbc, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 8e1e037563ef5821f1c1bfa8ca0f7849, type: 3}
+  - {fileID: 8300000, guid: 4711b5d566cb0efa08cac2511edf4921, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 8ce3233b6c43b32bc646c26fbfa56e72, type: 3}
+  - {fileID: 8300000, guid: 20cba0ab155280601c5348346d63ff43, type: 3}
+  ready:
+  - {fileID: 8300000, guid: fa8af98a5bf88e37d82fde01fef9d82b, type: 3}
+  - {fileID: 8300000, guid: 699582030ba16a44a9038f8b64ef52ab, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

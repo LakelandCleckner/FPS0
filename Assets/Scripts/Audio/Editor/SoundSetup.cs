@@ -21,8 +21,8 @@ namespace Combat.Audio.EditorTools
         private const string Step = Clips + "Footsteps/Footstep0";
         private const string Tag = "[SoundSetup] ";
 
-        // Most at once for each group, in SoundGroup order
-        private static readonly int[] limits = { 4, 4, 6, 8, 12, 5, 4, 4, 3, 4 };
+        // Most at once for each group, in SoundGroup order. With the fading sources they stay under the 64 Unity mixes at once.
+        private static readonly int[] limits = { 4, 4, 8, 8, 12, 5, 4, 4, 3, 4 };
 
         private static readonly List<string> made = new List<string>();
         private static readonly List<string> problems = new List<string>();
@@ -43,9 +43,10 @@ namespace Combat.Audio.EditorTools
                 made.Add("GameSounds list");
             }
 
-            Fill(ref list.weaponShot, "Weapon Shot", SoundGroup.YourWeapons, 60, 5, 1f, Vector2.one, true, Shot);
-            Fill(ref list.emptyClick, "Empty Click", SoundGroup.YourWeapons, 40, 2, 1f, Vector2.one, true, Empty);
-            Fill(ref list.reload, "Reload", SoundGroup.YourWeapons, 70, 2, 1f, Vector2.one, true, Pickup);
+            Fill(ref list.weaponShot, "Weapon Shot", SoundGroup.YourWeapons, 60, 5, 1f, Vector2.one, false, Shot);
+            Fill(ref list.emptyClick, "Empty Click", SoundGroup.YourWeapons, 40, 2, 1f, Vector2.one, false, Empty);
+            Fill(ref list.reload, "Reload", SoundGroup.YourWeapons, 70, 3, 1f, Vector2.one, false, Pickup);
+            Fill(ref list.weaponDraw, "Weapon Draw", SoundGroup.YourWeapons, 50, 1, 1f, Vector2.one, false);
             Fill(ref list.hit, "Hit", SoundGroup.HitsAndKills, 40, 3, 0.5f, Vector2.one, false, DefaultHit);
             Fill(ref list.precisionHit, "Precision Hit", SoundGroup.HitsAndKills, 60, 3, 1f, new Vector2(1.25f, 1.25f), false, DefaultHit);
             Fill(ref list.statusDamageHit, "Status Damage Hit", SoundGroup.HitsAndKills, 10, 2, 0.25f, Vector2.one, false, DefaultHit);
@@ -55,6 +56,7 @@ namespace Combat.Audio.EditorTools
             Fill(ref list.coinPickup, "Coin Pickup", SoundGroup.PickupsAndWorld, 30, 2, 1f, Vector2.one, false, Pickup);
             Fill(ref list.ammoPickup, "Ammo Pickup", SoundGroup.PickupsAndWorld, 40, 2, 1f, Vector2.one, false, Pickup);
 
+            WeaponSoundSetup.Run(made, problems);
             ConnectMixer(list);
             EditorUtility.SetDirty(list);
             AssetDatabase.SaveAssets();
@@ -126,7 +128,7 @@ namespace Combat.Audio.EditorTools
             return names;
         }
 
-        private static void Ensure(string folder)
+        internal static void Ensure(string folder)
         {
             if (AssetDatabase.IsValidFolder(folder)) return;
             int slash = folder.LastIndexOf('/');

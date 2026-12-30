@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Bullhorn
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 5a46c24f5790ea528258f172d0c509c6, type: 3}
+  - {fileID: 8300000, guid: 19a8cffd7e20280b132f9c65fa0652b9, type: 3}
+  - {fileID: 8300000, guid: 2927f97057f75f5e534fe30f7ca7453f, type: 3}
+  - {fileID: 8300000, guid: 89ca6cd1785a7919d44978bdb1fd101b, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: b5f9ebcaf14a10df40319c3a1b043dd0, type: 3}
+  - {fileID: 8300000, guid: 434561606974a78d327a6373438e0c58, type: 3}
+  empty:
+  - {fileID: 8300000, guid: ccbc6e06ff83295c8d8d9c3faf98997c, type: 3}
+  - {fileID: 8300000, guid: 9fe57d9223770d7feb0d9dbce2f08ca4, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 37d41b75b1253766af4c9bae46de9e62, type: 3}
+  - {fileID: 8300000, guid: 1c4f5a7ec0248e02c97b1eed6b77638d, type: 3}
+  shell:
+  - {fileID: 8300000, guid: a1361a08e8dcf6d3cf7a11585973660d, type: 3}
+  - {fileID: 8300000, guid: bdc7a13bd40c57bf967d648c67b05501, type: 3}
+  - {fileID: 8300000, guid: 3b5cfdc20eb8ddade55dbb16fe4e96cf, type: 3}
+  - {fileID: 8300000, guid: abea23db08230d2704a3c4315dfb0a26, type: 3}
+  close:
+  - {fileID: 8300000, guid: 485434470124fe4a7e88ecc53933a01d, type: 3}
+  - {fileID: 8300000, guid: 873cb76d833083b08914a634c9843e66, type: 3}

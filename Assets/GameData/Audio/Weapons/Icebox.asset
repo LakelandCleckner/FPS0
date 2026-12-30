@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Icebox
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 0e9c5238bddc279d96060877e71af579, type: 3}
+  - {fileID: 8300000, guid: c5c7502bba126e2bf6cd081ccb9f2e4d, type: 3}
+  - {fileID: 8300000, guid: 7f0b903e1e786902bf58e261d817885c, type: 3}
+  - {fileID: 8300000, guid: c2eea666a2b6662f3b042065d86e1833, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 7ae93c58a5bf8a08e9df3683fdd5e0c9, type: 3}
+  - {fileID: 8300000, guid: 9fbec338e58dba5abd0d435b486767ff, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 5d4de0cc6ee536b60ca208a0e3d7cff9, type: 3}
+  - {fileID: 8300000, guid: a092ddd26e0b6deeeb680e7a372b637e, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 9c8cddd2ae6904a24bb5e08bc437314e, type: 3}
+  - {fileID: 8300000, guid: efb6c208ac9a2c7840898f9ecc881197, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 198ebedec46f4cab31183a6f19032d0b, type: 3}
+  - {fileID: 8300000, guid: acefbecdbc9fc6f3fbe2483fe2dd5c22, type: 3}
+  - {fileID: 8300000, guid: 3624506c21e6637ef51b6cbdb348db08, type: 3}
+  - {fileID: 8300000, guid: dbad9ab64f1f417adc1fe8ba545bbd2f, type: 3}
+  close:
+  - {fileID: 8300000, guid: c2e363b32b8c08b335b1766f00d22613, type: 3}
+  - {fileID: 8300000, guid: c5d8266face9d875fa4cd43490c83b10, type: 3}

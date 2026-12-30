@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Copperhead
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: fc744aef251582c1daa7e6a4b098e928, type: 3}
+  - {fileID: 8300000, guid: b4d40d1054440b3c2b30ecc3c819fd28, type: 3}
+  - {fileID: 8300000, guid: c9bf24b7e9e9462f54f9b571d558d464, type: 3}
+  - {fileID: 8300000, guid: 73ad640683d58fe5cfa880b9b1124350, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: e5dc1251618a8ea8db958d497f5c8309, type: 3}
+  - {fileID: 8300000, guid: 8987498246514126405d8b37e21ba875, type: 3}
+  empty:
+  - {fileID: 8300000, guid: b9eaf21cbee80eded5ec079ed0ff1fd1, type: 3}
+  - {fileID: 8300000, guid: 107d575026e017c04672f0ed156f593c, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: f403b5288e3080e784ff13eac7d40bda, type: 3}
+  - {fileID: 8300000, guid: 401f480065fe7f1fa94edebcaf0e2bb9, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 8a6bfd27b4217568fc68b2ed499ce5e4, type: 3}
+  - {fileID: 8300000, guid: 553747033fd8d8a124ad7d9a58c2814c, type: 3}
+  - {fileID: 8300000, guid: 5b3ff46ba9fbf50bb7a5f3dcd7590829, type: 3}
+  - {fileID: 8300000, guid: 6972672807aa15816a4ad7fc9a3d22a1, type: 3}
+  close:
+  - {fileID: 8300000, guid: 2a18d0a5fdef8eb36ea3778bfabcf2c6, type: 3}
+  - {fileID: 8300000, guid: 4ba9af1e44f338392df380ccaed19007, type: 3}

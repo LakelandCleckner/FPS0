@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Drummer
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 82d7d1b303e86bfb21b2f2035013f9e0, type: 3}
+  - {fileID: 8300000, guid: df2a5bce4648251941c5fb4b8863f2d2, type: 3}
+  - {fileID: 8300000, guid: 0068fa023c0aff705127609339bf0b61, type: 3}
+  - {fileID: 8300000, guid: 69e04a88f54820bb43294d40f824ec32, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: f59c1e0bad899c54a8de49729d6af13c, type: 3}
+  - {fileID: 8300000, guid: 73d0b9b4e662feb5840d6a07aa046dec, type: 3}
+  empty:
+  - {fileID: 8300000, guid: abc268b6483f3f759f303dae8b32b391, type: 3}
+  - {fileID: 8300000, guid: edb559aca9a0aa2054f8bcaf994b136e, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 07f1faacfc260d8d864fb67254c26f0a, type: 3}
+  - {fileID: 8300000, guid: 1124b1008dbc3fdc78c6cbcf7a7f9180, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: eef2e860bfafe6d42a1766875789e7d7, type: 3}
+  - {fileID: 8300000, guid: f17aa73b4f3ba601147ede27e0e704d1, type: 3}
+  ready:
+  - {fileID: 8300000, guid: e15f8bfdc24eefbe00a047c87feea2b1, type: 3}
+  - {fileID: 8300000, guid: 20ac8dc2b6701529f231d296b16d8909, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

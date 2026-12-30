@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Midge
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: d1f4b9edbba4576639367f1f0743f5f8, type: 3}
+  - {fileID: 8300000, guid: 8944d471e6c4e56906f1e2aafb781bfe, type: 3}
+  - {fileID: 8300000, guid: f0b1b150eb198c2a1db75daec5a0680f, type: 3}
+  - {fileID: 8300000, guid: c2f317768d1452ab68eded029b15d345, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 5b6d53f4fe7334cf77d8130f55714ac5, type: 3}
+  - {fileID: 8300000, guid: feea90478b0ca40bd9db86678ee073ce, type: 3}
+  empty:
+  - {fileID: 8300000, guid: f10a34e94afae95977d52659e067d426, type: 3}
+  - {fileID: 8300000, guid: 2108810c1cb42b22936b00f2a1d61808, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: f3289e4c6694768b387b5e513ac2c204, type: 3}
+  - {fileID: 8300000, guid: 38e11669eeaf1602f59d7b4d50811c28, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 0ca01fad973ba88469923303f0661181, type: 3}
+  - {fileID: 8300000, guid: d8f6f10fc6f39cbd13b4219c465a86cb, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 83418a76152783fac586828771979dbf, type: 3}
+  - {fileID: 8300000, guid: 972c63f1e3f558e0a41746e0aec08b91, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

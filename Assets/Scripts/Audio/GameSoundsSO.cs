@@ -23,10 +23,12 @@ namespace Combat.Audio
         public AudioMixer mixer;
         public List<GroupEntry> groups = new List<GroupEntry>();
 
-        [Header("Your weapons (each weapon's own clip is used when it has one)")]
+        [Header("Your weapons (each weapon's own clips are used when it has them)")]
         public SoundSO weaponShot;
         public SoundSO emptyClick;
         public SoundSO reload;
+        [Tooltip("Has no clip of its own: only weapons with a draw clip make a sound.")]
+        public SoundSO weaponDraw;
 
         [Header("Hits (each damage type's own clip is used when it has one)")]
         public SoundSO hit;
@@ -69,6 +71,7 @@ namespace Combat.Audio
             if (weaponShot != null) yield return weaponShot;
             if (emptyClick != null) yield return emptyClick;
             if (reload != null) yield return reload;
+            if (weaponDraw != null) yield return weaponDraw;
             if (hit != null) yield return hit;
             if (precisionHit != null) yield return precisionHit;
             if (statusDamageHit != null) yield return statusDamageHit;

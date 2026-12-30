@@ -20,7 +20,7 @@ MonoBehaviour:
   importance: 60
   mostAtOnce: 5
   shortestGap: 0.02
-  inWorld: 1
+  inWorld: 0
   nearDistance: 1
   farDistance: 500
   playsWhilePaused: 0

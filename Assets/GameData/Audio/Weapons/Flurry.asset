@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Flurry
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 6f13644912aa3bd968d901c7cbdd5904, type: 3}
+  - {fileID: 8300000, guid: 9439ade12ee23d4c3f7bdf9b5c3d11ab, type: 3}
+  - {fileID: 8300000, guid: efc2b66bf446ed6f24e21ea7daf9f107, type: 3}
+  - {fileID: 8300000, guid: ffbd051fa6d98c5cf781da561ed621b8, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 2c4b68e6fa74d32e2a123d75936e2334, type: 3}
+  - {fileID: 8300000, guid: e1df76a76998ac9f34f31800adcf1e9d, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 85f288385f388f6efa11512ab9cfbf49, type: 3}
+  - {fileID: 8300000, guid: 5f28930bd6974475e95714473c0691f6, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 781809a6083b80b75be4203aa21755d9, type: 3}
+  - {fileID: 8300000, guid: f989b2dd886c8c01b7f9223bd453c758, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 77028ef73160cbe5ddeb5359e5b8d08a, type: 3}
+  - {fileID: 8300000, guid: 9ade17495ba30f327307848d610b04aa, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 706a2da1f8cce3eef99023a06863d6d7, type: 3}
+  - {fileID: 8300000, guid: 80097ccf35c6c3ed65ef69bee8d9377c, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

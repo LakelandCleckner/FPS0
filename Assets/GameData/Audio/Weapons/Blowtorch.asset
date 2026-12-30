@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Blowtorch
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 67bc9aa344c0757fb82b5e6cee9a6987, type: 3}
+  - {fileID: 8300000, guid: 3d19eb3e776dc60cf9d3631ba9202c18, type: 3}
+  - {fileID: 8300000, guid: 1cde66613ef01c19b8f3fb8021ef21f0, type: 3}
+  - {fileID: 8300000, guid: 06db5171a56300444d0fecb6d1b17559, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 5bf7e0b370b73f906122ddf74dc15ff0, type: 3}
+  - {fileID: 8300000, guid: 48097eabf66c0d124f614a71165e7cbc, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 332f6f364f93af6aa5783c0733f5bd16, type: 3}
+  - {fileID: 8300000, guid: 22d0dd9a8b15dc57129dbd9fd6b6a837, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: fc94faae9883d5c7e60c72e3e73ef9db, type: 3}
+  - {fileID: 8300000, guid: cf39a4a8ee2be9dc1764ee8d9a112101, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 6093251420d4fa6fa2ce0aded0247369, type: 3}
+  - {fileID: 8300000, guid: 34d6955acdcff04933b6213efa27644f, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 6e23f63ff18ae40ca68099c7337ce08c, type: 3}
+  - {fileID: 8300000, guid: f3ea336c3ed54132829a08c655ccefdb, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

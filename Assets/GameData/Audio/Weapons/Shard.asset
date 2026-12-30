@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Shard
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 94732e1405b6248b64be07257ac5d4cd, type: 3}
+  - {fileID: 8300000, guid: f098412c95b7367d58733e6009453bfd, type: 3}
+  - {fileID: 8300000, guid: d30e3c9092d6f836b859abecd7a0cb0e, type: 3}
+  - {fileID: 8300000, guid: 6d6a53b9e761bdabe8c1ff95cd50215c, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: fd4d5f3437aa98cd311605046cf7f893, type: 3}
+  - {fileID: 8300000, guid: aa5e05523972c0ebca5c96acd7e3d004, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 6dededb3f2f76b85a1c480e518044546, type: 3}
+  - {fileID: 8300000, guid: e3e83caeb5585e1be7e27d201918d262, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 2fed0618ade6492e61befdded35f181a, type: 3}
+  - {fileID: 8300000, guid: c3857f1bad53e60b585a1a9785245eea, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 3ed06e7eb5d30aa529f45cdea147498d, type: 3}
+  - {fileID: 8300000, guid: 11742269627bc129dc080e445a7ffcc7, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 747ff4bd620c512c28034032ec6bb564, type: 3}
+  - {fileID: 8300000, guid: 344a25350c060c315cc18476ab001769, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

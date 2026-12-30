@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Spark Gap
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: f394d50f5b2c2f300ef72e2afe2dfd16, type: 3}
+  - {fileID: 8300000, guid: ddee73c8a6335d72b7777ad278df868a, type: 3}
+  - {fileID: 8300000, guid: 23b87bd3accee3fa56f993b949636a41, type: 3}
+  - {fileID: 8300000, guid: 447d8485449b2ebf3d46e7e9a07228bc, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 8a1f2e75b67071a3b7e99834eb506097, type: 3}
+  - {fileID: 8300000, guid: 9b32d40937ca564872e79887875e50ee, type: 3}
+  empty:
+  - {fileID: 8300000, guid: ca2446f0f91b464c9604f3b3b40d399e, type: 3}
+  - {fileID: 8300000, guid: 49218302089cffb48ace8b7c9d4169f7, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 9e290e2d65fc0facc02847f679c718e8, type: 3}
+  - {fileID: 8300000, guid: 71bba92c2c15a6430d72716d1aa9bbc9, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 97e3137a495178f0e8cbf08d45567ce8, type: 3}
+  - {fileID: 8300000, guid: 0bd067d6ff654742ae0f35bd86b29272, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 75b12879c8ba658e876088df0e7660c1, type: 3}
+  - {fileID: 8300000, guid: a39c45992d3e95e61e8aea3c32caf5ae, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

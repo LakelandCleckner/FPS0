@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Hailstorm
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: e387fe5727a76a0640241b66b2cae8ec, type: 3}
+  - {fileID: 8300000, guid: 6432cd54e481102eda0c266a984ff390, type: 3}
+  - {fileID: 8300000, guid: 78d52e95c13b63e361951cef83b6b03f, type: 3}
+  - {fileID: 8300000, guid: c81afe4378bc53cab3984f9ef190d39b, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: c47b263d4f87185a431c563a3bb125f5, type: 3}
+  - {fileID: 8300000, guid: cb531d5589c67650c22f8b8a80556547, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 1bf8d6b6fe3a2c17f2a12ea2d62bd5cd, type: 3}
+  - {fileID: 8300000, guid: 1a8bf22a384313bca9cb48377a5bfa31, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 08252e48b1624dc6c8fc98560affce60, type: 3}
+  - {fileID: 8300000, guid: 515522c967a523c24595bccc8ca1605e, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 8b14cc3fb45b630cbd8bf51d6ab9a7b8, type: 3}
+  - {fileID: 8300000, guid: b24b59a06fe344a4344bcd0ca2ac3326, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 5ad667cc2d70cca658c13f8aa77b3e7b, type: 3}
+  - {fileID: 8300000, guid: 162e918eadb9968ff05d5038b359e395, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

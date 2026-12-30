@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Frostbark
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 096ecc9e88d508b0fe0d4e65205725c5, type: 3}
+  - {fileID: 8300000, guid: 30984f0aafa8989223d9eb253bd5661a, type: 3}
+  - {fileID: 8300000, guid: 7aebe85c38cad33e3d2558afd5265d89, type: 3}
+  - {fileID: 8300000, guid: cec863c3868a309fbb6cf31dd868b3a6, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 8e5ab8c0378c05bbae2f47e6d4fe05f7, type: 3}
+  - {fileID: 8300000, guid: 3700da7e36cc6f22682cf73d62f52ac4, type: 3}
+  empty:
+  - {fileID: 8300000, guid: a92509f4c96134d5fa343c4639576f07, type: 3}
+  - {fileID: 8300000, guid: 38179557ecf12108f4c69c4b692d2832, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: eea49e95a3c9f922d0b12944735700ac, type: 3}
+  - {fileID: 8300000, guid: 3db3cbbacfe525bb91d01198b37ae666, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 1717da2cd94dc65373e6fdfd98e24954, type: 3}
+  - {fileID: 8300000, guid: bfe9e18f527f7cd497de620b5ac4a78f, type: 3}
+  - {fileID: 8300000, guid: d36c94292c9263bb687e919276759cb1, type: 3}
+  - {fileID: 8300000, guid: d9f84eb255f4f9807cfe090e85fb10a3, type: 3}
+  close:
+  - {fileID: 8300000, guid: a911d5092e95656ed119daa2023bfa94, type: 3}
+  - {fileID: 8300000, guid: cf78c04b043928cca50f17a5aa541e35, type: 3}

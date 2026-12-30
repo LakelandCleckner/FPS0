@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Sprayer
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 3ea46a8144ff4a92eb4943ec624d92ee, type: 3}
+  - {fileID: 8300000, guid: 049336e7afe002c5c3ab7a265264a9cf, type: 3}
+  - {fileID: 8300000, guid: 0cd739a6eba4b8bc92a2c54b7dc3f23f, type: 3}
+  - {fileID: 8300000, guid: 7cc9d5120301067d42c755b1de43e948, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: a4efa90272c1d7d9c9e429463efe8b8b, type: 3}
+  - {fileID: 8300000, guid: 4153025e2e77fb6d2da22b3c02e24d46, type: 3}
+  empty:
+  - {fileID: 8300000, guid: caba3a34aae95b7182c528971ae7a949, type: 3}
+  - {fileID: 8300000, guid: d16d9d1bce126d0584756d5284254ac2, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: be61a049ee3f0e45eda49287b82352a8, type: 3}
+  - {fileID: 8300000, guid: f8d2137edc58f9e4d5acea89df0cac84, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 5dea3d523462d1c47cdda9aa9a4464d7, type: 3}
+  - {fileID: 8300000, guid: aa154c11c59a496a4d715eb40a54a1e2, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 6f0cc421af1d1c640404065424deaea6, type: 3}
+  - {fileID: 8300000, guid: b31c5830c567642f5061314f1b290c14, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

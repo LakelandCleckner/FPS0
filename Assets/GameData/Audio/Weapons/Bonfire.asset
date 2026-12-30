@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Bonfire
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 9fe3d1e10df407e1b3ba48c1ee85d139, type: 3}
+  - {fileID: 8300000, guid: 7ac7828e145a4402a2c0b7d8a7127a67, type: 3}
+  - {fileID: 8300000, guid: df56ee55f93cbfde31f195955781ef81, type: 3}
+  - {fileID: 8300000, guid: c9a4f4522f0a3e26ed4b61b245a678bb, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: c1fd8111d0c77c9455ccfbb34c543dab, type: 3}
+  - {fileID: 8300000, guid: 19fc009a72e7d03c0c1b779ab5e49282, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 834972f183402675b0e99de296b50784, type: 3}
+  - {fileID: 8300000, guid: 6ca1e29fba62b81e4b8054a13fbb618f, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: fdd7a52e9ad7e3d003db872fe8f608c1, type: 3}
+  - {fileID: 8300000, guid: 52e8f2d5faed27af7d83ce84aa60fe80, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 41da00bceb93e272bb312ee3f4af7f2d, type: 3}
+  - {fileID: 8300000, guid: a32c51d252d364002ed281360cf957b9, type: 3}
+  - {fileID: 8300000, guid: 087d06f790499402736c0ec63bf85cf4, type: 3}
+  - {fileID: 8300000, guid: aa8070cb4b7c02494124414b4931fbcd, type: 3}
+  close:
+  - {fileID: 8300000, guid: 5346d5882ba4356d873e96bdc4c0bd0a, type: 3}
+  - {fileID: 8300000, guid: 8d74a92259b98d7a33a0518cb11d1f51, type: 3}

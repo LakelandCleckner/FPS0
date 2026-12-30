@@ -81,6 +81,8 @@ namespace Combat.Weapons
         public InfiniteReservesOverride infiniteReservesOverride = InfiniteReservesOverride.UseArchetype;
 
         [Header("Audio (per-weapon identity)")]
+        [Tooltip("This weapon's own clips. The three below only play for a part this has no clips for.")]
+        public Combat.Audio.WeaponSoundsSO sounds;
         public AudioClip fireClip;
         public AudioClip emptyClip;
         public AudioClip reloadClip;

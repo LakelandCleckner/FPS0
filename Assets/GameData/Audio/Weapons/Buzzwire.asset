@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Buzzwire
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: c7312a9d1c7efe70c1e0f763a883279a, type: 3}
+  - {fileID: 8300000, guid: 8f024e8b5759fbaba41b3aff4f033861, type: 3}
+  - {fileID: 8300000, guid: 6c9f01d9fe6bd1d81d43ba90fcbb263f, type: 3}
+  - {fileID: 8300000, guid: d8cdcd724418e2eb21ffffd022ff9e3f, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 2ebac85cfa155f0476786a3c3927e6da, type: 3}
+  - {fileID: 8300000, guid: 6072faf01519de9b7c957a9413ef2f92, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 46a081e40bbd0f775ed528f94b668b73, type: 3}
+  - {fileID: 8300000, guid: 811db600e3af090eaf4162a849881a00, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: f2d3e2e592ec97716cbd65ecb711bf79, type: 3}
+  - {fileID: 8300000, guid: 02c0e2360a01ef1ab4ecb1bc5526c23e, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: c8979a4d71246f4ed8a6bd28023beffd, type: 3}
+  - {fileID: 8300000, guid: 0aec32b6dce2b071221a6fe6acf3a36a, type: 3}
+  ready:
+  - {fileID: 8300000, guid: f6a1cdeca736d45532569c5b98ba1caa, type: 3}
+  - {fileID: 8300000, guid: f59883f85c56f222543512959e81dfdf, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

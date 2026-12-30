@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Plinker
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 0ea8f94a8b891e1b7f7be9e1ae0ae70d, type: 3}
+  - {fileID: 8300000, guid: 073605f7479034555168825291ae607e, type: 3}
+  - {fileID: 8300000, guid: 51301a9a21f2b95f2a1f45d58f1c6e2b, type: 3}
+  - {fileID: 8300000, guid: 1fa87c1b7867d2e91bef56dd52c0d070, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 1986bc26da655313159403da302b5382, type: 3}
+  - {fileID: 8300000, guid: ebc5e13641fbdacde77895f42289b842, type: 3}
+  empty:
+  - {fileID: 8300000, guid: d66021a9d24fa1db81d800ad22003c4a, type: 3}
+  - {fileID: 8300000, guid: b7b1a90c4d1a4061aa2caaead213e783, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: cc1868c66378f59bd3ceaf1a7c8aafbd, type: 3}
+  - {fileID: 8300000, guid: 6dc1a719d390cf58b58455754887f04e, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: bfafc0b79317c74efce6f195380b5683, type: 3}
+  - {fileID: 8300000, guid: f699a0071072d10d1eef4b74dedcea9c, type: 3}
+  ready:
+  - {fileID: 8300000, guid: a6ad343504201b298686dca30af8430f, type: 3}
+  - {fileID: 8300000, guid: 40a120afd5fa010818160a21cff147cc, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

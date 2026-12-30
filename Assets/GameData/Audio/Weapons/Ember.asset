@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Ember
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 020c876431e706573cafb37a52470781, type: 3}
+  - {fileID: 8300000, guid: b102d49587ab59650b9bf61a924c9a96, type: 3}
+  - {fileID: 8300000, guid: d5fbe59579c74917b39214cb7093dec2, type: 3}
+  - {fileID: 8300000, guid: 6133e7e96d18d3850583140da596e290, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 0b56aef2aa51f158e79d6b2aa3364a2e, type: 3}
+  - {fileID: 8300000, guid: 5e0be3fec599a481d158958fcf2bb085, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 16b186bba2938bd29986479ad525392f, type: 3}
+  - {fileID: 8300000, guid: a2776cc8b34e55f4210773eeea99b297, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 13dcc818f37f205b1a689bbbb1526005, type: 3}
+  - {fileID: 8300000, guid: 23dae10bd82bb00444dde76822afc82b, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: db38a7f30d56b3f1e86e394850b6686c, type: 3}
+  - {fileID: 8300000, guid: 740ac53b02d50a61c40047ff113980cd, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 142710e804a47ab8d1ffd53bc220a7e1, type: 3}
+  - {fileID: 8300000, guid: 4ecec5582c4175f1c7e62c1eee4e8917, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

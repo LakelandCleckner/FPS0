@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Bile
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 9c849b32c64c702ea32e0ceb0ccbed8c, type: 3}
+  - {fileID: 8300000, guid: 8aae52f785ffe21ae6c046365ee5aa4b, type: 3}
+  - {fileID: 8300000, guid: cfcde5f488f130621e8e1f030d53d789, type: 3}
+  - {fileID: 8300000, guid: 639713cc251755c9113616e0b53a61db, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 440032537ef5ee6930d582a911ca29a9, type: 3}
+  - {fileID: 8300000, guid: 7c8496533e26ab01b5d4cf22172d9a21, type: 3}
+  empty:
+  - {fileID: 8300000, guid: d74c7b767d40a91f08d2292fde327053, type: 3}
+  - {fileID: 8300000, guid: 71f27672b1962d2c02f9c0fd8ee2fc5e, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: c33c5e3f66cd56cd906e0e0e8aace342, type: 3}
+  - {fileID: 8300000, guid: 1d6ecf123f72dc846de17d04ea7fec10, type: 3}
+  shell:
+  - {fileID: 8300000, guid: cf800024bbefbc1f98ae31d354eb39dd, type: 3}
+  - {fileID: 8300000, guid: 1a88b27fdddaf14698121372df2f54f0, type: 3}
+  - {fileID: 8300000, guid: 2377ebd1b097593ab7827527da86771b, type: 3}
+  - {fileID: 8300000, guid: 0c0420808459d0574fab71544b4116aa, type: 3}
+  close:
+  - {fileID: 8300000, guid: 7b76eecfb9a401d576257c4ad9222fe0, type: 3}
+  - {fileID: 8300000, guid: 7f647847d54bea107aaccc47d68710f0, type: 3}

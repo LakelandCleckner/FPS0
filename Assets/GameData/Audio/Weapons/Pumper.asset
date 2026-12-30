@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Pumper
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 9b17c21480180267412f5b6f0679d262, type: 3}
+  - {fileID: 8300000, guid: fc98a054327335d948247c6509e953fe, type: 3}
+  - {fileID: 8300000, guid: c147a9aa67c8ecad08ad9d51a14fc44d, type: 3}
+  - {fileID: 8300000, guid: 04a813402526e63b82e80f916cfe2933, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: a0500193f67a3403c5df361d84f05f4b, type: 3}
+  - {fileID: 8300000, guid: 8bd4f7a7dc9f4d82fbb89fe6e52cc87d, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 782b3a824f5a486ff01dfbe0e59e50a4, type: 3}
+  - {fileID: 8300000, guid: 730593910959375dee7cadf1b860547a, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 45d6aefe139c4009a28f9be8e98f2281, type: 3}
+  - {fileID: 8300000, guid: 92dc061383bbd06297f66e29a86ee477, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 092995d460ee03bf3cfc1f513a7c8349, type: 3}
+  - {fileID: 8300000, guid: 232a5891fe9a558f57572e5b678188ee, type: 3}
+  - {fileID: 8300000, guid: 4eacf9348e81488615fb415e607dfb5e, type: 3}
+  - {fileID: 8300000, guid: feee913a26f34e4645dd897dc33d6690, type: 3}
+  close:
+  - {fileID: 8300000, guid: 10d2bc97c4fd3f69e34db4f46eff294d, type: 3}
+  - {fileID: 8300000, guid: 8998106b7fc015cf56d67f4b199ce1de, type: 3}

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Voltslug
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: e50b2adbba0789fa4abd3dd5b4f6df47, type: 3}
+  - {fileID: 8300000, guid: c948bf9ee894c132ecae0c0b2602db1b, type: 3}
+  - {fileID: 8300000, guid: a88ee8a9546e24360709a7c5fdc9f0c2, type: 3}
+  - {fileID: 8300000, guid: 93395578a770cfad390f699471ade1f1, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 7baba3c04051c0827597b37376100ca3, type: 3}
+  - {fileID: 8300000, guid: afd6ec801d4e2f660db2c8a022d2c5f7, type: 3}
+  empty:
+  - {fileID: 8300000, guid: cf3762c19c836f122a93725b4384153f, type: 3}
+  - {fileID: 8300000, guid: 554c8d628e471e4e03e3213535aa3d6c, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 6407b3dae91645cecec447683d7c2fc4, type: 3}
+  - {fileID: 8300000, guid: 0b1449c31cb931405b4af8a0f5db8291, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 7a7506f11afd7c1d6318965dd84ca835, type: 3}
+  - {fileID: 8300000, guid: 2e959d8e4e417aa19e34d748ac94961d, type: 3}
+  - {fileID: 8300000, guid: 00a69460b7b4d85d7e86fd3341669381, type: 3}
+  - {fileID: 8300000, guid: 8b4004c90a9a376e0b1567039bf1de65, type: 3}
+  close:
+  - {fileID: 8300000, guid: ab2be03442bfc1527500a13ffef4e287, type: 3}
+  - {fileID: 8300000, guid: 001ed7ae5fb387742a8483d151f5af93, type: 3}
