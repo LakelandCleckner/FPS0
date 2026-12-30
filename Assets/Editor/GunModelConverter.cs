@@ -28,6 +28,7 @@ public static class GunModelConverter
             packName = Path.GetFileName(prefab);
             for (int i = 0; i < partNames.Length; i++)
                 parts[i == 0 ? packName : $"{packName}_{i + 1}"] = partNames[i];
+            parts[packName[..(packName.LastIndexOf('_') + 1)] + "Bullets"] = "AmmoBelt";   // the pack leaves the number off belts
         }
     }
 
@@ -76,7 +77,73 @@ public static class GunModelConverter
         new Gun("Python", "LowPolyWeapons2/Prefabs/Pistols/Pistol_02_C1",
             "Body", "CylinderArm", "Cylinder", "Hammer", "Trigger"),
         new Gun("SnubRevolver", "LowPolyWeapons2/Prefabs/Pistols/Pistol_05_C1",
-            "Body", "CylinderArm", "Cylinder", "Hammer", "Trigger")
+            "Body", "CylinderArm", "Cylinder", "Hammer", "Trigger"),
+        new Gun("AK47", "LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_01_C1",
+            "Body", "Trigger", "Magazine", "ChargingHandle"),
+        new Gun("G36", "LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_03_C1",
+            "Body", "Magazine", "ChargingHandle", "Trigger", "FrontSight", "RearSight"),
+        new Gun("SCAR", "LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_04_C1",
+            "Body", "Magazine", "Trigger", "ChargingHandle"),
+        new Gun("AR15", "LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_05_C1",
+            "Body", "Trigger", "ChargingHandle", "Magazine", "Stock"),
+        new Gun("AUG", "LowPolyWeapons/Prefabs/AssaultRifle/AssaultRifle2_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle"),
+        new Gun("MP5K", "LowPolyWeapons2/Prefabs/SMG/SMG_04_C1",
+            "Body", "Magazine", "Trigger", "RearSight", "FrontSight", "Stock"),
+        new Gun("MP7", "LowPolyWeapons/Prefabs/SMG/SMG3_01",
+            "Body", "Trigger", "Magazine", "ChargingHandle"),
+        new Gun("MP9", "LowPolyWeapons2/Prefabs/SMG/SMG_03_C1",
+            "Body", "ChargingHandle", "Trigger", "Magazine"),
+        new Gun("UMP45", "LowPolyWeapons/Prefabs/SMG/SMG6_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle", "Sights"),
+        new Gun("Vector", "LowPolyWeapons2/Prefabs/SMG/SMG_05_C1",
+            "Body", "Magazine", "Trigger", "RearSight", "FrontSight"),
+        new Gun("Bizon", "LowPolyWeapons/Prefabs/SMG/SMG5_01",
+            "Body", "Magazine", "ChargingHandle", "Trigger"),
+        new Gun("MAC10Plain", "LowPolyWeapons/Prefabs/SMG/SMG1_01",
+            "Body", "Magazine", "Trigger", "BoltHandle"),
+        new Gun("SawedOff", "LowPolyWeapons/Prefabs/Shotguns/Shotgun4_01",
+            "Body", "Barrels", "Trigger"),
+        new Gun("Shockwave", "LowPolyWeapons2/Prefabs/Shotguns/Shotgun_02_C1",
+            "Body", "Pump", "Trigger"),
+        new Gun("AWM", "LowPolyWeapons2/Prefabs/SniperRifles/SniperRifle_01_C1",
+            "Body", "Magazine", "Trigger", "Bolt"),
+        new Gun("SR25", "LowPolyWeapons2/Prefabs/SniperRifles/SniperRifle_02_C1",
+            "Body", "Stock", "Magazine", "Trigger"),
+        new Gun("Winchester70", "LowPolyWeapons2/Prefabs/SniperRifles/SniperRifle_03_C1",
+            "Body", "Bolt", "Trigger"),
+        new Gun("TikkaT3", "LowPolyWeapons2/Prefabs/SniperRifles/SniperRifle_04_C1",
+            "Body", "Bolt", "Trigger"),
+        new Gun("Remington700", "LowPolyWeapons/Prefabs/SniperRifle/SniperRifle3_01",
+            "Body", "Bolt", "Trigger"),
+        new Gun("BarrettM82", "LowPolyWeapons/Prefabs/SniperRifle/SniperRifle4_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle"),
+        new Gun("VSS", "LowPolyWeapons/Prefabs/SniperRifle/SniperRifle6_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle"),
+        new Gun("M249", "LowPolyWeapons/Prefabs/LMG/LMG2_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle"),
+        new Gun("PKM", "LowPolyWeapons/Prefabs/LMG/LMG3_01",
+            "Body", "Magazine", "ChargingHandle", "Trigger"),
+        new Gun("Thompson", "LowPolyWeapons/Prefabs/LMG/LMG4_01",
+            "Body", "Magazine", "BoltHandle", "Trigger"),
+        new Gun("Evolys", "LowPolyWeapons2/Prefabs/MG/MG_02_C1",
+            "Body", "ChargingHandle", "Trigger", "RearSight", "FrontSight", "Magazine", "AmmoBelt", "BipodMount", "BipodLegLeft", "BipodLegRight"),
+        new Gun("RPD", "LowPolyWeapons2/Prefabs/MG/MG_03_C1",
+            "Body", "Trigger", "Magazine", "AmmoBelt", "BipodMount", "BipodLegRight", "BipodLegLeft", "RearSight", "FrontSight", "ChargingHandle"),
+        new Gun("M2Browning", "LowPolyWeapons2/Prefabs/MG/MG_04_C1",
+            "Body", "ChargingHandle", "Trigger", "Magazine", "AmmoBelt", "Mount", "Tripod"),
+        new Gun("Minigun", "LowPolyWeapons2/Prefabs/MG/MG_01_C1",
+            "Body", "Barrels", "Trigger"),
+        new Gun("MinigunRinged", "LowPolyWeapons/Prefabs/LMG/LMG1_01",
+            "Body", "Barrels", "Trigger"),
+        new Gun("MGL", "LowPolyWeapons/Prefabs/HeavyWeapon/HeavyWeapon1_01",
+            "Body", "Cylinder", "Trigger"),
+        new Gun("RPG7", "LowPolyWeapons2/Prefabs/HeavyWeapons/HW_01_C1",
+            "Body", "Trigger", "Rocket", "FrontSight", "RearSight"),
+        new Gun("M72LAW", "LowPolyWeapons2/Prefabs/HeavyWeapons/HW_02_C1",
+            "Body", "Tube", "Trigger", "RearSight", "FrontSight", "Rocket"),
+        new Gun("Javelin", "LowPolyWeapons2/Prefabs/HeavyWeapons/HW_03_C1",
+            "Body", "Eyepiece", "Trigger")
     };
 
     // The pack's shared color texture, read straight from its file.
@@ -148,7 +215,7 @@ public static class GunModelConverter
 
         if (!root.TryGetComponent(out MeshFilter filter)) return;
         var renderer = root.GetComponent<MeshRenderer>();
-        var body = new GameObject(gun.packName);
+        var body = new GameObject(filter.sharedMesh.name);   // the root of a mounted gun holds its tripod, not its body
         body.transform.SetParent(root.transform, false);
         body.transform.SetAsFirstSibling();
         body.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
@@ -160,18 +227,20 @@ public static class GunModelConverter
     private static string ConvertInstance(Gun gun, GameObject root)
     {
         var filters = root.GetComponentsInChildren<MeshFilter>(true);
-        Material packMaterial = null;
+        var uses = new Dictionary<Material, int>();
         foreach (var f in filters)
         {
             var r = f.GetComponent<MeshRenderer>();
             if (r == null || f.sharedMesh == null) return Fail(gun, $"'{f.name}' has no mesh or renderer.");
             foreach (var m in r.sharedMaterials)
-            {
-                if (packMaterial == null) packMaterial = m;
-                if (m == null || m != packMaterial) return Fail(gun, $"'{f.name}' has a missing or second material, which isn't supported yet.");
-            }
+                if (m != null) uses[m] = uses.TryGetValue(m, out int count) ? count + 1 : 1;
         }
-        if (packMaterial == null) return Fail(gun, "the prefab has no meshes.");
+
+        // The pack forgot the material on one part (the M249 trigger), so the one most parts use colors the whole gun.
+        Material packMaterial = null;
+        foreach (var use in uses)
+            if (packMaterial == null || use.Value > uses[packMaterial]) packMaterial = use.Key;
+        if (packMaterial == null) return Fail(gun, "no part has a material.");
 
         var palette = LoadPalette(packMaterial);
         if (palette == null) return Fail(gun, $"could not read the color texture of '{packMaterial.name}'.");
@@ -211,6 +280,13 @@ public static class GunModelConverter
             for (int i = 0; i < mats.Length; i++) mats[i] = material;
             r.sharedMaterials = mats;
             s.filter.name = s.partName;
+        }
+        foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { folder }))
+        {
+            // A part that got a new name leaves its old mesh behind.
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            string file = Path.GetFileNameWithoutExtension(path);
+            if (file.StartsWith($"{gun.name}_") && !usedNames.Contains(file[(gun.name.Length + 1)..])) AssetDatabase.DeleteAsset(path);
         }
         foreach (var c in root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
 
