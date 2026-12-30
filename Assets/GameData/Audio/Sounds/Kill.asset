@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Kill
   m_EditorClassIdentifier: 
   clips:
-  - {fileID: 8300000, guid: 4107abbdf23642e418bf3611e95c789b, type: 3}
+  - {fileID: 8300000, guid: 65cd6ba472b6f9adce190ec50392ad3b, type: 3}
   group: 6
   volume: {x: 1, y: 1}
   pitch: {x: 1, y: 1}

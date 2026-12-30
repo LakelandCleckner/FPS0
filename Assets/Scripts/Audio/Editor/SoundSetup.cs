@@ -16,8 +16,9 @@ namespace Combat.Audio.EditorTools
         private const string Shot = Clips + "Weapons/Handgun/Gunfire.wav";
         private const string Empty = Clips + "Weapons/Handgun/GunEmpty.wav";
         private const string Pickup = Clips + "Weapons/Handgun/AmmoCollect.wav";
-        private const string DefaultHit = Clips + "References/hitmarker_2.mp3";
-        private const string Kill = Clips + "Hitmarkers/Hitmarker_Kill.wav";
+        private const string DefaultHit = Clips + "Hits/Ballistic Hit.wav";
+        private const string PrecisionHit = Clips + "Hits/Precision Hit.wav";
+        private const string Kill = Clips + "Hits/Kill.wav";
         private const string Step = Clips + "Footsteps/Footstep0";
         private const string Tag = "[SoundSetup] ";
 
@@ -43,12 +44,12 @@ namespace Combat.Audio.EditorTools
                 made.Add("GameSounds list");
             }
 
-            Fill(ref list.weaponShot, "Weapon Shot", SoundGroup.YourWeapons, 60, 5, 1f, Vector2.one, false, Shot);
+            Fill(ref list.weaponShot, "Weapon Shot", SoundGroup.YourWeapons, 60, 5, 0.5f, Vector2.one, false, Shot);
             Fill(ref list.emptyClick, "Empty Click", SoundGroup.YourWeapons, 40, 2, 1f, Vector2.one, false, Empty);
             Fill(ref list.reload, "Reload", SoundGroup.YourWeapons, 70, 3, 1f, Vector2.one, false, Pickup);
             Fill(ref list.weaponDraw, "Weapon Draw", SoundGroup.YourWeapons, 50, 1, 1f, Vector2.one, false);
-            Fill(ref list.hit, "Hit", SoundGroup.HitsAndKills, 40, 3, 0.5f, Vector2.one, false, DefaultHit);
-            Fill(ref list.precisionHit, "Precision Hit", SoundGroup.HitsAndKills, 60, 3, 1f, new Vector2(1.25f, 1.25f), false, DefaultHit);
+            Fill(ref list.hit, "Hit", SoundGroup.HitsAndKills, 40, 3, 1f, Vector2.one, false, DefaultHit);
+            Fill(ref list.precisionHit, "Precision Hit", SoundGroup.HitsAndKills, 60, 3, 1f, Vector2.one, false, PrecisionHit);
             Fill(ref list.statusDamageHit, "Status Damage Hit", SoundGroup.HitsAndKills, 10, 2, 0.25f, Vector2.one, false, DefaultHit);
             Fill(ref list.kill, "Kill", SoundGroup.HitsAndKills, 100, 3, 1f, Vector2.one, false, Kill);
             Fill(ref list.footstep, "Footstep", SoundGroup.YourCharacter, 30, 3, 1f, new Vector2(0.95f, 1.05f), true, Step + "1.wav", Step + "2.wav", Step + "3.wav", Step + "4.wav");

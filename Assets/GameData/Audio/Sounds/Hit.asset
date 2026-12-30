@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Hit
   m_EditorClassIdentifier: 
   clips:
-  - {fileID: 8300000, guid: 7d6f9e6454d5e774f8f596acb90c6d1e, type: 3}
+  - {fileID: 8300000, guid: b4791f8e975f16e5d89b93525e8848f2, type: 3}
   group: 6
-  volume: {x: 0.5, y: 0.5}
+  volume: {x: 1, y: 1}
   pitch: {x: 1, y: 1}
   importance: 40
   mostAtOnce: 3

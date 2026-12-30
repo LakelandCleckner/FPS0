@@ -469,6 +469,10 @@ namespace Combat.Core
                                          type.hitVfxLifetime, type.hitVfxScale, type.colorizeVfx);
         }
 
+        // Arcs and status ticks stay silent this long after a precision hit, so its own sound is heard (seconds)
+        private const float PrecisionAlone = 0.15f;
+        private float lastPrecisionSound = float.NegativeInfinity;
+
         // Hitmarker, hit sound and kill sound for one hit.
         private void PlayHitPresentation(HitContext ctx)
         {
@@ -476,6 +480,9 @@ namespace Combat.Core
 
             bool showMarker = !isTick || GameSettings.StatusHitMarkers.Value;
             bool playAudio = !isTick || (playTickAudio && GameSettings.StatusDamageSounds.Value);
+            // The first tick lands inside the hit that caused it, which has its own sound
+            if (isTick && resolveDepth > 0) playAudio = false;
+            if (ctx.Source != HitSource.Direct && Time.time - lastPrecisionSound < PrecisionAlone) playAudio = false;
 
             if (showMarker && hitmarkerUI != null)
             {
@@ -490,8 +497,13 @@ namespace Combat.Core
             if (playAudio)
             {
                 bool precision = ctx.WasHeadshot && GameSettings.PrecisionHitSound.Value;
-                var sound = isTick ? sounds.statusDamageHit : precision ? sounds.precisionHit : sounds.hit;
-                SoundPlayer.Play(sound, ctx.DamageType != null ? ctx.DamageType.hitSound : null);
+                // Precision has its own sound for every damage type, so it always stands out
+                if (precision && !isTick)
+                {
+                    lastPrecisionSound = Time.time;
+                    SoundPlayer.Play(sounds.precisionHit);
+                }
+                else SoundPlayer.Play(isTick ? sounds.statusDamageHit : sounds.hit, ctx.DamageType != null ? ctx.DamageType.hitSound : null);
             }
 
             if (ctx.WasKill) SoundPlayer.Play(sounds.kill);

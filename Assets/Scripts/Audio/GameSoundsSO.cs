@@ -30,7 +30,7 @@ namespace Combat.Audio
         [Tooltip("Has no clip of its own: only weapons with a draw clip make a sound.")]
         public SoundSO weaponDraw;
 
-        [Header("Hits (each damage type's own clip is used when it has one)")]
+        [Header("Hits (each damage type's own clip is used when it has one, except for precision hits)")]
         public SoundSO hit;
         public SoundSO precisionHit;
         public SoundSO statusDamageHit;
