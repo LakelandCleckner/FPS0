@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Ranchhand
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 2984220c283a2e49ba51c769cfcb9059, type: 3}
+  - {fileID: 8300000, guid: 6345673cbb5a6450c763003e521564e3, type: 3}
+  - {fileID: 8300000, guid: 304132b0a7f6163a394dd96127765b45, type: 3}
+  - {fileID: 8300000, guid: b5eb0af8c48efbcc9af0199e64d15fc4, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 962914bd5758825a583cef02b21b5403, type: 3}
+  - {fileID: 8300000, guid: b7a26fe95ef312d8c3fdf47bb7f2fbe1, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 84d8f89fad9fa77f9e1897a21fc81d65, type: 3}
+  - {fileID: 8300000, guid: 88e7dbc62bb085daa6cf22661d3a7c60, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 7eb7a0138581bbc8c4cf820aff6f4a82, type: 3}
+  - {fileID: 8300000, guid: a9c7478732b59e1b78b2449d9c732166, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 7a559890efad1427670c20b9f412a74b, type: 3}
+  - {fileID: 8300000, guid: c1d1bac37cabbe7f15fa4a1868630657, type: 3}
+  - {fileID: 8300000, guid: ec6798b3093c1c10c7a257bebc2453bb, type: 3}
+  - {fileID: 8300000, guid: 0e18783fbf8fcd785cd50b4d77fcd15c, type: 3}
+  close:
+  - {fileID: 8300000, guid: 22182117cbfe204d8f27bedeb376143b, type: 3}
+  - {fileID: 8300000, guid: 85ddd92e2aa6abd0347cc38449d78270, type: 3}

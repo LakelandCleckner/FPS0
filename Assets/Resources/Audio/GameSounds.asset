@@ -22,7 +22,7 @@ MonoBehaviour:
     mostAtOnce: 4
   - group: 2
     output: {fileID: 24300008, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
-    mostAtOnce: 6
+    mostAtOnce: 8
   - group: 3
     output: {fileID: 24300010, guid: 2559d1e5fb4189a4ab3dd5bee31a40c2, type: 2}
     mostAtOnce: 8
@@ -47,6 +47,7 @@ MonoBehaviour:
   weaponShot: {fileID: 11400000, guid: e572a683ff381cf458d55d6aea719119, type: 2}
   emptyClick: {fileID: 11400000, guid: 4b9e022d7e9b236488946e6f2fc6c6e1, type: 2}
   reload: {fileID: 11400000, guid: c82b77e6ef4b5d14595043c8db5808c0, type: 2}
+  weaponDraw: {fileID: 11400000, guid: 9f459cc8684e670448203ff00bee047f, type: 2}
   hit: {fileID: 11400000, guid: 7fbe8afc1e5c0404f973b1bb380f101c, type: 2}
   precisionHit: {fileID: 11400000, guid: c898d06bb4a292a48859747d81e51dde, type: 2}
   statusDamageHit: {fileID: 11400000, guid: 8d5da361d42b8e345b49724f86be8286, type: 2}

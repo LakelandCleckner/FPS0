@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Chatter
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 516762a40889979071e215b3e5c7e3d7, type: 3}
+  - {fileID: 8300000, guid: 2681fca60fa452ac2cd4b9291c1eb02a, type: 3}
+  - {fileID: 8300000, guid: 02b153b23237923490b0e1bc979f58d5, type: 3}
+  - {fileID: 8300000, guid: 96bd8d4ee93e09fcd1fae676a5074a79, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: bd36f3620a6beaff114dd9a0e1e94424, type: 3}
+  - {fileID: 8300000, guid: e3fb776c86b434a0ff8b561c49b8804b, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 04823303a1c56e0b473ec5755cee7da7, type: 3}
+  - {fileID: 8300000, guid: eb998532df5fc237080049acb21b85a8, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 3a685d85427e883aa473c963add55357, type: 3}
+  - {fileID: 8300000, guid: 704d4fe550e550e4eb51692f4fcbc40f, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 1aff5eb77aefe7afbd19797bb674d215, type: 3}
+  - {fileID: 8300000, guid: e71b55b51061cb16c351600fd555208d, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 56f5e87839b6928c050e72c8b394c04c, type: 3}
+  - {fileID: 8300000, guid: 6ca5cb1bfdb551f5db15a7a70d36c5f0, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

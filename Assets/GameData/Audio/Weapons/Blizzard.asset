@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Blizzard
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: e3a0e170c8e7277899593bad9b242972, type: 3}
+  - {fileID: 8300000, guid: 38ac7c680d5626941c675728a4712f1c, type: 3}
+  - {fileID: 8300000, guid: eeff96109a5e19ebb8e508c1cb436bde, type: 3}
+  - {fileID: 8300000, guid: 598f33bf3e20b33bbcf4eb996c05d551, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: d6af5fc945929cfceda40eb1ef16baf7, type: 3}
+  - {fileID: 8300000, guid: f215cb532fd0f315dc21ae2258e3ee05, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 14a724852890a8fc4b91e7a241be5ec2, type: 3}
+  - {fileID: 8300000, guid: 25bc62724a61520b1c0ab260df8989d6, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: e24f6ce453e24590c2058cd8872fea76, type: 3}
+  - {fileID: 8300000, guid: 176bf6d93324aa526fa6e4d7130b31d7, type: 3}
+  shell:
+  - {fileID: 8300000, guid: f2fa7207ad9c6ab059f9f9c8e42bc3a7, type: 3}
+  - {fileID: 8300000, guid: b22372fb507fd9d22115aabfd7097fb1, type: 3}
+  - {fileID: 8300000, guid: 0c84a2030795e13e7ec46fb0da7b374e, type: 3}
+  - {fileID: 8300000, guid: 525ab4cb2cebe73d67c103c697eb2cc9, type: 3}
+  close:
+  - {fileID: 8300000, guid: a5c0d4371c5dd5b8f3c2532bc1649ee1, type: 3}
+  - {fileID: 8300000, guid: 75cef1e79de7913147e745fc5b2b355c, type: 3}

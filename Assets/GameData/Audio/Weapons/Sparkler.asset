@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Sparkler
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: e80f376537f691b7350555d5f34f210a, type: 3}
+  - {fileID: 8300000, guid: e50cad3b4ffaf77050ba9ff99161da5d, type: 3}
+  - {fileID: 8300000, guid: f2cf7dbe10e8dea494c1b45eb6846412, type: 3}
+  - {fileID: 8300000, guid: 11cd6e4f297aed1db65b9d6f76bca81d, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 45662057ce73ae0c64832cb8acccbad5, type: 3}
+  - {fileID: 8300000, guid: ebbde5ab423d19c66c7cceafff9d6908, type: 3}
+  empty:
+  - {fileID: 8300000, guid: c0b3b88dfefc4398419f285dcc6f47a5, type: 3}
+  - {fileID: 8300000, guid: d3a4afee2d5d2350625f3748c3d4d89f, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: f05de8ee5589d80f4e5e58dd35d83dfb, type: 3}
+  - {fileID: 8300000, guid: a141b49882e4243a0ce86611c1c65ec1, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: f903291cce4bf455dd453eeb08a07e1e, type: 3}
+  - {fileID: 8300000, guid: 59a5bf7f2ba332f2eca9786664b50867, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 92834743ca1203a0901851cd3e640206, type: 3}
+  - {fileID: 8300000, guid: a0556c9fb6fd35203e400212f19ea72a, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

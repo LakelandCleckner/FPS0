@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Twinvolt
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: bb006b7099581fe0be9e2729a1833bef, type: 3}
+  - {fileID: 8300000, guid: 05b5cbb7bfba67a2efd6a93bb7d32429, type: 3}
+  - {fileID: 8300000, guid: b3751e8cb68a4c90b833b4e64e162d23, type: 3}
+  - {fileID: 8300000, guid: 3ab1e136c670895c50d0296cec7d00d4, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 7372cc4cbcd4f6b34c776016cb21145a, type: 3}
+  - {fileID: 8300000, guid: 9aacd8ef4778bb5f1560d11b71221e49, type: 3}
+  empty:
+  - {fileID: 8300000, guid: c41d0206e9b6641cc2372a648379737b, type: 3}
+  - {fileID: 8300000, guid: cd8f8d60efa46ab3adaf5df67d2c56d3, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 954723d6178600da8d12880c2dd4cfcf, type: 3}
+  - {fileID: 8300000, guid: c6a0244b107a55ea98ab0b1f468c8976, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: ca29ed3e9510a0a0581b07e14b872514, type: 3}
+  - {fileID: 8300000, guid: 499cad8402b05645af08a5d4d05d3955, type: 3}
+  ready:
+  - {fileID: 8300000, guid: f362d009656af51b47ece7533fc720be, type: 3}
+  - {fileID: 8300000, guid: fd1eacf5d27286e0044fc96658100518, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

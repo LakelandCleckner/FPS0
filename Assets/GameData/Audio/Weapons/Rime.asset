@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Rime
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: fbfc73b6e66508130bdcfe2e48621e96, type: 3}
+  - {fileID: 8300000, guid: 29a9996f68fc685fb5647feccada1276, type: 3}
+  - {fileID: 8300000, guid: f758e5635f6704b8459d00265081400d, type: 3}
+  - {fileID: 8300000, guid: 4b5d8bfd1c57a0580518c63b1c2f7312, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 48050532605194ead96dab1cc286c2e3, type: 3}
+  - {fileID: 8300000, guid: eb70db94063fe7de89876868704a18f2, type: 3}
+  empty:
+  - {fileID: 8300000, guid: f8947a418ff9a7ca719397aa67146346, type: 3}
+  - {fileID: 8300000, guid: 838ca0cb4bebe34e7c8917861b788c27, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: a847798c0da9cff7422b9ed997ba3842, type: 3}
+  - {fileID: 8300000, guid: af2323e60e3ac29e76a3601580b9fee2, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: a1489e99f91413b750277088ece0d737, type: 3}
+  - {fileID: 8300000, guid: c93646c3c7aef7e882b570c961cbb209, type: 3}
+  ready:
+  - {fileID: 8300000, guid: da5768ea84d157385794a635c0fc8e32, type: 3}
+  - {fileID: 8300000, guid: 6ed301d0e9ab21039b336dc599773ee7, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

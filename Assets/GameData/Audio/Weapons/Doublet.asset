@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Doublet
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 4ab8329febdd9f41692b7a5853b4b40c, type: 3}
+  - {fileID: 8300000, guid: 602cf9d63fb3c5d851138079865c3cb9, type: 3}
+  - {fileID: 8300000, guid: 4f81b55b12dc5f39a193730ee3191ffd, type: 3}
+  - {fileID: 8300000, guid: bb1b328fa76100121b156268a1a72d84, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 3b775303b550711afc4e73349bad88b3, type: 3}
+  - {fileID: 8300000, guid: 588ef2ac0e43b1fc46830d8170f8f7dd, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 6affab9173b3104d8bcaef11fe8aaa15, type: 3}
+  - {fileID: 8300000, guid: 45b6ff6b432177ffe0ebc55393a64fc0, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 576fa322f83e1472824cb5dc7b4bcf82, type: 3}
+  - {fileID: 8300000, guid: c5bcc912ad11937b79dcace1eccc8548, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: bdcbc1014b39026446befe4328d7f74e, type: 3}
+  - {fileID: 8300000, guid: f60e537ee342d38806bc00a556fa9566, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 92a6f9feea7afcfc282e896fb04844d2, type: 3}
+  - {fileID: 8300000, guid: 2068e3dede3768337915bbc13fa4fbdb, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

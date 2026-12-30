@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Hearth
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: f5817f53a515a3781b521276cdd67afd, type: 3}
+  - {fileID: 8300000, guid: 85ee8a3f7a848be0774e146701b4753c, type: 3}
+  - {fileID: 8300000, guid: c516c2cf5e23ae0e96c2094fdb30ffd2, type: 3}
+  - {fileID: 8300000, guid: 39f1ffc8f9c7d653e592e7fa5437fa3e, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 600cb7be8cf50d3b2546ca9a1cc5d811, type: 3}
+  - {fileID: 8300000, guid: 8d5d479b2e762476b7fda7d96f4d856a, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 9c408b9a3981e623e1d250179eefc158, type: 3}
+  - {fileID: 8300000, guid: a50935aa768f4142f13e44a93e6ca68e, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 10ec924d964e81826ab332433ed68b40, type: 3}
+  - {fileID: 8300000, guid: 5b9d55a28b97890f91f6301dbaaaefdb, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 05e5ff08b4dcbe49ff5fe4220f35eb69, type: 3}
+  - {fileID: 8300000, guid: 73fa5d9d8e94276c75f01b3cde500eec, type: 3}
+  ready:
+  - {fileID: 8300000, guid: fb98111a893e73571a6c35e36e7480c5, type: 3}
+  - {fileID: 8300000, guid: 37b1ee85ef9aa7ec6b7d44e36e6d8347, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

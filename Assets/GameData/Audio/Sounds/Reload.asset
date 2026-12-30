@@ -18,9 +18,9 @@ MonoBehaviour:
   volume: {x: 1, y: 1}
   pitch: {x: 1, y: 1}
   importance: 70
-  mostAtOnce: 2
+  mostAtOnce: 3
   shortestGap: 0.02
-  inWorld: 1
+  inWorld: 0
   nearDistance: 1
   farDistance: 500
   playsWhilePaused: 0

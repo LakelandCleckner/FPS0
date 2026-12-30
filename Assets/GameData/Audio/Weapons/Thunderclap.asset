@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Thunderclap
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: ac2c451d850d55942306d246be621ec9, type: 3}
+  - {fileID: 8300000, guid: 255fcaaeb23a1157d57b30bfa7bfeff3, type: 3}
+  - {fileID: 8300000, guid: e5b96eae734df432022c6cb24a34c868, type: 3}
+  burstInOrder: 1
+  draw:
+  - {fileID: 8300000, guid: 59fb90a123b75851fe48eeca8ad46c66, type: 3}
+  - {fileID: 8300000, guid: 8e38db48293e76b843766599bc1018e9, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 97fe0e1c7d6bbd3290a05d05cb2bd160, type: 3}
+  - {fileID: 8300000, guid: 724e03d360924e227e4f1b6a2a9f1896, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 4f889fc1c05b247952ef8acbe022b4d3, type: 3}
+  - {fileID: 8300000, guid: 645e6332139c784715368c11e52072ba, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 9ec63b363f47da2a524ab5224bf70e3f, type: 3}
+  - {fileID: 8300000, guid: ed72e5efa4e13dea349ab6b610edaa1f, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 8532d79f677b03190a514fd8db03a093, type: 3}
+  - {fileID: 8300000, guid: fa6a3cfa6676c4e88dfed8cd5f5caeb6, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

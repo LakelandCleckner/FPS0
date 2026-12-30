@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Nightshade
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: ffe0c553f9b55ac1b10222a401c81843, type: 3}
+  - {fileID: 8300000, guid: d0a190191bde90441ea0f9a6ba3cc965, type: 3}
+  - {fileID: 8300000, guid: 03ff59b7d41dd4a2e09cfb08213a79ee, type: 3}
+  - {fileID: 8300000, guid: 228e9237909a527cfb4dd8d216c7d765, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 000681d73bdec5f4a6205596c48540e4, type: 3}
+  - {fileID: 8300000, guid: 6b0633076a86de4e37b77f89bb4f7c63, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 657030c8cdb2677eb903caf2f50da5a6, type: 3}
+  - {fileID: 8300000, guid: 4f1fdae119ee8eded2ea6aa3aa85109e, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 51925f34693d15d406c56a6efe3a30ac, type: 3}
+  - {fileID: 8300000, guid: 9fdec5a9721b7597aea315e324af7190, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: d3e6437081fbc9f53c16f76d68d4d1e5, type: 3}
+  - {fileID: 8300000, guid: 767b525ca8ed587dcc7c4cb4210f3507, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 6f3cd56e145627385ea06b5f3135c070, type: 3}
+  - {fileID: 8300000, guid: b1edc37f80caa63eb6174bb1dcbdf42b, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

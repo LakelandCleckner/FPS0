@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Crackle
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 71fe222cc7c32b19eecb6f17a018c636, type: 3}
+  - {fileID: 8300000, guid: 61ffde7275c290e7e54f4e83a4c794ee, type: 3}
+  - {fileID: 8300000, guid: bbf8ce9e4b8f9874c720b3ac7d8445ab, type: 3}
+  - {fileID: 8300000, guid: 0bc2800c9d7e7c6bdc591639c610762a, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 8d2a0c2a27bc25b179465be389878d3c, type: 3}
+  - {fileID: 8300000, guid: 235a1aef3a89dfcc1678a1130136a297, type: 3}
+  empty:
+  - {fileID: 8300000, guid: cf9ebc78582fc192c051848f74255cd1, type: 3}
+  - {fileID: 8300000, guid: 4f7bf07a7ef6002da228fe19676634d4, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: fb3668ecfb3fad3b4f9463e968ef7efb, type: 3}
+  - {fileID: 8300000, guid: 1c36ecea1a7aceb3eaac0ff105cc6506, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 61ff6103e61cde237ff26e7cdbe90333, type: 3}
+  - {fileID: 8300000, guid: 1d4182a67ef0315c91cb52ee0cf14310, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 013fcf1166fe2cf0789b6b9fc02e91ae, type: 3}
+  - {fileID: 8300000, guid: 142fa4ce7a72a49b537f6698b25d34d0, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

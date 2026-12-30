@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Coldhammer
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 98b9ca6b7266c1a2e3b9a8e6aa93da95, type: 3}
+  - {fileID: 8300000, guid: a1d042a3fe99762c2987746936475ace, type: 3}
+  - {fileID: 8300000, guid: b8163d12fa31ae7ec092b76be32036b5, type: 3}
+  - {fileID: 8300000, guid: c67256fcb920db7ecb45d46e89f86239, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 4223eaa73085566dce8d665ee0512cf5, type: 3}
+  - {fileID: 8300000, guid: 3f208bfe39df5989a454c43950503ed6, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 9cfefa093e5def6923e17098247cc07d, type: 3}
+  - {fileID: 8300000, guid: a3d8868423bc60bced8ab2840332b9ff, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: bece4364676a80e6be6c3e467b6a94f2, type: 3}
+  - {fileID: 8300000, guid: 7223e1e15019b28fc5aa7e27631d8960, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 3e29e287688e2f061d5924a2b57d70bf, type: 3}
+  - {fileID: 8300000, guid: 890673d10c54a668da31bca4ef147774, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 4d54b2b13970650b4dab2863eebdb310, type: 3}
+  - {fileID: 8300000, guid: b2ad4adae0d5016d7faf1e0a92e4ac03, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

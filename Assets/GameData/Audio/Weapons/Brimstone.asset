@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Brimstone
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: dd85d843a87fdcf1f250d5a84c8681ab, type: 3}
+  - {fileID: 8300000, guid: a8d4d90ef6ce908deece780000dbb5db, type: 3}
+  - {fileID: 8300000, guid: eea5bdce6439105a76cbb0f91f2302c3, type: 3}
+  - {fileID: 8300000, guid: 595fb5f66fb95633b48135cb8285c58f, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 894d1facd8522f2f1f566895787fe400, type: 3}
+  - {fileID: 8300000, guid: 5f3b877ca027904393f7ef98bcbae13f, type: 3}
+  empty:
+  - {fileID: 8300000, guid: fd27ab087e8c4545fcee208c5293902b, type: 3}
+  - {fileID: 8300000, guid: 4b7cd5d47733ffecb387a2c580ad64e1, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 73ba9133f50d84ae173c467c5ab75d0f, type: 3}
+  - {fileID: 8300000, guid: 3c5a536d4e47b25430177e9f521047e3, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 77847ecbcb6484fff0af302f216f7687, type: 3}
+  - {fileID: 8300000, guid: 09c4a59da70fa535f7f3cfd361155145, type: 3}
+  - {fileID: 8300000, guid: 147411dd720cd52955d30d4393441cbc, type: 3}
+  - {fileID: 8300000, guid: 2170eaaa84ba8c1b47b5339f5952f714, type: 3}
+  close:
+  - {fileID: 8300000, guid: 9b34167713b86a0148b5bcbe81f1f61f, type: 3}
+  - {fileID: 8300000, guid: f4f0e3d9a0e49f321ff386b0c0c86055, type: 3}

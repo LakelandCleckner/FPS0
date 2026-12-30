@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Marksman
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 8eecd3197b0cbe61ea8693394949c1ec, type: 3}
+  - {fileID: 8300000, guid: 5bd00b41f6b91961090cf4edabe1a84c, type: 3}
+  - {fileID: 8300000, guid: c027bc9913fa08eb5b5835a0e4ab6243, type: 3}
+  - {fileID: 8300000, guid: c6e6604cae34ba307c85b2a5dc48b175, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: b22f49ac55c9e1bf91065febc52d813b, type: 3}
+  - {fileID: 8300000, guid: 741dc4a9eceafc53f7c9f4c56bb083ae, type: 3}
+  empty:
+  - {fileID: 8300000, guid: e6fb96c373e9e1899d25d26c61adefe9, type: 3}
+  - {fileID: 8300000, guid: fc0d382f330917a8e43dfb1ca2742d6a, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 5cb6f1938d0da0bdca27e707aed67edf, type: 3}
+  - {fileID: 8300000, guid: 872af793c955ee063eaa9d898e14f5e8, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 6207ff82670d19eb1326650cbff32011, type: 3}
+  - {fileID: 8300000, guid: d22554863306b9be9ee42e10c7c3ff1a, type: 3}
+  ready:
+  - {fileID: 8300000, guid: a71ec5683bcd558616229ec1e6a46afc, type: 3}
+  - {fileID: 8300000, guid: 40bfb23f051d2d24dad35a00fcfeecd6, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

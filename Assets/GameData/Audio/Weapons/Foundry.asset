@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Foundry
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: dbafef57bd3006be226183e78a6bd632, type: 3}
+  - {fileID: 8300000, guid: 3ace9785ca3a84005b0996bea6f34159, type: 3}
+  - {fileID: 8300000, guid: 34d2cde000a4e1948822d91ab9731d31, type: 3}
+  - {fileID: 8300000, guid: 7a4acc93142a040c14316864e47b6444, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 0b719108abb7daa99591ca95bf9589e7, type: 3}
+  - {fileID: 8300000, guid: ac83fac11f1820dc15493f50cc4eef11, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 7d65ba0c344cb720006f813f114a6b66, type: 3}
+  - {fileID: 8300000, guid: 0c901da7e53324695ead14fda0186ad8, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: e789258769db08f6ae56445067a8b41c, type: 3}
+  - {fileID: 8300000, guid: 09c03010c6f8620d9f5a3d3fe1d0e614, type: 3}
+  shell:
+  - {fileID: 8300000, guid: deebc119589167e7d42b782425ab250c, type: 3}
+  - {fileID: 8300000, guid: 929bb8faab3aa87fae399feac85d3e26, type: 3}
+  - {fileID: 8300000, guid: 2adf4ec6f8e8dc6db867d985a5bd04c8, type: 3}
+  - {fileID: 8300000, guid: 5026d3b23b63efaa71e837aedfc79dda, type: 3}
+  close:
+  - {fileID: 8300000, guid: 43950ae52e8705c8f24d5f54d1fec314, type: 3}
+  - {fileID: 8300000, guid: c1ee0a22a12bf9f2aa25bb72d692133f, type: 3}

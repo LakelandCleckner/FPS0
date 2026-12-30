@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Snowdrift
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 3392c5e4146fd49db88379568d6150f6, type: 3}
+  - {fileID: 8300000, guid: 2ae759d5c2314658c74449813831f93f, type: 3}
+  - {fileID: 8300000, guid: 2f3e0d759af42db44b10612166581959, type: 3}
+  - {fileID: 8300000, guid: 7affb0d807c656a162866ed420978d04, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: c0db0ad775e563ee55ddb725dcef350d, type: 3}
+  - {fileID: 8300000, guid: 6a05a97b7ce72802549988868f8a1db7, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 6fa8cc6f4dc3c533417c158f11bceba5, type: 3}
+  - {fileID: 8300000, guid: fbeb0114cd5a0895124bb0942cbd49bb, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 6f9c2fc4ee8217f8b798b78bd81014f0, type: 3}
+  - {fileID: 8300000, guid: 5dc001a8eee94824a9aea32eb8cfd201, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: a8ab62f822b05bcf7680beb40350ad64, type: 3}
+  - {fileID: 8300000, guid: bd24a3996cbc6bfa6800c1f56faf7beb, type: 3}
+  ready:
+  - {fileID: 8300000, guid: ae03dd05d9a825729fa3282d4e84c168, type: 3}
+  - {fileID: 8300000, guid: b7804bea8fcc3af0f7edb1bfd46d1071, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

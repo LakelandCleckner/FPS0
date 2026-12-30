@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Sleet
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: d833ddf7e835864f3cba3ee40060b201, type: 3}
+  - {fileID: 8300000, guid: e7f4a83137554ba22c61df4267c172a6, type: 3}
+  - {fileID: 8300000, guid: c1a8164da3e2af4664d96e6e62489b80, type: 3}
+  - {fileID: 8300000, guid: 98d0cc285e2ab48e1f032d729cb24eee, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: dc8cbe90296291db0020d7a20d49c8f2, type: 3}
+  - {fileID: 8300000, guid: a5276cb5812cd0bcbc5d15025081d821, type: 3}
+  empty:
+  - {fileID: 8300000, guid: f47cc77098826f9ba4e727cabe91f84a, type: 3}
+  - {fileID: 8300000, guid: 10ecd1196811a1c63706e6ae631d5684, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 49a5030a12087b6cbf0c5eb9ba1b89d6, type: 3}
+  - {fileID: 8300000, guid: 978c5eed9cb7f9da8e4700400583e10b, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: a38c13487cb8b075d81c26f9871ffdc2, type: 3}
+  - {fileID: 8300000, guid: 130b06040ab4cca99b1bdd6d91cb2786, type: 3}
+  ready:
+  - {fileID: 8300000, guid: f8c550aacc7fa47ad1b5faf881b5b985, type: 3}
+  - {fileID: 8300000, guid: 3290df352c920929bde4966f53a6eb5b, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

@@ -17,6 +17,9 @@ namespace Combat.Audio.EditorTools
         // In the art repository, so it is committed together with the files it lists
         public const string ListPath = Folder + "/FPS0/Audio/SoundFiles.asset";
 
+        // The weapons' clips are mixed from many recordings, so those are listed here instead of file by file
+        public const string WeaponSourcesPath = Folder + "/FPS0/Audio/WeaponSoundSources.txt";
+
         // Freesound downloads are named number__user__title
         private static readonly Regex FreesoundName = new Regex(@"^(\d+)__(.+?)__");
 
@@ -92,6 +95,7 @@ namespace Combat.Audio.EditorTools
             if (!AssetDatabase.IsValidFolder(Folder)) yield break;
             foreach (var path in AssetDatabase.FindAssets("t:AudioClip", new[] { Folder }).Select(AssetDatabase.GUIDToAssetPath).Distinct().OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
             {
+                if (path.StartsWith(WeaponSoundSetup.ClipFolder + "/", StringComparison.OrdinalIgnoreCase)) continue;
                 var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
                 if (clip != null) yield return clip;
             }

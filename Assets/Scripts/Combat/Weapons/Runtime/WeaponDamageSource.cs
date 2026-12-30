@@ -201,7 +201,5 @@ namespace Combat.Sources
         public RoundSO Round => weapon == null ? null
             : weapon.roundOverride != null ? weapon.roundOverride
             : weapon.archetype != null ? weapon.archetype.round : null;
-        public AudioClip FireClip => weapon != null ? weapon.fireClip : null;
-        public AudioClip EmptyClip => weapon != null ? weapon.emptyClip : null;
     }
 }

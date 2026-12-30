@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Sawback
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 8cb8a72c7897714f3e6f1c165817a0d8, type: 3}
+  - {fileID: 8300000, guid: 6b3b37143a1e4ec7238225e20b6582da, type: 3}
+  - {fileID: 8300000, guid: 05d01f8c9e4b383e597cd80ba4dec706, type: 3}
+  - {fileID: 8300000, guid: 5cf529a5bfbc9c5ed5d3f1f820be72b3, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 02848443f9483d800e24f8e98d25bb7f, type: 3}
+  - {fileID: 8300000, guid: 53059df93a463d1c22c6d234ad44cf97, type: 3}
+  empty:
+  - {fileID: 8300000, guid: fde8d48970fe31514a7cd286814556a6, type: 3}
+  - {fileID: 8300000, guid: aa6d1fa6a8f0be7770f62ac15d68062b, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 720cc5dda4ae3e52010ab380a76da47a, type: 3}
+  - {fileID: 8300000, guid: d2f2608588feb7c0beb1ca16bb55e22a, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 3529e5a87b3e2229289ae1e286d508ec, type: 3}
+  - {fileID: 8300000, guid: 3c24438db2c25c3e8c365a1fe6f9a791, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 2a434009a61d6658a48539997a77031c, type: 3}
+  - {fileID: 8300000, guid: d2cf30757cf87631c071fca795bc1e79, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

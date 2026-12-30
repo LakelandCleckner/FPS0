@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Mammoth
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: bad8df495078156458c392b21df8e352, type: 3}
+  - {fileID: 8300000, guid: 9fb5119539039df00a4c1cf660d18d01, type: 3}
+  - {fileID: 8300000, guid: 79257e1175f2d7c92b8392e367ad7f0e, type: 3}
+  - {fileID: 8300000, guid: 20c51b2c818cfa7e5dd2621c53741254, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 398d612b922c9eb94c69e568320b91df, type: 3}
+  - {fileID: 8300000, guid: 8275e2a458c9eef1bbf7c31cc0364412, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 1d645c7840c9223e243c2ae3094fec8c, type: 3}
+  - {fileID: 8300000, guid: 46ce1178184d9b7ea0b7b2f47c5b6e2f, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 99ef14cf0d3172790456144edfdced0d, type: 3}
+  - {fileID: 8300000, guid: 01a9587f315c293f7af7fe16e096151c, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 34d15414905a1460d18f3d82a857618e, type: 3}
+  - {fileID: 8300000, guid: 74d530b738e4eb8768c80cb0ba2f1943, type: 3}
+  - {fileID: 8300000, guid: 2a13c6e94e0d333e0329575a6d35c931, type: 3}
+  - {fileID: 8300000, guid: f34e35656b564d33c3e4e24c4d5dea09, type: 3}
+  close:
+  - {fileID: 8300000, guid: 912e22b16ae0ac5a93768a82fc9b788c, type: 3}
+  - {fileID: 8300000, guid: 38b329abede419923884ca87951dd8e9, type: 3}

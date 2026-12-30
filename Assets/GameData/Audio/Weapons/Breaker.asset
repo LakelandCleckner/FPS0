@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Breaker
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 50df4a20d5a4c93a3673f51817c9b530, type: 3}
+  - {fileID: 8300000, guid: 1761b3ecb8391319a89ad3195d5c1998, type: 3}
+  - {fileID: 8300000, guid: cc96d28ad8dc842f5a6146f1d439a840, type: 3}
+  - {fileID: 8300000, guid: 0012cca0da8356db0e5b623aef617ecf, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: 12b6277d83c192d35a7a169c31b1e22e, type: 3}
+  - {fileID: 8300000, guid: e53b639a8a09c278d4acf2c22b26ffd0, type: 3}
+  empty:
+  - {fileID: 8300000, guid: 370886fce075246c9e24ca2ef4f34c22, type: 3}
+  - {fileID: 8300000, guid: 81d2f5869cc21d09bef6482fd6ec2507, type: 3}
+  magazineOut: []
+  magazineIn: []
+  ready: []
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open:
+  - {fileID: 8300000, guid: 5eb95e20316324a64884d6813a459b90, type: 3}
+  - {fileID: 8300000, guid: 6af7bc6ee29bf24a4a08c7a7d2a65fb7, type: 3}
+  shell:
+  - {fileID: 8300000, guid: 372b744298f013ab0dc4bec537eb30c3, type: 3}
+  - {fileID: 8300000, guid: 8ab947c0e6f90aaf1aa291ebba867ff4, type: 3}
+  - {fileID: 8300000, guid: 08bde7c35c0dc9d4acbded33ede67436, type: 3}
+  - {fileID: 8300000, guid: dcbea07ca9a14a1880bda4e638664483, type: 3}
+  close:
+  - {fileID: 8300000, guid: b2cb6566c2f3eb425a97d47173df81d5, type: 3}
+  - {fileID: 8300000, guid: e7c6c977b362f112cca1b6f9b048cbfb, type: 3}

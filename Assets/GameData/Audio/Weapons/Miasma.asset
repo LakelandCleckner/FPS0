@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0eac1515cd884445a6a3ceda454ecc9, type: 3}
+  m_Name: Miasma
+  m_EditorClassIdentifier: 
+  shot:
+  - {fileID: 8300000, guid: 3d232660a71ac6094a0c80806f90e69e, type: 3}
+  - {fileID: 8300000, guid: 887658f8ae49c5faec861f98692a370f, type: 3}
+  - {fileID: 8300000, guid: 885018cc306830f7f6b444ca1aa30565, type: 3}
+  - {fileID: 8300000, guid: 034adf2e62cfa18134465feb2efd4e27, type: 3}
+  burstInOrder: 0
+  draw:
+  - {fileID: 8300000, guid: c09f795a35aaef7080220559979f3bc6, type: 3}
+  - {fileID: 8300000, guid: e49e61d7f907660bc41f8fbd76043bd8, type: 3}
+  empty:
+  - {fileID: 8300000, guid: e710d7002947dee7474b2c8647e86e26, type: 3}
+  - {fileID: 8300000, guid: 2dabbefbcc55d265c399c4f1c57fe07d, type: 3}
+  magazineOut:
+  - {fileID: 8300000, guid: 3d7aa0a9a4b89a1c419e925a9507581d, type: 3}
+  - {fileID: 8300000, guid: 84c98d717a33b9b04ace687435a6ed6c, type: 3}
+  magazineIn:
+  - {fileID: 8300000, guid: 6527d1fcad250631e8b0eee73f3c2ff9, type: 3}
+  - {fileID: 8300000, guid: ae8144cee74d1a62c714bda9466ef2a3, type: 3}
+  ready:
+  - {fileID: 8300000, guid: 714352663ac321a7878af1a2351a3575, type: 3}
+  - {fileID: 8300000, guid: b368596410bac65da22eb3f0e1f055bc, type: 3}
+  magazineOutAt: 0.1
+  magazineInAt: 0.5
+  readyAt: 0.78
+  open: []
+  shell: []
+  close: []

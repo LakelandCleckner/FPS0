@@ -104,6 +104,8 @@ namespace Combat.Weapons
         // which the controller's OnReloadStarted request never announced).
         public event Action ReloadStarted;
         public event Action ReloadCancelled;
+        public event Action ShellInserted;
+        public event Action ShellsDone;                 // the last shell is in, or firing cut it short
         public event Action<float> ReloadInterrupted;   // arg: ready duration
 
         private WeaponEventBus bus;
@@ -128,6 +130,8 @@ namespace Combat.Weapons
 
         public bool IsShellReload => state == ReloadState.Reloading && shellReload;
         public float ReloadDuration => reloadDuration;
+        // How far a magazine reload is, 0 to 1
+        public float ReloadProgress => IsReloading && !shellReload ? Mathf.Clamp01(reloadElapsed / reloadDuration) : 0f;
         public float ShellStartDuration => shellStartDuration;
         public float ShellDuration => shellDuration;
         public float ShellEndDuration => shellEndDuration;
@@ -345,12 +349,14 @@ namespace Combat.Weapons
                     if (!CanLoadMore())
                     {
                         shellPhase = ShellPhase.End;
+                        ShellsDone?.Invoke();
                     }
                     else if (interruptRequested)
                     {
                         shellPhase = ShellPhase.Readying;
                         phaseElapsed = 0f;
                         ReloadInterrupted?.Invoke(readyDuration);
+                        ShellsDone?.Invoke();
                     }
                     return;
 
@@ -377,6 +383,7 @@ namespace Combat.Weapons
             magazine++;
             if (!infiniteReserves) reserves--;
 
+            ShellInserted?.Invoke();
             Publish(WeaponEventType.AmmoChanged);
             if (magazine >= magSize) Publish(WeaponEventType.MagFull);
         }
