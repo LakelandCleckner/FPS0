@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Precision Hit
   m_EditorClassIdentifier: 
   clips:
-  - {fileID: 8300000, guid: 7d6f9e6454d5e774f8f596acb90c6d1e, type: 3}
+  - {fileID: 8300000, guid: cd688671370f1ec980681433ef2ad3c1, type: 3}
   group: 6
   volume: {x: 1, y: 1}
-  pitch: {x: 1.25, y: 1.25}
+  pitch: {x: 1, y: 1}
   importance: 60
   mostAtOnce: 3
   shortestGap: 0.02
