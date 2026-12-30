@@ -95,6 +95,7 @@ public class ThirdPersonWeapon : MonoBehaviour
     private ReloadInfo reload;
     private float returnDuration;
     private Vector3 returnFrom;
+    private Vector3 reloadFrom;
     private Vector3 lastTarget;
     private float tilt;
 
@@ -188,6 +189,7 @@ public class ThirdPersonWeapon : MonoBehaviour
         if (current == null) return;
         reload = info;
         hand = info.Shell ? HandState.ShellStart : HandState.Mag;
+        reloadFrom = lastTarget;
         handTime = 0f;
     }
 
@@ -238,7 +240,8 @@ public class ThirdPersonWeapon : MonoBehaviour
         lowered = Mathf.MoveTowards(lowered, lowerTarget, lowerRate * dt);
 
         TickHand(dt);
-        bool tilted = hand == HandState.Mag ? handTime < reload.Duration * 0.75f
+        if (hasGun) current.Gun.HideMagazine(presentation != null && presentation.State.MagazineOut);
+        bool tilted = hand == HandState.Mag ? reload.Staged || handTime < reload.Duration * 0.75f
                     : hand == HandState.ShellStart || hand == HandState.ShellLoad;
         tilt = Mathf.MoveTowards(tilt, tilted ? 1f : 0f, dt / Mathf.Max(0.01f, tiltTime));
     }
@@ -253,7 +256,8 @@ public class ThirdPersonWeapon : MonoBehaviour
         switch (hand)
         {
             case HandState.Mag:
-                if (handTime >= reload.Duration || !reloading) hand = HandState.Hold;
+                if (reload.Staged) { if (!reloading) BeginReturn(cancelReturnTime); }
+                else if (handTime >= reload.Duration || !reloading) hand = HandState.Hold;
                 break;
 
             case HandState.ShellStart:
@@ -361,6 +365,8 @@ public class ThirdPersonWeapon : MonoBehaviour
         switch (hand)
         {
             case HandState.Mag:
+                // A resumed reload starts partway along the path, so ease onto it
+                if (reload.Staged) return Vector3.Lerp(reloadFrom, MagPath(sup, mag, pouch, StagedPath()), Mathf.SmoothStep(0f, 1f, handTime / 0.15f));
                 return MagPath(sup, mag, pouch, Frac(handTime, reload.Duration));
 
             case HandState.ShellStart:
@@ -398,6 +404,15 @@ public class ThirdPersonWeapon : MonoBehaviour
         if (p < 0.6f) return Ease(pouch, mag, (p - 0.35f) / 0.25f);
         if (p < 0.75f) return mag;
         return Ease(mag, sup, (p - 0.75f) / 0.25f);
+    }
+
+    // Place on MagPath for a staged reload: magazine to the belt, new one seated, hand on the gun
+    private float StagedPath()
+    {
+        var s = presentation.State;
+        if (s.ReloadStage == ReloadStage.None) return Mathf.Lerp(0f, 0.35f, s.StageProgress);
+        if (s.ReloadStage == ReloadStage.MagazineOut) return Mathf.Lerp(0.35f, 0.6f, s.StageProgress);
+        return Mathf.Lerp(0.6f, 0.75f, s.StageProgress);
     }
 
     // One shell, c 0..1: belt -> port -> belt

@@ -18,6 +18,21 @@ namespace Combat.Weapons
         [Tooltip("Third-person body controller: an AOC_TP_* override. Empty = the body's base controller.")]
         public RuntimeAnimatorController thirdPersonController;
 
+        [Header("Staged reload")]
+        [Tooltip("The magazine reload keeps each finished stage when sprinting or swapping interrupts it. " +
+                 "The times below are shares of the reload clip; the arms and gun clips need the same length.")]
+        public bool stagedReload = false;
+        [Tooltip("The old magazine is gone and the new one isn't in view yet.")]
+        [Range(0f, 1f)] public float magazineOutEnd = 0.25f;
+        [Tooltip("The new magazine is seated. The rounds count from here, and a gun that wasn't empty can fire.")]
+        [Range(0f, 1f)] public float magazineInEnd = 0.55f;
+        [Tooltip("The slide or handle is home: an empty gun can fire. The reload time stat runs up to here.")]
+        [Range(0f, 1f)] public float readyEnd = 0.85f;
+        [Tooltip("Where the motion of an empty reload stops. 1 = the end of the clip.")]
+        [Range(0f, 1f)] public float emptyEnd = 1f;
+        [Tooltip("Where a gun that wasn't empty carries on after its magazine is in: the hand going back to the hold.")]
+        [Range(0f, 1f)] public float finishStart = 0.85f;
+
         [Header("Sight alignment")]
         [Tooltip("Fine shift of the aimed pose in millimetres (x right, y up), added to the measured sight alignment. " +
                  "Tune live in play mode with the rig's Debug Center Dot on.")]

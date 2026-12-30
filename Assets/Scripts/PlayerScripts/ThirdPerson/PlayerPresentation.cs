@@ -15,12 +15,16 @@ public struct PresentationState
     public WeaponSO HeldWeapon;   // null = empty-handed
     public bool Reloading;
     public bool ShellContinue;    // another shell follows the one loading
+    public ReloadStage ReloadStage;   // staged reload: last finished stage
+    public float StageProgress;   // staged reload: how far the running stage is
+    public bool MagazineOut;      // a reload stopped with the magazine out
 }
 
 // Timing of a reload as it starts, for presentation to fill
 public struct ReloadInfo
 {
     public bool Shell;
+    public bool Staged;
     public float Duration;        // magazine reload
     public float ShellStart;
     public float ShellStep;       // one shell
@@ -107,6 +111,12 @@ public class PlayerPresentation : MonoBehaviour
         s.HeldWeapon = WeaponOf(active);
         s.Reloading = ammo != null && ammo.IsReloading;
         s.ShellContinue = ammo != null && ammo.ShellWillContinue;
+        if (ammo != null)
+        {
+            s.ReloadStage = ammo.Stage;
+            s.StageProgress = ammo.StageProgress;
+            s.MagazineOut = ammo.MagazineIsOut;
+        }
 
         State = s;
     }
@@ -155,6 +165,7 @@ public class PlayerPresentation : MonoBehaviour
         ReloadStarted?.Invoke(new ReloadInfo
         {
             Shell = ammo.IsShellReload,
+            Staged = ammo.IsStagedReload && !ammo.IsShellReload,
             Duration = ammo.ReloadDuration,
             ShellStart = ammo.ShellStartDuration,
             ShellStep = ammo.ShellDuration,

@@ -436,6 +436,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   muzzle: {fileID: 3950125909751403478}
   sight: {fileID: 7049849655353373235}
+  magazine: {fileID: 8027716450921346013}
   tpGrip: {fileID: 4604494239110402436}
   tpSupport: {fileID: 1011431308107410718}
   tpMagWell: {fileID: 5786228711358876881}

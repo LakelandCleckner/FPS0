@@ -21,7 +21,7 @@ namespace Combat.Saving
                 rarity = w.Rarity.ToString(),
                 itemLevel = w.ItemLevel,
                 itemXp = w.ItemXp,
-                magazine = w.magazine,
+                magazine = w.LoadedRounds,
                 reserves = w.reserves,
             };
             foreach (var p in w.Perks) d.perks.Add(SaveRegistrySO.IdOf(p) ?? "");

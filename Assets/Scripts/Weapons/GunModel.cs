@@ -17,6 +17,9 @@ namespace Combat.Weapons
                  "the rig shifts the viewmodel so this sits exactly on screen center.")]
         [SerializeField] private Transform sight;
 
+        [Tooltip("The magazine on its own, hidden while a reload is stopped with the magazine out.")]
+        [SerializeField] private Renderer magazine;
+
         [Header("Third person (authored with Tools > TP Grip Tool)")]
         [Tooltip("Where the third-person right hand holds the gun.")]
         [SerializeField] private Transform tpGrip;
@@ -37,6 +40,12 @@ namespace Combat.Weapons
 
         public Transform Muzzle => muzzle;
         public Transform Sight => sight;
+
+        // Separate from Renderer.enabled, which the loadout uses to stow the gun
+        public void HideMagazine(bool hide)
+        {
+            if (magazine != null && magazine.forceRenderingOff != hide) magazine.forceRenderingOff = hide;
+        }
 
         public Transform TpGrip => tpGrip;
         public Transform TpSupport => tpSupport;

@@ -34,6 +34,10 @@ namespace Combat.Weapons
     // the current shell finishes, End is skipped, and a handling-driven READY time
     // (equip_time x interruptReadyFraction) runs before the weapon may fire.
     // Sprint/stow cancel still works and keeps the shells already loaded.
+    //
+    // STAGED RELOAD (viewmodel stagedReload, magazine-fed): magazine out -> magazine in
+    // -> slide or handle, the last only when the gun was empty. A cancel keeps the
+    // finished stages on the instance and the next BeginReload carries on from there.
     public class WeaponAmmo : MonoBehaviour
     {
         [Header("Weapon")]
@@ -99,6 +103,13 @@ namespace Combat.Weapons
         private float readyDuration;
         private bool interruptRequested;
 
+        // Staged reload: the timer runs in clip shares, so stages line up with the motion.
+        private WeaponViewmodelSO viewmodel;
+        private bool stagedReload;
+        private float outEnd, inEnd, readyEnd;
+        private readonly ReloadMemory localMemory = new ReloadMemory();
+        private ReloadMemory Memory => instance != null ? instance.Reload : localMemory;
+
         // Presentation hooks -- direct C# events, same convention as the controller's
         // OnFired. ReloadStarted is the DECISION (fires for auto-reload-on-empty too,
         // which the controller's OnReloadStarted request never announced).
@@ -107,6 +118,7 @@ namespace Combat.Weapons
         public event Action ShellInserted;
         public event Action ShellsDone;                 // the last shell is in, or firing cut it short
         public event Action<float> ReloadInterrupted;   // arg: ready duration
+        public event Action StagedReloadReady;          // a staged reload finished; the hand still has to return
 
         private WeaponEventBus bus;
 
@@ -130,8 +142,29 @@ namespace Combat.Weapons
 
         public bool IsShellReload => state == ReloadState.Reloading && shellReload;
         public float ReloadDuration => reloadDuration;
-        // How far a magazine reload is, 0 to 1
-        public float ReloadProgress => IsReloading && !shellReload ? Mathf.Clamp01(reloadElapsed / reloadDuration) : 0f;
+        // How far a magazine reload is, 0 to 1; for a staged one, its place in the reload clip
+        public float ReloadProgress => IsReloading && !shellReload
+            ? Mathf.Clamp01(reloadElapsed / reloadDuration) * (stagedReload ? readyEnd : 1f) : 0f;
+
+        public bool IsStagedReload => stagedReload;
+        public float StagedReadyEnd => readyEnd;
+        public ReloadStage Stage => Memory.stage;
+        public bool ReloadFromEmpty => Memory.fromEmpty;
+
+        // An interrupted reload has to be finished before the gun can fire
+        public bool ReloadPending => Memory.stage != ReloadStage.None;
+        public bool MagazineIsOut => Memory.stage == ReloadStage.MagazineOut && !IsReloading;
+
+        // How far the running stage is, 0 to 1
+        public float StageProgress
+        {
+            get
+            {
+                if (!IsReloading || !stagedReload) return 0f;
+                float to = Stage == ReloadStage.None ? outEnd : Stage == ReloadStage.MagazineOut ? inEnd : readyEnd;
+                return Mathf.InverseLerp(StageStart(Stage), to, ReloadProgress);
+            }
+        }
         public float ShellStartDuration => shellStartDuration;
         public float ShellDuration => shellDuration;
         public float ShellEndDuration => shellEndDuration;
@@ -157,6 +190,7 @@ namespace Combat.Weapons
             instance = damageSource != null ? damageSource.Instance : null;
             var weapon = damageSource != null ? damageSource.Weapon : null;
             pool = weapon != null && weapon.archetype != null ? weapon.archetype.ammoPool : null;
+            viewmodel = weapon != null ? weapon.viewmodel : null;
 
             if (pool != null)
             {
@@ -240,7 +274,7 @@ namespace Combat.Weapons
         {
             RefreshMagSize();
 
-            if (magazine <= 0)
+            if (magazine <= 0 || ReloadPending)
             {
                 if (GameSettings.ReloadWhenEmpty.Value && IsHeld && state != ReloadState.Reloading)
                     BeginReload();
@@ -269,8 +303,9 @@ namespace Combat.Weapons
             RefreshMagSize();
 
             if (state == ReloadState.Reloading) return false;
-            if (magazine >= magSize) return false;
-            if (!infiniteReserves && reserves <= 0) return false;
+            bool resuming = ReloadPending;
+            if (!resuming && magazine >= magSize) return false;
+            if (Memory.stage != ReloadStage.MagazineIn && !infiniteReserves && reserves + Memory.heldRounds <= 0) return false;
 
             reloadDuration = Mathf.Max(0.01f, damageSource.ResolvedReloadTime);
             reloadElapsed = 0f;
@@ -281,7 +316,11 @@ namespace Combat.Weapons
             shellReload = archetype != null && archetype.reloadStyle == ReloadStyle.PerShell;
             if (shellReload) SetupShellReload(archetype);
 
-            Publish(WeaponEventType.ReloadStart);
+            stagedReload = !shellReload && viewmodel != null && viewmodel.stagedReload;
+            if (stagedReload) SetupStagedReload();
+
+            // Carrying on isn't a new reload to perks
+            Publish(resuming ? WeaponEventType.AmmoChanged : WeaponEventType.ReloadStart);
             ReloadStarted?.Invoke();
             return true;
         }
@@ -370,6 +409,59 @@ namespace Combat.Weapons
             }
         }
 
+        private void SetupStagedReload()
+        {
+            readyEnd = Mathf.Clamp(viewmodel.readyEnd, 0.03f, 1f);
+            inEnd = Mathf.Clamp(viewmodel.magazineInEnd, 0.02f, readyEnd);
+            outEnd = Mathf.Clamp(viewmodel.magazineOutEnd, 0.01f, inEnd);
+
+            if (Stage == ReloadStage.None) Memory.fromEmpty = magazine <= 0;
+            reloadElapsed = StageStart(Stage) / readyEnd * reloadDuration;
+        }
+
+        // Clip share where the stage after this one begins
+        private float StageStart(ReloadStage finished)
+            => finished == ReloadStage.None ? 0f : finished == ReloadStage.MagazineOut ? outEnd : inEnd;
+
+        private void TickStagedReload()
+        {
+            reloadElapsed += Time.deltaTime;
+            float at = reloadElapsed / reloadDuration * readyEnd;
+
+            if (Stage == ReloadStage.None && at >= outEnd)
+            {
+                Memory.heldRounds = magazine;
+                Memory.stage = ReloadStage.MagazineOut;
+                magazine = 0;
+                Publish(WeaponEventType.AmmoChanged);
+            }
+
+            if (Stage == ReloadStage.MagazineOut && at >= inEnd)
+            {
+                Memory.stage = ReloadStage.MagazineIn;
+                InsertMagazine();
+            }
+
+            if (Stage == ReloadStage.MagazineIn && (!Memory.fromEmpty || reloadElapsed >= reloadDuration))
+            {
+                state = ReloadState.Ready;
+                StagedReloadReady?.Invoke();
+                Memory.Clear();
+                Publish(WeaponEventType.ReloadComplete);
+            }
+        }
+
+        // The held rounds go back in, the rest comes from reserves
+        private void InsertMagazine()
+        {
+            RefreshMagSize();
+            int held = Memory.heldRounds;
+            Memory.heldRounds = 0;
+            magazine = Mathf.Min(magazine + held, magSize);
+            if (magazine >= magSize) Publish(WeaponEventType.AmmoChanged);
+            else DoRefill();
+        }
+
         private bool CanLoadMore()
         {
             RefreshMagSize();
@@ -402,6 +494,12 @@ namespace Combat.Weapons
             if (shellReload)
             {
                 TickShellReload();
+                return;
+            }
+
+            if (stagedReload)
+            {
+                TickStagedReload();
                 return;
             }
 
@@ -455,11 +553,14 @@ namespace Combat.Weapons
         {
             RefreshMagSize();
 
-            int n = Mathf.Min(rounds, magSize - magazine);
+            // With the magazine out, the rounds wait with the held ones
+            bool held = Stage == ReloadStage.MagazineOut;
+            int n = Mathf.Min(rounds, magSize - (held ? Memory.heldRounds : magazine));
             if (fromReserves && !infiniteReserves) n = Mathf.Min(n, reserves);
             if (n <= 0) return 0;
 
-            magazine += n;
+            if (held) Memory.heldRounds += n;
+            else magazine += n;
             if (fromReserves && !infiniteReserves) reserves -= n;
 
             Publish(WeaponEventType.AmmoChanged);
@@ -471,11 +572,14 @@ namespace Combat.Weapons
         public bool RefillInstant()
         {
             RefreshMagSize();
-            if (magazine >= magSize) return false;
-            if (!infiniteReserves && reserves <= 0) return false;
+            bool pending = ReloadPending;
+            if (!pending && magazine >= magSize) return false;
+            if (!pending && !infiniteReserves && reserves <= 0) return false;
 
             if (state == ReloadState.Reloading) CancelReload();
-            DoRefill();
+            if (pending) InsertMagazine();
+            else DoRefill();
+            Memory.Clear();
             return true;
         }
 

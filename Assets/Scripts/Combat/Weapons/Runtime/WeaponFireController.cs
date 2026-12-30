@@ -209,6 +209,14 @@ namespace Combat.Weapons
 
             bool held = TriggerHeld;
             bool pressed = held && !triggerHeldLast;
+
+            // A gun left mid-reload finishes the reload first; holding the trigger through it doesn't bank a shot
+            if (pressed && ammo != null && ammo.ReloadPending && ammo.BeginReload())
+            {
+                triggerHeldLast = held;
+                OnReloadStarted?.Invoke();
+                return;
+            }
             bool released = !held && triggerHeldLast;
             triggerHeldLast = held;
 
