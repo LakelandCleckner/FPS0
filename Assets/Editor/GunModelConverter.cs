@@ -6,36 +6,77 @@ using UnityEngine;
 // Copies pack guns into Kits with a separate mask spot for every loose piece, so the Zone Editor can click them one by one.
 public static class GunModelConverter
 {
+    private const string PacksRoot = "Assets/Imports/Packs";
     private const string OutputRoot = "Assets/Imports/Kits/FPS0/Guns";
     private const int CellSize = 8;              // room around each spot for the Zone Editor's edge grow
     private const int MinTextureSize = 64;
     private const float WeldScale = 100000f;     // corners within 0.01 mm count as joined
-    private const float BaseLuminance = 0.007f;  // average of the current rifle, so zone looks match
+    private const float BaseTint = 0.2042f;   // darkens the pack colors to match the current rifle; one value, so silver guns stay silver
 
     private class Gun
     {
-        public string name;
-        public string sourcePrefab;
-        public Dictionary<string, string> parts;   // pack object name -> part name
+        public readonly string name;
+        public readonly string sourcePrefab;
+        public readonly string packName;
+        public readonly Dictionary<string, string> parts = new();   // pack object name -> part name
+
+        // Part names in the pack's own order: the gun itself first, then the objects ending in _2, _3 and so on.
+        public Gun(string name, string prefab, params string[] partNames)
+        {
+            this.name = name;
+            sourcePrefab = $"{PacksRoot}/{prefab}.prefab";
+            packName = Path.GetFileName(prefab);
+            for (int i = 0; i < partNames.Length; i++)
+                parts[i == 0 ? packName : $"{packName}_{i + 1}"] = partNames[i];
+        }
     }
 
     private static readonly Gun[] Guns =
     {
-        new Gun
-        {
-            name = "M4",
-            sourcePrefab = "Assets/Imports/Packs/LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_02_C1.prefab",
-            parts = new Dictionary<string, string>
-            {
-                { "AssaultRifle_02_C1", "Body" },
-                { "AssaultRifle_02_C1_2", "Magazine" },
-                { "AssaultRifle_02_C1_3", "Trigger" },
-                { "AssaultRifle_02_C1_4", "ChargingHandle" },
-                { "AssaultRifle_02_C1_5", "FrontSight" },
-                { "AssaultRifle_02_C1_6", "RearSight" },
-                { "AssaultRifle_02_C1_7", "Stock" }
-            }
-        }
+        new Gun("M4", "LowPolyWeapons2/Prefabs/AssaultRifles/AssaultRifle_02_C1",
+            "Body", "Magazine", "Trigger", "ChargingHandle", "FrontSight", "RearSight", "Stock"),
+        new Gun("M16", "LowPolyWeapons/Prefabs/AssaultRifle/AssaultRifle5_01",
+            "Body", "Magazine", "Trigger"),
+        new Gun("Dragunov", "LowPolyWeapons/Prefabs/SniperRifle/SniperRifle2_01",
+            "Body", "Magazine", "BoltHandle", "Trigger"),
+        new Gun("P90", "LowPolyWeapons2/Prefabs/SMG/SMG_02_C1",
+            "Body", "Trigger", "Magazine"),
+        new Gun("MAC10", "LowPolyWeapons2/Prefabs/SMG/SMG_01_C1",
+            "Body", "Magazine", "Trigger", "BoltHandle", "Stock"),
+        new Gun("MP5", "LowPolyWeapons/Prefabs/SMG/SMG2_01",
+            "Body", "Magazine", "Trigger", "ChargingHandle", "RearSight", "FrontSight"),
+        new Gun("Mossberg590", "LowPolyWeapons/Prefabs/Shotguns/Shotgun3_01",
+            "Body", "Pump", "Trigger"),
+        new Gun("AA12", "LowPolyWeapons/Prefabs/Shotguns/Shotgun1_01",
+            "Body", "Magazine", "ChargingHandle", "Trigger", "RearSight", "FrontSight"),
+        new Gun("SPAS12", "LowPolyWeapons/Prefabs/Shotguns/Shotgun5_01",
+            "Body", "Stock", "Pump", "BoltHandle", "Trigger"),
+        new Gun("DoubleBarrel", "LowPolyWeapons2/Prefabs/Shotguns/Shotgun_03_C1",
+            "Body", "Barrels", "Trigger"),
+        new Gun("Remington870", "LowPolyWeapons2/Prefabs/Shotguns/Shotgun_04_C1",
+            "Body", "Pump", "Trigger"),
+        new Gun("Marlin", "LowPolyWeapons/Prefabs/SniperRifle/SniperRifle5_01",
+            "Body", "Lever", "Trigger", "Hammer"),
+        new Gun("M1014", "LowPolyWeapons/Prefabs/Shotguns/Shotgun2_01",
+            "Body", "Handguard", "Trigger", "BoltHandle", "RearSight", "FrontSight"),
+        new Gun("M1014Tactical", "LowPolyWeapons2/Prefabs/Shotguns/Shotgun_01_C1",
+            "Body", "Handguard", "Trigger", "BoltHandle", "RearSight", "FrontSight", "Rail"),
+        new Gun("Glock", "LowPolyWeapons2/Prefabs/Pistols/Pistol_01_C1",
+            "Body", "Slide", "Trigger", "Magazine"),
+        new Gun("M9", "LowPolyWeapons/Prefabs/Pistols/Pistol1_01",
+            "Body", "Slide", "Trigger", "Hammer", "Magazine"),
+        new Gun("USP", "LowPolyWeapons2/Prefabs/Pistols/Pistol_04_C1",
+            "Body", "Slide", "Magazine", "Hammer", "Trigger"),
+        new Gun("M1911", "LowPolyWeapons/Prefabs/Pistols/Pistol2_01",
+            "Body", "Slide", "Trigger", "Hammer", "Magazine"),
+        new Gun("DesertEagle", "LowPolyWeapons2/Prefabs/Pistols/Pistol_03_C1",
+            "Body", "Slide", "Magazine", "Safety", "Hammer", "Trigger"),
+        new Gun("TEC9", "LowPolyWeapons/Prefabs/Pistols/Pistol6_01",
+            "Body", "BoltHandle", "Trigger", "Magazine"),
+        new Gun("Python", "LowPolyWeapons2/Prefabs/Pistols/Pistol_02_C1",
+            "Body", "CylinderArm", "Cylinder", "Hammer", "Trigger"),
+        new Gun("SnubRevolver", "LowPolyWeapons2/Prefabs/Pistols/Pistol_05_C1",
+            "Body", "CylinderArm", "Cylinder", "Hammer", "Trigger")
     };
 
     // The pack's shared color texture, read straight from its file.
@@ -88,6 +129,7 @@ public static class GunModelConverter
         var root = PrefabUtility.LoadPrefabContents(gun.sourcePrefab);
         try
         {
+            Untangle(gun, root);
             root.name = gun.name;
             return ConvertInstance(gun, root);
         }
@@ -95,6 +137,24 @@ public static class GunModelConverter
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    // Cuts the links to the pack's model files and puts the gun's own mesh on a child, so every gun has the same layout.
+    private static void Untangle(Gun gun, GameObject root)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject))
+                PrefabUtility.UnpackPrefabInstance(t.gameObject, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+
+        if (!root.TryGetComponent(out MeshFilter filter)) return;
+        var renderer = root.GetComponent<MeshRenderer>();
+        var body = new GameObject(gun.packName);
+        body.transform.SetParent(root.transform, false);
+        body.transform.SetAsFirstSibling();
+        body.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+        body.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
+        Object.DestroyImmediate(renderer);
+        Object.DestroyImmediate(filter);
     }
 
     private static string ConvertInstance(Gun gun, GameObject root)
@@ -122,7 +182,6 @@ public static class GunModelConverter
         var colors = new List<Color32>();
         var splits = new List<SplitMesh>();
         var usedNames = new HashSet<string>();
-        float area = 0f, light = 0f;
         foreach (var f in filters)
         {
             if (!gun.parts.TryGetValue(f.name, out string part))
@@ -131,7 +190,9 @@ public static class GunModelConverter
                 Debug.LogWarning($"[GunModelConverter] {gun.name}: '{f.name}' has no part name in the list, so it keeps its pack name.");
             }
             if (!usedNames.Add(part)) return Fail(gun, $"two parts are named '{part}'.");
-            splits.Add(Split(f, part, palette, colors, ref area, ref light));
+            if (Quaternion.Angle(f.transform.rotation, root.transform.rotation) > 0.01f)
+                return Fail(gun, $"'{f.name}' is turned on the gun, which isn't supported yet.");
+            splits.Add(Split(f, part, palette, colors));
         }
 
         string folder = $"{OutputRoot}/{gun.name}";
@@ -140,12 +201,11 @@ public static class GunModelConverter
         int columns = MinTextureSize / CellSize;
         while (columns * columns < colors.Count) columns *= 2;
         var texture = SaveTexture($"{folder}/{gun.name}_Albedo.png", colors, columns);
-        float tint = light > 0f ? Mathf.Min(1f, BaseLuminance * area / light) : 1f;
-        var material = SaveMaterial($"{folder}/M_{gun.name}.mat", shader, texture, tint);
+        var material = SaveMaterial($"{folder}/M_{gun.name}.mat", shader, texture);
 
         foreach (var s in splits)
         {
-            s.filter.sharedMesh = SaveMesh($"{folder}/{gun.name}_{s.partName}.asset", Rebuild(s, columns));
+            s.filter.sharedMesh = SaveMesh($"{folder}/{gun.name}_{s.partName}.asset", Rebuild(s, columns, root.transform.worldToLocalMatrix * s.filter.transform.localToWorldMatrix));
             var r = s.filter.GetComponent<MeshRenderer>();
             var mats = new Material[s.source.subMeshCount];
             for (int i = 0; i < mats.Length; i++) mats[i] = material;
@@ -157,6 +217,8 @@ public static class GunModelConverter
         string prefabPath = $"{folder}/{gun.name}.prefab";
         PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out bool saved);
         if (!saved) return Fail(gun, $"could not save {prefabPath}.");
+        foreach (string d in AssetDatabase.GetDependencies(prefabPath))
+            if (d.StartsWith(PacksRoot + "/")) return Fail(gun, $"it still uses {d}, which is not in Kits.");
 
         Debug.Log($"[GunModelConverter] {gun.name}: {splits.Count} parts, {colors.Count} clickable pieces, saved in {folder}.");
         return prefabPath;
@@ -169,7 +231,7 @@ public static class GunModelConverter
     }
 
     // Triangles that share a corner position and a color form one piece.
-    private static SplitMesh Split(MeshFilter filter, string part, Palette palette, List<Color32> colors, ref float area, ref float light)
+    private static SplitMesh Split(MeshFilter filter, string part, Palette palette, List<Color32> colors)
     {
         var mesh = filter.sharedMesh;
         var verts = mesh.vertices;
@@ -180,7 +242,6 @@ public static class GunModelConverter
         var parent = new int[count];
         var triColor = new Color32[count];
         var firstAt = new Dictionary<(Vector3Int, int), int>();
-        var toWorld = filter.transform.localToWorldMatrix;
         for (int t = 0; t < count; t++)
         {
             int a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
@@ -194,11 +255,6 @@ public static class GunModelConverter
                 if (firstAt.TryGetValue(key, out int other)) parent[Find(parent, t)] = Find(parent, other);
                 else firstAt[key] = t;
             }
-
-            float size = Vector3.Cross(toWorld.MultiplyVector(verts[b] - verts[a]), toWorld.MultiplyVector(verts[c] - verts[a])).magnitude;
-            Color linear = ((Color)color).linear;
-            area += size;
-            light += size * (0.299f * linear.r + 0.587f * linear.g + 0.114f * linear.b);
         }
 
         var split = new SplitMesh { filter = filter, source = mesh, partName = part, triPiece = new int[count] };
@@ -227,7 +283,8 @@ public static class GunModelConverter
     }
 
     // Same shape, but each piece's corners all point at the middle of its own cell.
-    private static Mesh Rebuild(SplitMesh split, int columns)
+    // The second set holds each corner's place on the whole gun, so a pattern can run across parts and stay on them when they move.
+    private static Mesh Rebuild(SplitMesh split, int columns, Matrix4x4 toGun)
     {
         var src = split.source;
         var srcVerts = src.vertices;
@@ -240,6 +297,7 @@ public static class GunModelConverter
         var normals = new List<Vector3>();
         var tangents = new List<Vector4>();
         var uvs = new List<Vector2>();
+        var places = new List<Vector3>();
         var remap = new Dictionary<(int, int), int>();
         var subs = new List<int[]>();
         int tri = 0;
@@ -257,6 +315,7 @@ public static class GunModelConverter
                     if (hasNormals) normals.Add(srcNormals[v]);
                     if (hasTangents) tangents.Add(srcTangents[v]);
                     uvs.Add(CellCenter(piece, columns));
+                    places.Add(toGun.MultiplyPoint3x4(srcVerts[v]));
                 }
                 tris[i] = n;
             }
@@ -270,6 +329,7 @@ public static class GunModelConverter
         if (hasNormals) mesh.SetNormals(normals);
         if (hasTangents) mesh.SetTangents(tangents);
         mesh.SetUVs(0, uvs);
+        mesh.SetUVs(1, places);
         mesh.subMeshCount = subs.Count;
         for (int s = 0; s < subs.Count; s++) mesh.SetTriangles(subs[s], s);
         mesh.RecalculateBounds();
@@ -325,7 +385,7 @@ public static class GunModelConverter
     }
 
     // An existing material keeps its zone mask and surface settings.
-    private static Material SaveMaterial(string path, Shader shader, Texture2D texture, float tint)
+    private static Material SaveMaterial(string path, Shader shader, Texture2D texture)
     {
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m == null)
@@ -333,7 +393,7 @@ public static class GunModelConverter
             m = new Material(shader);
             AssetDatabase.CreateAsset(m, path);
         }
-        float g = Mathf.LinearToGammaSpace(tint);
+        float g = Mathf.LinearToGammaSpace(BaseTint);
         m.SetTexture("_BaseMap", texture);
         m.SetColor("_BaseColor", new Color(g, g, g, 1f));
         EditorUtility.SetDirty(m);
