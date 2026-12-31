@@ -33,6 +33,25 @@ namespace Combat.Weapons
         [Tooltip("Where a gun that wasn't empty carries on after its magazine is in: the hand going back to the hold.")]
         [Range(0f, 1f)] public float finishStart = 0.85f;
 
+        [Header("First draw of a run")]
+        [Tooltip("The arms clip of the first draw in a run, like racking the handle. Empty = every draw is the normal one. " +
+                 "The arms and gun overrides need the same clip in their First Draw state.")]
+        public AnimationClip firstDraw;
+        [Tooltip("Share of the clip where the gun can fire, aim and reload. The rest is the hand going back to the hold.")]
+        [Range(0.05f, 1f)] public float firstDrawReady = 0.7f;
+        [Tooltip("Share of the clip where the ready sound plays: the handle or slide springs home.")]
+        [Range(0f, 1f)] public float firstDrawSoundAt = 0.65f;
+        [Tooltip("How much longer than a normal draw it takes until the gun is ready.")]
+        [Min(0.1f)] public float firstDrawTime = 1.6f;
+
+        [Header("Sway")]
+        [Tooltip("Share of the walking sway left while shooting from the hip. 1 = all of it.")]
+        [Range(0f, 1f)] public float shootingSway = 1f;
+        [Tooltip("Share of the walking sway left while shooting aimed. 1 = all of it.")]
+        [Range(0f, 1f)] public float shootingSwayAimed = 1f;
+        [Tooltip("How strongly the arms and gun move when jumping and landing. 0 = not at all.")]
+        [Range(0f, 2f)] public float airMotion = 0f;
+
         [Header("Sight alignment")]
         [Tooltip("Fine shift of the aimed pose in millimetres (x right, y up), added to the measured sight alignment. " +
                  "Tune live in play mode with the rig's Debug Center Dot on.")]

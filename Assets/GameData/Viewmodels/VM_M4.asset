@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22618263453b96f40b9747b925f01b3b, type: 3}
+  m_Name: VM_M4
+  m_EditorClassIdentifier: 
+  armsController: {fileID: 22100000, guid: 8b2d84ea3108c61a46c8808072e850ea, type: 2}
+  gunPrefab: {fileID: 447609207365407165, guid: 58c84af2a0a94a6550f8c16f0f79cf01, type: 3}
+  thirdPersonController: {fileID: 0}
+  stagedReload: 1
+  magazineOutEnd: 0.2374
+  magazineInEnd: 0.4681
+  readyEnd: 0.8297
+  emptyEnd: 0.8297
+  finishStart: 0.8352
+  firstDraw: {fileID: -623603649343465320, guid: 06f4e33c891ebe1fecd0b50593393744, type: 3}
+  firstDrawReady: 0.71
+  firstDrawSoundAt: 0.643
+  firstDrawTime: 1.64
+  shootingSway: 0.25
+  shootingSwayAimed: 0.1
+  airMotion: 1
+  adsNudgeMm: {x: 0, y: 0}
+  adsTiltDeg: {x: 0, y: 0}
+  kickBackMm: 26
+  kickPitchDeg: 1.7
+  kickYawDeg: 0.5
+  kickRollDeg: 1.6
+  springStiffness: 420
+  springDamping: 36

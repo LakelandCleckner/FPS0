@@ -341,6 +341,9 @@ namespace Combat.Weapons
         // Called by WeaponLoadout as the weapon comes up
         public void PlayDrawSound() => sounds.Draw();
 
+        // Called by WeaponAnimator when the first draw of a run lets go of the handle
+        public void PlayReadySound() => sounds.Ready();
+
         private void OnDisable()
         {
             if (ammo != null)
@@ -354,4 +357,4 @@ namespace Combat.Weapons
             behavior?.Reset();
         }
     }
-}
+}

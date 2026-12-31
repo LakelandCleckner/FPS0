@@ -72,7 +72,12 @@ namespace Combat.Weapons
         private static readonly int ReloadState = Animator.StringToHash("Reload");
         private static readonly int EmptyMagazineState = Animator.StringToHash("Empty Magazine");
 
+        private static readonly int FirstDrawState = Animator.StringToHash("First Draw");
+
         private const float StagedBlend = 0.12f;
+        private const float AirSwayTime = 0.2f;     // walking sway fades out in the air and back in on the ground
+        private const float AirSprintTime = 0.35f;  // the same from the sprint pose, which has further to swing
+        private const float SprintInTime = 0.2f;   // walk to sprint pose, long enough to see the gun swing over
 
         // One Animator plus the clip lengths THIS weapon plays on it.
         private sealed class Target
@@ -144,6 +149,13 @@ namespace Combat.Weapons
         private GunModel gunModel;
         private bool returning;
         private float returnTimer;
+
+        // First draw of a run: counts down to the gun being ready, then the hand goes back like after a staged reload
+        private float drawTimer;
+        private float drawDuration;
+        private bool drawSounded;
+
+        private float airSway;     // 0 on the ground, 1 in the air
 
         private bool DrivesArms => rig != null && rig.Current == controller && arms.Live;
 
@@ -235,6 +247,7 @@ namespace Combat.Weapons
                 gun.Bool(EmptyParam, ammo.Magazine <= 0);
                 if (gunModel != null) gunModel.HideMagazine(ammo.MagazineIsOut);
                 TickReturn();
+                TickFirstDraw();
 
                 if (ammo.IsShellReload)
                 {
@@ -298,6 +311,7 @@ namespace Combat.Weapons
 
             float value = s <= walk ? s / walk : 1f + (s - walk) / sprintRange;
             value = Mathf.Clamp(value, 0f, 2f);
+            if (value > 1f) value = Mathf.Min(value, Mathf.Max(lastSpeed, 1f) + Time.deltaTime / SprintInTime);
 
             if (exitTimer > 0f)
             {
@@ -307,7 +321,18 @@ namespace Combat.Weapons
             }
 
             lastSpeed = value;
-            return value;
+            return Steadied(value);
+        }
+
+        // Less walking sway while shooting. In the air the arms go to the hip hold, also out of a sprint.
+        private float Steadied(float value)
+        {
+            bool air = viewmodel.airMotion > 0f && rig.Airborne;
+            airSway = Mathf.MoveTowards(airSway, air ? 1f : 0f, Time.deltaTime / (value > 1f ? AirSprintTime : AirSwayTime));
+
+            float shooting = Mathf.Lerp(viewmodel.shootingSway, viewmodel.shootingSwayAimed, playerAim != null ? playerAim.Blend : 0f);
+            float share = Mathf.Lerp(1f, shooting, rig.Shooting);
+            return value * Mathf.Lerp(share, 1f, (value - 1f) * 2f) * (1f - Mathf.SmoothStep(0f, 1f, airSway));
         }
 
         private void HandleFired()
@@ -438,10 +463,46 @@ namespace Combat.Weapons
         {
             if (c != controller) return;
             stowing = false;
+            returning = false;
+            drawTimer = 0f;
+            if (loadout.IsFirstDraw && DrivesArms)
+            {
+                BeginFirstDraw(duration);
+                return;
+            }
             if (HoldsOpen) gun.Jump(EmptyMagazineState, 0, 0f, 0f);
             if (!DrivesArms) return;
             if (scaleTransitions) arms.Float(EquipSpeedParam, SpeedFor(arms.Equip, duration));
             arms.Trigger(EquipTrigger);
+        }
+
+        // The gun is ready partway through the clip; duration runs up to there.
+        private void BeginFirstDraw(float duration)
+        {
+            float speed = SpeedFor(viewmodel.firstDraw.length * viewmodel.firstDrawReady, duration);
+            arms.Float(EquipSpeedParam, speed);
+            gun.Float(EquipSpeedParam, speed);
+            arms.Jump(FirstDrawState, rig.ArmsActionsLayer, 0f, 0f);
+            gun.Jump(FirstDrawState, 0, 0f, 0f);
+            drawTimer = drawDuration = duration;
+            drawSounded = false;
+        }
+
+        private void TickFirstDraw()
+        {
+            if (drawTimer <= 0f) return;
+            drawTimer -= Time.deltaTime;
+
+            float at = (1f - drawTimer / drawDuration) * viewmodel.firstDrawReady;
+            if (!drawSounded && at >= viewmodel.firstDrawSoundAt)
+            {
+                drawSounded = true;
+                controller.PlayReadySound();
+            }
+
+            if (drawTimer > 0f) return;
+            returning = true;
+            returnTimer = drawDuration * (1f / viewmodel.firstDrawReady - 1f);
         }
 
         private void HandleStowStarted(WeaponFireController c, float duration)
@@ -449,6 +510,7 @@ namespace Combat.Weapons
             if (c != controller || !DrivesArms) return;
             stowing = true;
             returning = false;
+            drawTimer = 0f;
             if (scaleTransitions) arms.Float(StowSpeedParam, SpeedFor(arms.Stow, duration));
             arms.Trigger(StowTrigger);
         }

@@ -46,6 +46,9 @@ namespace Combat.Weapons
         [NonSerialized] private ReloadMemory reload;
         public ReloadMemory Reload => reload ?? (reload = new ReloadMemory());
 
+        // The run this copy did its first draw in, by RunManager.RunNumber. Not saved.
+        public int DrawnInRun { get; set; }
+
         // Rounds in the gun, counting those of a magazine taken out mid-reload
         public int LoadedRounds => magazine + (reload != null ? reload.heldRounds : 0);
 
@@ -132,4 +135,4 @@ namespace Combat.Weapons
             foreach (var p in perks) if (p != null) yield return p;
         }
     }
-}
+}

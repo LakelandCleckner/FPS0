@@ -64,6 +64,9 @@ namespace Combat.Weapons
 
         public void Draw() => PlayPart(GameSoundsSO.Active.weaponDraw, draw);
 
+        // The handle or slide springing home outside a reload
+        public void Ready() => PlayPart(GameSoundsSO.Active.reload, magazine[ReloadParts - 1]);
+
         // Also when an empty magazine starts it. A stowed weapon that a perk reloads stays silent.
         public void ReloadStarted()
         {

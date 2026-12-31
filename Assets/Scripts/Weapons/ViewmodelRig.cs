@@ -51,10 +51,13 @@ namespace Combat.Weapons
         [Tooltip("Debug: a dot at true screen center while aiming, to line the sight up against.")]
         [SerializeField] private bool debugCenterDot = false;
 
+        [Tooltip("Found in parents if empty.")]
+        [SerializeField] private PlayerMovement playerMovement;
+
         [Header("Interrupt cross-fade targets")]
         [SerializeField] private string armsActionsLayer = "Actions";
         [SerializeField] private string armsEmptyState = "Empty";
-        [SerializeField] private string gunRestState = "BasePose";
+        [SerializeField] private string gunRestState = "Base Pose";
 
         public Animator Arms => armsAnimator;
         public Transform GunSocket => gunSocket;
@@ -73,6 +76,21 @@ namespace Combat.Weapons
         private WeaponFireController firing;
         private Vector3 kickPos, kickPosVel;   // metres in camera space: x right, y up, z forward
         private Vector3 kickRot, kickRotVel;   // degrees in camera space: pitch up, yaw right, roll
+
+        private const float ShootingHold = 0.2f;     // after the last shot, longer for slow guns
+        private const float ShootingIn = 0.08f;
+        private const float ShootingOut = 0.35f;
+        private const float AirWhileAimed = 0.08f;   // shares of the jump motion
+        private const float AirWhileShooting = 0.35f;
+
+        private readonly ViewmodelAirMotion air = new ViewmodelAirMotion();
+        private float shootingLeft;
+        private float shooting;
+
+        // 0..1, how much the gun is being fired right now; fades out after the last shot
+        public float Shooting => Mathf.SmoothStep(0f, 1f, shooting);
+        public bool Airborne => air.Airborne;
+
         public int ArmsEmptyStateHash { get; private set; }
         public int GunRestStateHash { get; private set; }
 
@@ -86,6 +104,7 @@ namespace Combat.Weapons
             basePosition = transform.localPosition;
             baseRotation = transform.localRotation;
             if (playerAim == null) playerAim = GetComponentInParent<PlayerAim>();
+            if (playerMovement == null) playerMovement = GetComponentInParent<PlayerMovement>();
         }
 
         private void LateUpdate()
@@ -94,6 +113,8 @@ namespace Combat.Weapons
             transform.localPosition = basePosition + (aimOffset + Nudge()) * blend;
             transform.localRotation = baseRotation;
             Tilt(blend);
+            TickShooting();
+            ApplyAir(blend);
             ApplyKick();
         }
 
@@ -107,6 +128,8 @@ namespace Combat.Weapons
         {
             if (viewmodel == null) return;
             var source = Current != null ? Current.DamageSource : null;
+            float rpm = source != null ? source.ResolvedRPM : 0f;
+            shootingLeft = Mathf.Max(ShootingHold, rpm > 0f ? 1.3f * 60f / rpm : 0f);
             float stability = source != null ? source.ResolvedStability / 100f : 0.5f;
             float scale = Mathf.Lerp(1f, viewmodel.kickAtMaxStability, stability);
             scale *= Mathf.Lerp(1f, viewmodel.adsKickScale, playerAim != null ? playerAim.Blend : 0f);
@@ -117,6 +140,32 @@ namespace Combat.Weapons
             kickRotVel += new Vector3(viewmodel.kickPitchDeg,
                                       UnityEngine.Random.Range(-1f, 1f) * viewmodel.kickYawDeg,
                                       UnityEngine.Random.Range(-1f, 1f) * viewmodel.kickRollDeg) * w * scale;
+        }
+
+        private void TickShooting()
+        {
+            shootingLeft -= Time.deltaTime;
+            bool on = shootingLeft > 0f;
+            shooting = Mathf.MoveTowards(shooting, on ? 1f : 0f, Time.deltaTime / (on ? ShootingIn : ShootingOut));
+        }
+
+        // Jumping and landing: arms and gun move as one. Turns about the hand at the hip and about the eye when aimed,
+        // where up, down and sideways fade out too, so the sights stay close to the centre.
+        private void ApplyAir(float blend)
+        {
+            if (playerMovement == null || viewmodelCamera == null) return;
+            air.Step(Time.deltaTime, playerMovement.IsGrounded, playerMovement.VerticalVelocity);
+            float scale = viewmodel != null ? viewmodel.airMotion : 0f;
+            if (scale <= 0f) return;
+
+            scale *= Mathf.Lerp(1f, AirWhileAimed, blend) * Mathf.Lerp(1f, AirWhileShooting, Shooting);
+            Vector3 move = air.Move * scale, turn = air.Turn * scale;
+            var cam = viewmodelCamera.transform;
+            Vector3 pivot = gunSocket != null ? Vector3.Lerp(gunSocket.position, cam.position, blend) : cam.position;
+            transform.RotateAround(pivot, cam.forward, turn.z);
+            transform.RotateAround(pivot, cam.right, -turn.x);
+            transform.RotateAround(pivot, cam.up, turn.y);
+            transform.position += cam.right * (move.x * (1f - blend)) + cam.up * (move.y * (1f - blend)) + cam.forward * move.z;
         }
 
         private void ApplyKick()
@@ -185,6 +234,7 @@ namespace Combat.Weapons
             firing = weapon;
             if (firing != null) firing.OnFired += HandleFired;
             kickPos = kickPosVel = kickRot = kickRotVel = Vector3.zero;
+            shootingLeft = shooting = 0f;
             var source = weapon != null ? weapon.DamageSource : null;
             viewmodel = source != null && source.Weapon != null ? source.Weapon.viewmodel : null;
             sightPoint = sight;
