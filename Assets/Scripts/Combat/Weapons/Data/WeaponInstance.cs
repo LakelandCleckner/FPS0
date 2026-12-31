@@ -135,4 +135,4 @@ namespace Combat.Weapons
             foreach (var p in perks) if (p != null) yield return p;
         }
     }
-}
+}
