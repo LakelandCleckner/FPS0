@@ -23,18 +23,18 @@ public class TPBodyAnimatorSetup : EditorWindow
     private const string HoldAimSource = "idle aiming";
     private const string PistolHoldSource = "pistol idle";
 
-    // Clip file name and blend position (1 = walk, 2 = sprint)
+    // Clip file name and blend position (1 = walk, 2 = sprint); run clips match the walk speed
     private static readonly (string clip, float x, float y)[] Stand =
     {
         ("idle", 0f, 0f),
-        ("walk forward", 0f, 1f),
-        ("walk forward left", -0.7f, 0.7f),
-        ("walk forward right", 0.7f, 0.7f),
-        ("walk left", -1f, 0f),
-        ("walk right", 1f, 0f),
-        ("walk backward", 0f, -1f),
-        ("walk backward left", -0.7f, -0.7f),
-        ("walk backward right", 0.7f, -0.7f),
+        ("run forward", 0f, 1f),
+        ("run forward left", -0.7f, 0.7f),
+        ("run forward right", 0.7f, 0.7f),
+        ("run left", -1f, 0f),
+        ("run right", 1f, 0f),
+        ("run backward", 0f, -1f),
+        ("run backward left", -0.7f, -0.7f),
+        ("run backward right", 0.7f, -0.7f),
         ("sprint forward", 0f, 2f),
         ("sprint forward left", -1.4f, 1.4f),
         ("sprint forward right", 1.4f, 1.4f),
