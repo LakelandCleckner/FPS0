@@ -103,11 +103,16 @@ public class ThirdPersonWeapon : MonoBehaviour
     private float lowerTarget;
     private float lowerRate;
 
-    private Transform rightHand, rightUpper, leftUpper, leftLower, leftHand, leftMiddle, hips;
+    private Transform rightHand, rightUpper, rightLower, leftUpper, leftLower, leftHand, leftMiddle, hips;
     private readonly Transform[] spine = new Transform[3];
 
     // Pose aim: ADS or fire raise, whichever is higher
     public float PoseAim { get; private set; }
+
+    // Hand size against the hands the guns were fitted to, in the right hand's space
+    public Vector3 GripOffset { get; set; }
+    // How far the gun is held out in front, for big bellies
+    public float GunForward { get; set; }
 
     private void Awake()
     {
@@ -121,6 +126,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
         rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
         rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+        rightLower = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
         leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
         leftLower = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
         leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -297,7 +303,11 @@ public class ThirdPersonWeapon : MonoBehaviour
 
         float pitch = Mathf.Clamp(presentation.State.Pitch, -maxPitch, maxPitch) - kick;
         bool holding = current != null && current.Gun != null && layerWeight > 0f;
-        if (holding) HoldGun();
+        if (holding)
+        {
+            PushGun();
+            HoldGun();
+        }
 
         if (holding)
         {
@@ -337,6 +347,14 @@ public class ThirdPersonWeapon : MonoBehaviour
             lastTarget = target;
             PlaceLeftHand(leftUpper, leftLower, leftHand, leftMiddle, target, holdRot, supportWeight);
         }
+    }
+
+    // Right hand a bit further out, so the gun clears the belly
+    private void PushGun()
+    {
+        if (GunForward <= 0f || hips == null || rightHand == null) return;
+        Vector3 ahead = Vector3.ProjectOnPlane(hips.forward, Vector3.up).normalized;
+        SolveTwoBone(rightUpper, rightLower, rightHand, rightHand.position + ahead * GunForward, rightHand.rotation, layerWeight, layerWeight);
     }
 
     // Gun back to its grip pose, turned onto the animated left hand for two-hand guns; notes where that hand sits on it
@@ -457,6 +475,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
         var gun = go.GetComponent<GunModel>();
         Attach(go.transform, gun, rightHand, prefab.transform.localScale);
+        go.transform.position += rightHand.rotation * GripOffset;
         if (gun == null || gun.TpGrip == null)
             Debug.LogWarning($"[ThirdPersonWeapon] '{prefab.name}' has no TP grip; run Tools > TP Grip Tool.");
 

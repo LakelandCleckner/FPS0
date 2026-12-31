@@ -136,6 +136,7 @@ public class TPBodyAnimatorSetup : EditorWindow
         EnsureParam("VerticalSpeed", AnimatorControllerParameterType.Float);
         EnsureParam("Grounded", AnimatorControllerParameterType.Bool);
         EnsureParam("AimBlend", AnimatorControllerParameterType.Float);
+        EnsureParam("StepSpeed", AnimatorControllerParameterType.Float, 1f);
 
         var sm = controller.layers[0].stateMachine;
         ClearStateMachine(sm);
@@ -154,6 +155,8 @@ public class TPBodyAnimatorSetup : EditorWindow
 
         var loco = sm.AddState("Locomotion", new Vector3(300f, 0f, 0f));
         loco.motion = root;
+        loco.speedParameter = "StepSpeed";   // BodyFeet matches steps to leg length
+        loco.speedParameterActive = true;
         sm.defaultState = loco;
 
         var up = ClipState(sm, "Jump Up", "jump up", new Vector3(600f, -80f, 0f), clips, missing);
@@ -353,13 +356,13 @@ public class TPBodyAnimatorSetup : EditorWindow
         return map;
     }
 
-    private void EnsureParam(string name, AnimatorControllerParameterType type)
+    private void EnsureParam(string name, AnimatorControllerParameterType type, float start = 0f)
     {
         var ps = controller.parameters;
         int i = System.Array.FindIndex(ps, p => p.name == name);
         if (i >= 0 && ps[i].type == type) return;
         if (i >= 0) controller.RemoveParameter(i);
-        controller.AddParameter(name, type);
+        controller.AddParameter(new AnimatorControllerParameter { name = name, type = type, defaultFloat = start });
     }
 
     private static void ClearStateMachine(AnimatorStateMachine sm)

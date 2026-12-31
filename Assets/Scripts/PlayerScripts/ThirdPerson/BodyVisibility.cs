@@ -19,6 +19,14 @@ public class BodyVisibility : MonoBehaviour
 
     private void Awake() => SetMode(startMode);
 
+    // For a body built while the game runs
+    public void Setup(Renderer[] full, Renderer[] legsOnly)
+    {
+        fullBody = full;
+        legs = legsOnly;
+        Apply();
+    }
+
     public void SetMode(Mode mode)
     {
         Current = mode;
