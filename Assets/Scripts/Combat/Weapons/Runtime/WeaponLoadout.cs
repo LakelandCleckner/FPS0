@@ -257,6 +257,9 @@ namespace Combat.Weapons
             if (vm.gunPrefab == null) return;
 
             rt.gunInstance = Instantiate(vm.gunPrefab, rig.GunSocket, false);
+            // Loose parts like magazines too, or cameras outside the player's eyes see them float
+            foreach (var part in rt.gunInstance.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = rt.gunInstance.layer;
             ApplySkin(rt.gunInstance, weapon.viewmodelSkin);
             if (weapon.defaultShader != null) weapon.defaultShader.ApplyTo(rt.gunInstance);
             rt.gunAnimator = rt.gunInstance.GetComponentInChildren<Animator>(true);

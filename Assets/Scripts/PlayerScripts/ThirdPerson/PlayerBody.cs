@@ -35,6 +35,7 @@ public class PlayerBody : MonoBehaviour
         controller = prefabBody.runtimeAnimatorController;
         skeletonMap = ReadSkeletonMap(prefabBody);
         Visibility = prefabBody.GetComponent<BodyVisibility>();
+        prefabModel.AddComponent<BodySway>();
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             if (r.name == ArmsMeshName) { armsMesh = r; break; }
 
@@ -141,6 +142,7 @@ public class PlayerBody : MonoBehaviour
         gun.GripOffset = 0.5f * (Knuckle(bones) - Knuckle(old));
         gun.GunForward = body.gunForward;
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
+        go.AddComponent<BodySway>();
         if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = body.legsBack;
 
         go.SetActive(true);
