@@ -8,7 +8,11 @@ public static class BodyShaper
     public const float MaxTop = 1.96f;     // top of the head (m); the collision goes up to 2
     public const float MaxReach = 0.42f;   // how far the trunk may stick out from the middle (m)
 
+    private const float MaxThighs = 0.46f; // how far the thighs may stick out to the side (m)
+    private const float MaxNeck = 0.13f;   // thickest neck, skin to bone (m)
     private const float GunRoom = 0.04f;   // from the chest to the hands on a gun (m)
+
+    private const float ShortestLegs = 0.7f, LongestArms = 1.4f;   // as far as the limits below change them
 
     private static readonly string[] Trunk = { "Hips", "Spine", "Spine1", "Spine2" };
 
@@ -18,13 +22,27 @@ public static class BodyShaper
         public Vector3 Axis;      // zero = scaled along the world's axes instead
         public float Along, Across;
         public Vector3 World;
+        public float Start, End;  // thickness at the limb's two ends; Across is halfway
+        public float Length, From;   // of the limb, and where on it this joint sits (m)
 
         public Vector3 Apply(Vector3 d)
-            => Axis == Vector3.zero ? Vector3.Scale(d, World) : d * Across + Axis * (Vector3.Dot(d, Axis) * (Along - Across));
+        {
+            if (Axis == Vector3.zero) return Vector3.Scale(d, World);
+            float along = Vector3.Dot(d, Axis), across = Thickness(along);
+            return d * across + Axis * (along * (Along - across));
+        }
 
         public Vector3 ApplyNormal(Vector3 n)
             => Axis == Vector3.zero ? new Vector3(n.x / World.x, n.y / World.y, n.z / World.z)
                                     : n / Across + Axis * (Vector3.Dot(n, Axis) * (1f / Along - 1f / Across));
+
+        // Runs smoothly into the thickness of the neighbours
+        private float Thickness(float along)
+        {
+            if (Length <= 0f) return Across;
+            float at = Mathf.Clamp01((along + From) / Length);
+            return at < 0.5f ? Mathf.SmoothStep(Start, Across, at * 2f) : Mathf.SmoothStep(Across, End, at * 2f - 1f);
+        }
     }
 
     // Call while the model stands in its bind pose at the origin. Returns the shape it really got: too tall or too wide gets reduced.
@@ -46,40 +64,44 @@ public static class BodyShaper
         var body = new Skin(full);
         var low = legs != null ? new Skin(legs) : null;
         float floor = body.Lowest(), top = body.Highest();
+        var size = new Sizes(body, bones, from);
+        shape.NeckWidth = Mathf.Min(shape.NeckWidth, MaxNeck / size.Neck);
+        shape.Thigh = Mathf.Min(shape.Thigh, size.ThighRoom(MaxThighs, shape.Weight * shape.Hips));
 
         // Legs give way first when the body gets too tall
         for (int i = 0; i < 4; i++)
         {
-            var to = Places(shape, bones, order, from, out _);
-            float tall = (top - from[Get(bones, "Head")].y) * shape.Head + to[Get(bones, "Head")].y - (to[Get(bones, "LeftFoot")].y - from[Get(bones, "LeftFoot")].y) - floor;
+            var to = Places(shape, bones, order, from, out _, size);
+            float tall = (top - from[Get(bones, "Head")].y) * shape.Head + to[Get(bones, "Head")].y - to[Get(bones, "LeftFoot")].y + (from[Get(bones, "LeftFoot")].y - floor) * shape.Feet;
             if (tall <= MaxTop) break;
             float less = (tall - MaxTop) / BodyShape.NormalLeg;
-            if (shape.Legs - less >= BodyShape.LegLimits.x) shape.Legs -= less * 1.01f;
-            else { shape.Legs = BodyShape.LegLimits.x; shape.Torso *= 0.95f; }
+            if (shape.Legs - less >= ShortestLegs) shape.Legs -= less * 1.01f;
+            else { shape.Legs = Mathf.Min(shape.Legs, ShortestLegs); shape.Torso *= 0.95f; }
         }
 
         // Then the belly, and the weight if that isn't enough. Arms have to reach round to a gun in front of the chest
         Dictionary<Transform, Vector3> places = null;
         for (int i = 0; i < 10; i++)
         {
-            places = Places(shape, bones, order, from, out var grow);
+            places = Places(shape, bones, order, from, out var grow, size);
             body.Move(grow, from, places);
-            body.Belly(shape.Belly, bones, places);
+            body.Bulge(shape, bones, places);
             float over = body.Reach() - MaxReach;
             float missing = ArmNeeded(body, bones, places) - shape.Arms * BodyShape.NormalArm;
             if ((over <= 0.001f && missing <= 0.002f) || i == 9)
             {
-                if (low != null) { low.Move(grow, from, places); low.Belly(shape.Belly, bones, places); }
+                if (low != null) { low.Move(grow, from, places); low.Bulge(shape, bones, places); }
                 break;
             }
             if (over > 0.001f)
             {
-                if (shape.Belly > 0f) shape.Belly = Mathf.Max(0f, shape.Belly - over * 1.15f);
+                if (body.ReachIsBehind && shape.Butt > 0f) shape.Butt = Mathf.Max(0f, shape.Butt - over * 1.15f);
+                else if (!body.ReachIsBehind && shape.Belly > 0f) shape.Belly = Mathf.Max(0f, shape.Belly - over * 1.15f);
                 else shape.Weight *= MaxReach / (MaxReach + over) * 0.99f;
             }
             if (missing > 0.002f)
             {
-                shape.Arms = Mathf.Min(shape.Arms + missing * 0.6f / BodyShape.NormalArm, BodyShape.ArmLimits.y);
+                shape.Arms = Mathf.Min(shape.Arms + missing * 0.6f / BodyShape.NormalArm, LongestArms);
                 if (shape.Belly > 0f) shape.Belly = Mathf.Max(0f, shape.Belly - missing * 0.5f);
                 else shape.Shoulders *= 1f - missing * 0.5f;
             }
@@ -113,19 +135,24 @@ public static class BodyShaper
     // ===== Joints =====
 
     private static Dictionary<Transform, Vector3> Places(BodyShape s, Dictionary<string, Transform> bones, List<Transform> order,
-                                                         Dictionary<Transform, Vector3> from, out Dictionary<Transform, Grow> grow)
+                                                         Dictionary<Transform, Vector3> from, out Dictionary<Transform, Grow> grow, Sizes size)
     {
-        grow = Grows(s, bones, order, from);
+        grow = Grows(s, bones, order, from, size);
         var to = new Dictionary<Transform, Vector3>(order.Count);
         foreach (var t in order)
         {
             var p = t.parent;
             to[t] = p != null && to.TryGetValue(p, out var at) ? at + grow[p].Apply(from[t] - from[p]) : from[t];
+            // Thick thighs push the legs apart
+            if (!t.name.EndsWith("UpLeg")) continue;
+            var spread = to[t];
+            spread.x = Mathf.Sign(spread.x) * Mathf.Max(Mathf.Abs(spread.x), size.ThighInside * s.Thigh / size.Thigh);
+            to[t] = spread;
         }
         return to;
     }
 
-    private static Dictionary<Transform, Grow> Grows(BodyShape s, Dictionary<string, Transform> bones, List<Transform> order, Dictionary<Transform, Vector3> from)
+    private static Dictionary<Transform, Grow> Grows(BodyShape s, Dictionary<string, Transform> bones, List<Transform> order, Dictionary<Transform, Vector3> from, Sizes size)
     {
         float Length(string a, string b, string c) => Vector3.Distance(from[Get(bones, a)], from[Get(bones, b)]) + Vector3.Distance(from[Get(bones, b)], from[Get(bones, c)]);
         float leg = s.Legs * BodyShape.NormalLeg / Length("LeftUpLeg", "LeftLeg", "LeftFoot");
@@ -133,32 +160,73 @@ public static class BodyShaper
         float hand = s.Hands * BodyShape.NormalHand / Vector3.Distance(from[Get(bones, "RightHand")], from[Get(bones, "RightHandMiddle1")]);
         float Thick(float share) => 1f + (s.Weight - 1f) * share;
 
-        Grow Even(float size) => new Grow { World = Vector3.one * size };
-        Grow Limb(string a, string b, float along, float across)
-            => new Grow { Axis = (from[Get(bones, b)] - from[Get(bones, a)]).normalized, Along = along, Across = across };
+        float thigh = s.Thigh / size.Thigh, calf = s.Calf / size.Calf, upper = s.UpperArm / size.UpperArm, fore = s.Forearm / size.Forearm;
+        float neck = s.NeckWidth, shoulder = (upper + Thick(0.6f)) * 0.5f;
+        float Joint(float a, float b) => Mathf.Sqrt(a * b);
+
+        Grow Even(float by) => new Grow { World = Vector3.one * by };
+        Grow Limb(string a, string b, float along, float start, float across, float end)
+        {
+            Vector3 d = from[Get(bones, b)] - from[Get(bones, a)];
+            return new Grow { Axis = d.normalized, Along = along, Start = start, Across = across, End = end, Length = d.magnitude };
+        }
 
         var result = new Dictionary<Transform, Grow>(order.Count);
         foreach (string name in Trunk)
         {
-            float t = name == "Spine2" ? Thick(0.6f) : s.Weight;
-            result[Get(bones, name)] = new Grow { World = new Vector3(name == "Spine2" ? t * s.Shoulders : t, s.Torso, t) };
+            bool chest = name == "Spine2";
+            float t = chest ? Thick(0.6f) : s.Weight;
+            result[Get(bones, name)] = new Grow { World = new Vector3(t * (chest ? s.Shoulders : name == "Hips" ? s.Hips : 1f), s.Torso, t * (chest ? s.Chest : 1f)) };
         }
-        result[Get(bones, "Neck")] = Even(1f);
+        result[Get(bones, "Neck")] = Limb("Neck", "Head", s.NeckLength / size.NeckLength, neck, neck, neck);
         result[Get(bones, "Head")] = Even(s.Head);
         foreach (string side in new[] { "Left", "Right" })
         {
-            result[Get(bones, side + "Shoulder")] = Limb(side + "Shoulder", side + "Arm", s.Shoulders, (Thick(0.35f) + Thick(0.6f)) * 0.5f);
-            result[Get(bones, side + "Arm")] = Limb(side + "Arm", side + "ForeArm", arm, Thick(0.35f));
-            result[Get(bones, side + "ForeArm")] = Limb(side + "ForeArm", side + "Hand", arm, Thick(0.25f));
+            result[Get(bones, side + "Shoulder")] = Limb(side + "Shoulder", side + "Arm", s.Shoulders, shoulder, shoulder, shoulder);
+            result[Get(bones, side + "Arm")] = Limb(side + "Arm", side + "ForeArm", arm, shoulder, upper, Joint(upper, fore));
+            result[Get(bones, side + "ForeArm")] = Limb(side + "ForeArm", side + "Hand", arm, Joint(upper, fore), fore, Joint(fore, hand));
             result[Get(bones, side + "Hand")] = Even(hand);
-            result[Get(bones, side + "UpLeg")] = Limb(side + "UpLeg", side + "Leg", leg, Thick(0.55f));
-            result[Get(bones, side + "Leg")] = Limb(side + "Leg", side + "Foot", leg, Thick(0.35f));
-            result[Get(bones, side + "Foot")] = Even(1f);
+            result[Get(bones, side + "UpLeg")] = Limb(side + "UpLeg", side + "Leg", leg, thigh, thigh, Joint(thigh, calf));
+            result[Get(bones, side + "Leg")] = Limb(side + "Leg", side + "Foot", leg, Joint(thigh, calf), calf, Joint(calf, s.Feet));
+            result[Get(bones, side + "Foot")] = Even(s.Feet);
         }
         // Fingers, toes and twist joints grow like what they hang on
         foreach (var t in order)
-            if (!result.ContainsKey(t)) result[t] = t.parent != null && result.TryGetValue(t.parent, out var g) ? g : Even(1f);
+        {
+            if (result.ContainsKey(t)) continue;
+            var g = t.parent != null && result.TryGetValue(t.parent, out var above) ? above : Even(1f);
+            if (g.Axis != Vector3.zero) g.From += Vector3.Dot(from[t] - from[t.parent], g.Axis);
+            result[t] = g;
+        }
         return result;
+    }
+
+    // How thick the model is, in the same measure as the sliders
+    private sealed class Sizes
+    {
+        public readonly float Thigh, Calf, UpperArm, Forearm, Neck, NeckLength;
+        public readonly float ThighInside, ThighOutside;   // from the hip joint to the sides (m)
+        private readonly float hip;
+
+        public Sizes(Skin body, Dictionary<string, Transform> bones, Dictionary<Transform, Vector3> from)
+        {
+            float Of(string a, string b) => body.Thickness(Get(bones, a), from[Get(bones, a)], from[Get(bones, b)]);
+            Thigh = Of("LeftUpLeg", "LeftLeg");
+            Calf = Of("LeftLeg", "LeftFoot");
+            UpperArm = Of("LeftArm", "LeftForeArm");
+            Forearm = Of("LeftForeArm", "LeftHand");
+            Neck = Of("Neck", "Head");
+            NeckLength = Vector3.Distance(from[Get(bones, "Neck")], from[Get(bones, "Head")]);
+            hip = Mathf.Abs(from[Get(bones, "LeftUpLeg")].x);
+            body.Sides(Get(bones, "LeftUpLeg"), from[Get(bones, "LeftUpLeg")], from[Get(bones, "LeftLeg")], out ThighInside, out ThighOutside);
+        }
+
+        // Thickest thigh that stays within this distance from the middle
+        public float ThighRoom(float far, float wider)
+        {
+            float joint = hip * wider;
+            return Thigh * Mathf.Min((far - joint) / ThighOutside, Mathf.Max(joint / ThighInside, far / (ThighInside + ThighOutside)));
+        }
     }
 
     // ===== Skin =====
@@ -246,30 +314,82 @@ public static class BodyShaper
             }
         }
 
-        // Pushes the front of the trunk out, most at the navel
-        public void Belly(float size, Dictionary<string, Transform> bones, Dictionary<Transform, Vector3> at)
+        // Pushes the belly out to the front, most at the navel, and the butt to the back and a little to the sides
+        public void Bulge(in BodyShape shape, Dictionary<string, Transform> bones, Dictionary<Transform, Vector3> at)
         {
-            if (size <= 0f) return;
+            if (shape.Belly <= 0f && shape.Butt <= 0f) return;
             Vector3 waist = at[Get(bones, "Spine")];
-            float height = (waist.y + at[Get(bones, "Spine1")].y) * 0.5f - 0.02f;
+            float navel = (waist.y + at[Get(bones, "Spine1")].y) * 0.5f - 0.02f;
+            float seat = at[Get(bones, "LeftUpLeg")].y - 0.015f;
             for (int v = 0; v < points.Length; v++)
             {
                 float t = trunk[v] + hips[v];
                 if (t <= 0f) continue;
                 Vector3 p = points[v];
-                float across = (p.x - waist.x) / 0.21f, up = (p.y - height) / 0.17f;
-                p.z += size * t * Mathf.Exp(-across * across - up * up) * Mathf.Clamp01((p.z - waist.z) / 0.1f);
+                float x = p.x - waist.x, z = p.z - waist.z;
+                float across = x / 0.21f, up = (p.y - navel) / 0.17f;
+                p.z += shape.Belly * t * Mathf.Exp(-across * across - up * up) * Mathf.Clamp01(z / 0.1f);
+
+                float cheek = (Mathf.Abs(x) - 0.085f) / 0.106f, high = (p.y - seat) / 0.135f;
+                p.z -= shape.Butt * t * Mathf.Exp(-cheek * cheek - high * high) * Mathf.Clamp01(-z / 0.07f);
+                p.x += Mathf.Sign(x) * shape.Butt * 0.35f * t * Mathf.Exp(-high * high) * Mathf.Clamp01(Mathf.Abs(x) / 0.12f);
                 points[v] = p;
             }
         }
 
-        // How far the trunk sticks out from the middle
+        // How far the trunk sticks out from the middle, and whether that is at the back
         public float Reach()
         {
             float far = 0f;
             for (int v = 0; v < points.Length; v++)
-                if (trunk[v] > 0.5f) far = Mathf.Max(far, points[v].x * points[v].x + points[v].z * points[v].z);
+            {
+                float d = points[v].x * points[v].x + points[v].z * points[v].z;
+                if (trunk[v] <= 0.5f || d <= far) continue;
+                far = d;
+                ReachIsBehind = points[v].z < 0f;
+            }
             return Mathf.Sqrt(far);
+        }
+
+        public bool ReachIsBehind { get; private set; }
+
+        // Average distance from the bone to the skin round the middle half of a limb
+        public float Thickness(Transform limb, Vector3 a, Vector3 b)
+        {
+            Vector3 axis = (b - a).normalized;
+            float length = (b - a).magnitude, sum = 0f;
+            int count = 0;
+            for (int v = 0; v < rest.Length; v++)
+            {
+                if (!On(v, limb)) continue;
+                Vector3 d = rest[v] - a;
+                float along = Vector3.Dot(d, axis);
+                if (along < length * 0.25f || along > length * 0.75f) continue;
+                sum += (d - axis * along).magnitude;
+                count++;
+            }
+            return count > 0 ? sum / count : 0.05f;
+        }
+
+        // How far the upper half of a limb reaches to the body's middle and away from it
+        public void Sides(Transform limb, Vector3 a, Vector3 b, out float inside, out float outside)
+        {
+            inside = outside = 0.01f;
+            float middle = (a.y + b.y) * 0.5f, side = Mathf.Sign(a.x);
+            for (int v = 0; v < rest.Length; v++)
+            {
+                if (!On(v, limb) || rest[v].y > a.y || rest[v].y < middle) continue;
+                float x = (rest[v].x - a.x) * side;
+                inside = Mathf.Max(inside, -x);
+                outside = Mathf.Max(outside, x);
+            }
+        }
+
+        // Twist joints hang on the limb they belong to
+        private bool On(int v, Transform limb)
+        {
+            var bone = bones[weights[v].boneIndex0];
+            return bone == limb || (bone.name.StartsWith("Twist ") && bone.parent == limb);
         }
 
         // Front of the middle of the trunk, from the shoulders down to where a gun is held

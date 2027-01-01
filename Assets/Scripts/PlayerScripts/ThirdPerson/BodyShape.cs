@@ -1,6 +1,7 @@
 using UnityEngine;
 
-// Body sliders. Legs, arms and hands count against a normal body, the rest against the model they are put on
+// Body sliders. Legs, arms and hands count against a normal body, limb thickness and neck length are in metres, the rest counts
+// against the model they are put on. A new slider needs a field and a line in All; random bodies then use it too
 [System.Serializable]
 public struct BodyShape
 {
@@ -8,47 +9,84 @@ public struct BodyShape
     public const float NormalArm = 0.42f;     // shoulder to wrist (m)
     public const float NormalHand = 0.119f;   // wrist to middle knuckle (m)
 
-    public static readonly Vector2 LegLimits = new Vector2(0.7f, 1.35f);
-    public static readonly Vector2 ArmLimits = new Vector2(0.7f, 1.4f);
-    public static readonly Vector2 HandLimits = new Vector2(0.85f, 1.25f);
-    public static readonly Vector2 BellyLimits = new Vector2(0f, 0.22f);
-    public static readonly Vector2 WeightLimits = new Vector2(0.8f, 1.25f);
-    public static readonly Vector2 TorsoLimits = new Vector2(0.9f, 1.12f);
-    public static readonly Vector2 ShoulderLimits = new Vector2(0.85f, 1.2f);
-    public static readonly Vector2 HeadLimits = new Vector2(0.9f, 1.1f);
-
-    public float Legs, Arms, Hands;
-    public float Belly;       // added to the front (m)
-    public float Weight;      // thickness
-    public float Torso;       // length
-    public float Shoulders;   // width
+    public float Legs, Arms, Hands, Feet;
+    public float Thigh, Calf, UpperArm, Forearm;   // skin to bone, halfway along (m)
+    public float NeckLength;                       // neck joint to head joint (m)
+    public float NeckWidth;
+    public float Belly, Butt;                      // added to the front and the back (m)
+    public float Weight;                           // thickness of the trunk
+    public float Torso;                            // length
+    public float Shoulders, Chest, Hips;           // width, depth, width
     public float Head;
 
-    // The same number always gives the same body
+    public delegate ref float Field(ref BodyShape shape);
+
+    public sealed class Slider
+    {
+        public readonly string Name;
+        public readonly float Min, Max;
+        public readonly float Flat;      // share of random bodies that get the smallest value
+        public readonly Field Of;
+
+        public Slider(string name, float min, float max, Field of, float flat = 0f)
+        {
+            Name = name; Min = min; Max = max; Of = of; Flat = flat;
+        }
+    }
+
+    public static readonly Slider[] All =
+    {
+        new Slider("legs", 0.7f, 1.35f, (ref BodyShape s) => ref s.Legs),
+        new Slider("arms", 0.7f, 1.4f, (ref BodyShape s) => ref s.Arms),
+        new Slider("hands", 0.85f, 1.25f, (ref BodyShape s) => ref s.Hands),
+        new Slider("feet", 0.8f, 1.35f, (ref BodyShape s) => ref s.Feet),
+        new Slider("thigh", 0.045f, 0.15f, (ref BodyShape s) => ref s.Thigh),
+        new Slider("calf", 0.025f, 0.11f, (ref BodyShape s) => ref s.Calf),
+        new Slider("upper arm", 0.022f, 0.1f, (ref BodyShape s) => ref s.UpperArm),
+        new Slider("forearm", 0.018f, 0.075f, (ref BodyShape s) => ref s.Forearm),
+        new Slider("neck length", 0.03f, 0.2f, (ref BodyShape s) => ref s.NeckLength),
+        new Slider("neck width", 0.6f, 2f, (ref BodyShape s) => ref s.NeckWidth),
+        new Slider("belly", 0f, 0.22f, (ref BodyShape s) => ref s.Belly, 0.3f),
+        new Slider("butt", 0f, 0.12f, (ref BodyShape s) => ref s.Butt, 0.3f),
+        new Slider("weight", 0.8f, 1.25f, (ref BodyShape s) => ref s.Weight),
+        new Slider("torso", 0.9f, 1.12f, (ref BodyShape s) => ref s.Torso),
+        new Slider("shoulders", 0.85f, 1.2f, (ref BodyShape s) => ref s.Shoulders),
+        new Slider("chest", 0.85f, 1.2f, (ref BodyShape s) => ref s.Chest),
+        new Slider("hips", 0.85f, 1.2f, (ref BodyShape s) => ref s.Hips),
+        new Slider("head", 0.9f, 1.1f, (ref BodyShape s) => ref s.Head),
+    };
+
+    // Every slider on its own, anywhere in its range. The same number always gives the same body
     public static BodyShape Random(int seed)
     {
         var dice = new System.Random(seed * 7919 + 17);
-        float Pick(Vector2 range) => Mathf.Lerp(range.x, range.y, (float)dice.NextDouble());
-        var s = new BodyShape
+        var s = new BodyShape();
+        foreach (var slider in All)
         {
-            Legs = Pick(LegLimits), Arms = Pick(ArmLimits), Hands = Pick(HandLimits), Belly = Pick(BellyLimits),
-            Weight = Pick(WeightLimits), Torso = Pick(TorsoLimits), Shoulders = Pick(ShoulderLimits), Head = Pick(HeadLimits)
-        };
-        if (dice.NextDouble() < 0.4) s.Belly = 0f;
+            bool flat = dice.NextDouble() < slider.Flat;
+            float at = (float)dice.NextDouble();
+            slider.Of(ref s) = flat ? slider.Min : Mathf.Lerp(slider.Min, slider.Max, at);
+        }
         return s;
     }
 
-    // The smallest and largest of each slider; corner's bits choose
-    public static BodyShape Extreme(int corner)
+    // Every slider at one of its ends
+    public static BodyShape Extreme(int seed)
     {
-        float Side(Vector2 range, int bit) => (corner >> bit & 1) == 0 ? range.x : range.y;
-        return new BodyShape
-        {
-            Legs = Side(LegLimits, 0), Arms = Side(ArmLimits, 1), Hands = Side(HandLimits, 2), Belly = Side(BellyLimits, 3),
-            Weight = Side(WeightLimits, 4), Torso = 1f, Shoulders = Side(ShoulderLimits, 5), Head = 1f
-        };
+        var dice = new System.Random(seed * 7919 + 17);
+        var s = new BodyShape();
+        foreach (var slider in All) slider.Of(ref s) = dice.NextDouble() < 0.5 ? slider.Min : slider.Max;
+        return s;
     }
 
     public override string ToString()
-        => $"legs {Legs:F2}, arms {Arms:F2}, hands {Hands:F2}, belly {Belly * 100f:F0} cm, weight {Weight:F2}, torso {Torso:F2}, shoulders {Shoulders:F2}, head {Head:F2}";
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (var slider in All)
+        {
+            if (text.Length > 0) text.Append(", ");
+            text.Append(slider.Name).Append(' ').Append(slider.Of(ref this).ToString(slider.Max < 0.5f ? "F3" : "F2"));
+        }
+        return text.ToString();
+    }
 }
