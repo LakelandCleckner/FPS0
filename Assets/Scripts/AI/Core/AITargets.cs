@@ -9,6 +9,7 @@ namespace Combat.AI
         private static Transform player;
         private static CombatantStats playerStats;
         private static CharacterController playerController;
+        private static PlayerBody playerBody;
 
         public static Transform Player
         {
@@ -36,7 +37,11 @@ namespace Combat.AI
             player = t;
             playerStats = t != null ? t.GetComponent<CombatantStats>() : null;
             playerController = t != null ? t.GetComponent<CharacterController>() : null;
+            playerBody = t != null ? t.GetComponent<PlayerBody>() : null;
         }
+
+        // A height measured on the normal body, moved to the same place on the player's current one
+        public static float OnBody(float height) => Player != null && playerBody != null ? height * playerBody.SizeShare : height;
 
         // Ground point of a target; the player's root sits at its controller's centre, so drop to the controller's bottom
         public static Vector3 FeetOf(Transform t)

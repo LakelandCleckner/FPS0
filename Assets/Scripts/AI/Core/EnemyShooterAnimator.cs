@@ -142,7 +142,7 @@ namespace Combat.AI
             if (mover.HasLook) { point = mover.LookPoint; return true; }
             if (perception != null && (perception.HasTarget || perception.HasLastKnown))
             {
-                point = perception.BelievedPosition + Vector3.up * targetLookHeight;
+                point = perception.BelievedPosition + Vector3.up * AITargets.OnBody(targetLookHeight);
                 return true;
             }
             return false;

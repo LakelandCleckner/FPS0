@@ -358,7 +358,7 @@ namespace Combat.Enemies
             blockedCheck = now;
             bool blocked;
             using (AIProfiling.LineOfFire.Auto())
-                blocked = PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * targetAimHeight, transform);
+                blocked = PositionScorer.AllyInLine(MuzzlePosition, perception.AimSpot + Vector3.up * AITargets.OnBody(targetAimHeight), transform);
             if (!blocked)
             {
                 blockedSince = -1f;
@@ -435,7 +435,7 @@ namespace Combat.Enemies
         // Believed position at chest height, led by the target's speed for projectiles
         private Vector3 PredictAimPoint()
         {
-            Vector3 p = perception.AimSpot + Vector3.up * targetAimHeight;
+            Vector3 p = perception.AimSpot + Vector3.up * AITargets.OnBody(targetAimHeight);
             float speed = ProjectileSpeed();
             if (speed > 0f && perception.TargetVisible)
             {

@@ -8,6 +8,7 @@ public class PlayerBody : MonoBehaviour
 {
     private const string ArmsMeshName = "FPS_Arms_Mesh";
     private const string ChoiceKey = "FPS0.TestBody";
+    private const float NormalEyeHeight = 1.56f;
 
     [Tooltip("Bodies to pick from.")]
     [SerializeField] private PlayerBodySO[] bodies;
@@ -20,12 +21,17 @@ public class PlayerBody : MonoBehaviour
     private RuntimeAnimatorController controller;
     private HumanDescription skeletonMap;
     private SkinnedMeshRenderer armsMesh;
+    private PlayerCrouch crouch;
+    private Transform prefabHead;
+    private Quaternion prefabHeadRest;
     private GameObject built;
     private Avatar avatar;
     private readonly List<Mesh> hulls = new List<Mesh>();
     private int index;
 
     public BodyVisibility Visibility { get; private set; }
+    // How tall this body is next to the normal one; enemies scale the heights they aim at and hide from by it
+    public float SizeShare { get; private set; } = 1f;
     public string CurrentName => bodies != null && index < bodies.Length && bodies[index] != null ? bodies[index].name : "none";
 
     private void Awake()
@@ -36,6 +42,10 @@ public class PlayerBody : MonoBehaviour
         skeletonMap = ReadSkeletonMap(prefabBody);
         Visibility = prefabBody.GetComponent<BodyVisibility>();
         prefabModel.AddComponent<BodySway>();
+        crouch = GetComponent<PlayerCrouch>();
+        foreach (var t in prefabBody.GetComponentsInChildren<Transform>(true))
+            if (t.name == Bone("Head")) { prefabHead = t; break; }
+        if (prefabHead != null) prefabHeadRest = Quaternion.Inverse(prefabBody.transform.rotation) * prefabHead.rotation;
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             if (r.name == ArmsMeshName) { armsMesh = r; break; }
 
@@ -48,11 +58,15 @@ public class PlayerBody : MonoBehaviour
 
     private void OnDestroy() => Clear();
 
-    public void Next()
+    // False when the next body doesn't fit in this spot
+    public bool Next()
     {
-        if (bodies == null || bodies.Length == 0) return;
-        Use((index + 1) % bodies.Length);
+        if (bodies == null || bodies.Length == 0) return false;
+        int next = (index + 1) % bodies.Length;
+        if (crouch != null && bodies[next] != null && !crouch.MakeRoom(bodies[next])) return false;
+        Use(next);
         PlayerPrefs.SetInt(ChoiceKey, index);
+        return true;
     }
 
     public void Use(int i)
@@ -69,6 +83,17 @@ public class PlayerBody : MonoBehaviour
         Visibility = (built != null ? built : prefabBody.gameObject).GetComponent<BodyVisibility>();
         if (Visibility != null) Visibility.SetMode(mode);
         SwapArms(body.arms);
+
+        if (built == null) GiveEyes(prefabBody.GetComponent<ThirdPersonWeapon>(), prefabHead, prefabHeadRest, body);
+        if (crouch != null) crouch.SetBody(body);
+        SizeShare = body.eyeHeight.x / NormalEyeHeight;
+    }
+
+    // Tells the held gun where this body's eyes are; headRest is the head's turn while the model stands in its rest pose
+    private static void GiveEyes(ThirdPersonWeapon gun, Transform head, Quaternion headRest, PlayerBodySO body)
+    {
+        if (gun == null || head == null) return;
+        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, body.eyesFromHead.x, body.eyesFromHead.y));
     }
 
     private void Clear()
@@ -107,6 +132,8 @@ public class PlayerBody : MonoBehaviour
         }
 
         // Rest pose data has to be read before the avatar pose is set
+        var head = bones[Bone("Head")];
+        Quaternion headRest = head.rotation;
         var twist = go.AddComponent<BodyTwist>();
         twist.Setup(bones);
         avatar = MakeAvatar(go, bones);
@@ -141,6 +168,7 @@ public class PlayerBody : MonoBehaviour
         var gun = go.AddComponent<ThirdPersonWeapon>();
         gun.GripOffset = 0.5f * (Knuckle(bones) - Knuckle(old));
         gun.GunForward = body.gunForward;
+        GiveEyes(gun, head, headRest, body);
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
         go.AddComponent<BodySway>();
         if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = body.legsBack;

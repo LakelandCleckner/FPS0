@@ -32,7 +32,7 @@ public class PlayerBodyTester : MonoBehaviour
     {
         var keys = Keyboard.current;
         if (keys == null) return;
-        if (keys.f6Key.wasPressedThisFrame) { body.Next(); Say(); }
+        if (keys.f6Key.wasPressedThisFrame) { if (body.Next()) Say(); else Say("No room for the next body here."); }
         if (keys.f7Key.wasPressedThisFrame) { Show((View)(((int)view + 1) % 3)); Say(); }
     }
 
@@ -72,9 +72,9 @@ public class PlayerBodyTester : MonoBehaviour
         cam.transform.SetPositionAndRotation(pivot + back.normalized * far, turn);
     }
 
-    private void Say()
+    private void Say(string text = null)
     {
-        label = $"F6 body: {body.CurrentName}    F7 view: {view}";
+        label = text ?? $"F6 body: {body.CurrentName}    F7 view: {view}";
         labelUntil = Time.unscaledTime + LabelTime;
     }
 

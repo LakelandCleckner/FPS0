@@ -91,6 +91,11 @@ namespace Combat.Weapons
         public float Shooting => Mathf.SmoothStep(0f, 1f, shooting);
         public bool Airborne => air.Airborne;
 
+        // Where the held gun's grip sits from the camera (right, up, forward), so the outside body can hold it there too
+        public bool GunMeasured { get; private set; }
+        public Vector3 GunAtHip { get; private set; }
+        public Vector3 GunAtAim { get; private set; }
+
         public int ArmsEmptyStateHash { get; private set; }
         public int GunRestStateHash { get; private set; }
 
@@ -238,6 +243,7 @@ namespace Combat.Weapons
             var source = weapon != null ? weapon.DamageSource : null;
             viewmodel = source != null && source.Weapon != null ? source.Weapon.viewmodel : null;
             sightPoint = sight;
+            GunMeasured = false;
             if (armsAnimator == null || controller == null) return;
 
             if (armsAnimator.runtimeAnimatorController != controller)
@@ -248,6 +254,7 @@ namespace Combat.Weapons
             // Also restores the pose the measurement sampled over.
             armsAnimator.Rebind();
             armsAnimator.Update(0f);
+            MeasureHip(sight);
 
             if (ArmsActionsLayer < 0)
                 ArmsActionsLayer = armsAnimator.GetLayerIndex(armsActionsLayer);
@@ -275,6 +282,26 @@ namespace Combat.Weapons
             aimOffset = transform.parent != null
                 ? transform.parent.InverseTransformVector(worldShift)
                 : worldShift;
+
+            var grip = GripOf(sight);
+            if (grip != null) GunAtAim = cam.InverseTransformPoint(grip.position + worldShift);
+        }
+
+        // Read right after the rebind, while the arms stand in their hip pose
+        private void MeasureHip(Transform sight)
+        {
+            var grip = GripOf(sight);
+            if (grip == null || viewmodelCamera == null || armsBaseClips.aimPose == null) return;
+            transform.localPosition = basePosition;
+            transform.localRotation = baseRotation;
+            GunAtHip = viewmodelCamera.transform.InverseTransformPoint(grip.position);
+            GunMeasured = true;
+        }
+
+        private static Transform GripOf(Transform sight)
+        {
+            var gun = sight != null ? sight.GetComponentInParent<GunModel>(true) : null;
+            return gun != null ? gun.TpGrip : null;
         }
 
         // Length of the clip this controller plays for a base clip's role.

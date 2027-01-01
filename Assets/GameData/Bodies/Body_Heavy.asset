@@ -14,6 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   model: {fileID: 919132149155446097, guid: 598fe6a6b2665281ab5a3665d1878eec, type: 3}
   arms: {fileID: 919132149155446097, guid: 6b29547edec65733a9dc8abc308da7a9, type: 3}
+  height: 1.5
+  radius: 0.42
+  crouchedHeight: 1.15
+  eyeHeight: {x: 1.23, y: 1.03}
+  eyesFromHead: {x: 0.154, y: 0.094}
   gunForward: 0.04
   legsBack: 0.15
   belt: {x: -0.181, y: 0.03, z: 0.08}

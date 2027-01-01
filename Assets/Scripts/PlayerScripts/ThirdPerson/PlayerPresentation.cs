@@ -18,6 +18,9 @@ public struct PresentationState
     public ReloadStage ReloadStage;   // staged reload: last finished stage
     public float StageProgress;   // staged reload: how far the running stage is
     public bool MagazineOut;      // a reload stopped with the magazine out
+    public bool GunSeen;          // the two below are known for this weapon
+    public Vector3 GunAtHip;      // the gun's grip from the eyes: right, up, forward
+    public Vector3 GunAtAim;
 }
 
 // Timing of a reload as it starts, for presentation to fill
@@ -116,6 +119,13 @@ public class PlayerPresentation : MonoBehaviour
             s.ReloadStage = ammo.Stage;
             s.StageProgress = ammo.StageProgress;
             s.MagazineOut = ammo.MagazineIsOut;
+        }
+        var rig = loadout != null ? loadout.Rig : null;
+        if (rig != null && rig.GunMeasured)
+        {
+            s.GunSeen = true;
+            s.GunAtHip = rig.GunAtHip;
+            s.GunAtAim = rig.GunAtAim;
         }
 
         State = s;

@@ -261,7 +261,7 @@ namespace Combat.AI
         private void Perceive()
         {
             Vector3 eye = transform.position + Vector3.up * EyeHeight;
-            Vector3 aim = TargetFeet + Vector3.up * TargetAimHeight;
+            Vector3 aim = TargetFeet + Vector3.up * AITargets.OnBody(TargetAimHeight);
             Vector3 to = aim - eye;
             float distance = to.magnitude;
 

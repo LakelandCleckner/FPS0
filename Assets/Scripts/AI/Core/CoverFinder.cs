@@ -83,7 +83,7 @@ namespace Combat.AI
             cover = from;
             float best = float.MaxValue;
             bool found = false;
-            Vector3 threatEye = threat + Vector3.up * ThreatEyeHeight;
+            Vector3 threatEye = EyeOf(threat);
 
             for (int r = 0; r < Rings.Length; r++)
             {
@@ -176,7 +176,7 @@ namespace Combat.AI
 
         private static float SizeOf(in CoverQuery q) => q.Size > 0f ? q.Size : 1f;
 
-        public static Vector3 EyeOf(Vector3 threat) => threat + Vector3.up * ThreatEyeHeight;
+        public static Vector3 EyeOf(Vector3 threat) => threat + Vector3.up * AITargets.OnBody(ThreatEyeHeight);
 
         public static void Release(object owner) => reserved.Remove(owner);
 
