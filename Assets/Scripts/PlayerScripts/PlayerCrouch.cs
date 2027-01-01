@@ -65,14 +65,14 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
     }
 
     // Collision size and eye height of a body (m, feet stay where they are)
-    public void SetBody(PlayerBodySO body)
+    public void SetBody(BodyFit body)
     {
         bool awake = cc != null;
         Measure();
-        standHeight = body.height;
-        crouchHeight = body.crouchedHeight;
-        cc.radius = body.radius;
-        eyes = body.eyeHeight;
+        standHeight = body.Height;
+        crouchHeight = body.CrouchedHeight;
+        cc.radius = body.Radius;
+        eyes = body.EyeHeight;
 
         // Too low here to stand: start crouched, and stand up when there's room
         if (awake && !IsCrouched && !CanStand())
@@ -85,17 +85,17 @@ public class PlayerCrouch : MonoBehaviour, IStatSourceLabel
     }
 
     // Is there room for this body here, at least crouched? Moves aside a little when only a wall is in the way.
-    public bool MakeRoom(PlayerBodySO body)
+    public bool MakeRoom(BodyFit body)
     {
         Measure();
-        if (Fits(Vector3.zero, body.radius, body.crouchedHeight)) return true;
+        if (Fits(Vector3.zero, body.Radius, body.CrouchedHeight)) return true;
 
-        float grow = Mathf.Max(0f, body.radius - cc.radius) + 0.02f;
+        float grow = Mathf.Max(0f, body.Radius - cc.radius) + 0.02f;
         for (int i = 0; i < 16; i++)
         {
             float a = i * Mathf.PI / 4f;
             Vector3 aside = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * (i < 8 ? grow : grow * 1.5f);
-            if (!Fits(aside, body.radius, body.crouchedHeight)) continue;
+            if (!Fits(aside, body.Radius, body.CrouchedHeight)) continue;
             cc.enabled = false;
             transform.position += aside;
             Physics.SyncTransforms();

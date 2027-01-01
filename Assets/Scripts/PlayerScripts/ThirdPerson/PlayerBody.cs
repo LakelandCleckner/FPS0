@@ -24,14 +24,34 @@ public class PlayerBody : MonoBehaviour
     private PlayerCrouch crouch;
     private Transform prefabHead;
     private Quaternion prefabHeadRest;
-    private GameObject built;
-    private Avatar avatar;
-    private readonly List<Mesh> hulls = new List<Mesh>();
+    private const float TrunkCell = 0.03f;   // distance between the points that keep guns out of the body (m)
+    private Ready built;
     private int index;
+
+    // A body that is built but may not be in use yet
+    private sealed class Ready
+    {
+        public GameObject Model;
+        public SkinnedMeshRenderer Skin;
+        public readonly List<UnityEngine.Object> Made = new List<UnityEngine.Object>();   // avatar and meshes, destroyed with the model
+        public BodyFit Fit;
+        public BodyShape Shape;
+
+        public void Destroy()
+        {
+            if (Model != null) { Model.SetActive(false); Object.Destroy(Model); }
+            foreach (var o in Made) Object.Destroy(o);
+        }
+    }
 
     public BodyVisibility Visibility { get; private set; }
     // How tall this body is next to the normal one; enemies scale the heights they aim at and hide from by it
     public float SizeShare { get; private set; } = 1f;
+    // Sliders of the body in use; null = the model as it was made
+    public BodyShape? Shape { get; private set; }
+    public BodyFit Fit { get; private set; }
+    // The whole body's mesh; null while the prefab's own body is in use
+    public SkinnedMeshRenderer Skin => built?.Skin;
     public string CurrentName => bodies != null && index < bodies.Length && bodies[index] != null ? bodies[index].name : "none";
 
     private void Awake()
@@ -63,41 +83,64 @@ public class PlayerBody : MonoBehaviour
     {
         if (bodies == null || bodies.Length == 0) return false;
         int next = (index + 1) % bodies.Length;
-        if (crouch != null && bodies[next] != null && !crouch.MakeRoom(bodies[next])) return false;
+        if (crouch != null && bodies[next] != null && !crouch.MakeRoom(BodyFit.Typed(bodies[next]))) return false;
         Use(next);
         PlayerPrefs.SetInt(ChoiceKey, index);
         return true;
     }
 
-    public void Use(int i)
+    public void Use(int i) => Use(i, null);
+
+    // Body of this number in the list, reshaped by the sliders. False when it can't be built or doesn't fit in this spot
+    public bool Use(int i, BodyShape? shape)
     {
         var body = bodies[i];
-        if (body == null || prefabBody == null) return;
-        index = i;
+        if (body == null || prefabBody == null) return false;
 
+        Ready next = null;
+        if (body.model != null) next = Build(body, shape);
+        if (shape.HasValue)
+        {
+            if (next == null) return false;
+            if (crouch != null && !crouch.MakeRoom(next.Fit)) { next.Destroy(); return false; }
+        }
+
+        index = i;
         var mode = Visibility != null ? Visibility.Current : BodyVisibility.Mode.FirstPerson;
         Clear();
-        if (body.model != null) built = Build(body);
+        built = next;
+        if (built != null) built.Model.SetActive(true);
         prefabBody.gameObject.SetActive(built == null);
+        Fit = built != null ? built.Fit : BodyFit.Typed(body);
+        Shape = built != null && shape.HasValue ? built.Shape : (BodyShape?)null;
 
-        Visibility = (built != null ? built : prefabBody.gameObject).GetComponent<BodyVisibility>();
+        Visibility = (built != null ? built.Model : prefabBody.gameObject).GetComponent<BodyVisibility>();
         if (Visibility != null) Visibility.SetMode(mode);
         SwapArms(body.arms);
 
-        if (built == null) GiveEyes(prefabBody.GetComponent<ThirdPersonWeapon>(), prefabHead, prefabHeadRest, body);
-        if (crouch != null) crouch.SetBody(body);
-        SizeShare = body.eyeHeight.x / NormalEyeHeight;
+        if (built == null) GiveEyes(prefabBody.GetComponent<ThirdPersonWeapon>(), prefabHead, prefabHeadRest, Fit);
+        if (crouch != null) crouch.SetBody(Fit);
+        SizeShare = Fit.EyeHeight.x / NormalEyeHeight;
+        return true;
+    }
+
+    // The body a number stands for: always the same one. Alternates between the models
+    public bool UseRandom(int number)
+    {
+        var models = new List<int>();
+        for (int i = 0; bodies != null && i < bodies.Length; i++) if (bodies[i] != null && bodies[i].model != null) models.Add(i);
+        return models.Count > 0 && Use(models[(number + models.Count - 1) % models.Count], BodyShape.Random(number));
     }
 
     // Tells the held gun where this body's eyes are; headRest is the head's turn while the model stands in its rest pose
-    private static void GiveEyes(ThirdPersonWeapon gun, Transform head, Quaternion headRest, PlayerBodySO body)
+    private static void GiveEyes(ThirdPersonWeapon gun, Transform head, Quaternion headRest, in BodyFit fit)
     {
         if (gun == null || head == null) return;
-        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, body.eyesFromHead.x, body.eyesFromHead.y));
+        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y));
 
         // A plain head shape round the eyes, until the real one is known
         var egg = new List<Vector3>();
-        var middle = new Vector3(0f, body.eyesFromHead.x, body.eyesFromHead.y - 0.1f);
+        var middle = new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y - 0.1f);
         for (int around = 0; around < 16; around++)
             for (int ring = 1; ring < 10; ring++)
                 egg.Add(Quaternion.Inverse(headRest) * (middle + Vector3.Scale(Quaternion.Euler(ring * 18f - 90f, around * 22.5f, 0f) * Vector3.forward, new Vector3(0.118f, 0.145f, 0.135f))));
@@ -106,21 +149,20 @@ public class PlayerBody : MonoBehaviour
 
     private void Clear()
     {
-        if (built != null) { built.SetActive(false); Destroy(built); }
-        if (avatar != null) Destroy(avatar);
-        foreach (var m in hulls) Destroy(m);
-        hulls.Clear();
+        if (built != null) built.Destroy();
         built = null;
-        avatar = null;
     }
 
     // ===== Body =====
 
-    private GameObject Build(PlayerBodySO body)
+    // Comes back switched off
+    private Ready Build(PlayerBodySO body, BodyShape? shape)
     {
+        var ready = new Ready();
         // The avatar is measured at the origin with nothing above it
         var go = Instantiate(body.model, Vector3.zero, Quaternion.identity);
         go.name = body.model.name;
+        ready.Model = go;
 
         var bones = new Dictionary<string, Transform>();
         foreach (var t in go.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
@@ -135,57 +177,114 @@ public class PlayerBody : MonoBehaviour
         if (full == null)
         {
             Debug.LogError($"[PlayerBody] '{body.name}' has no skinned mesh; set its model's Rig to Generic. Keeping the prefab's body.");
-            Destroy(go);
+            ready.Destroy();
             return null;
         }
 
+        ready.Skin = full;
+        ready.Fit = BodyFit.Typed(body);
+        if (shape.HasValue)
+        {
+            ready.Shape = BodyShaper.Apply(shape.Value, bones, full, legs, ready.Made);
+            ready.Fit = BodyFit.Measure(body, ready.Shape, bones, full);
+        }
+
         // Rest pose data has to be read before the avatar pose is set
+        var trunk = TrunkPoints(full, bones);
         var head = bones[Bone("Head")];
         Quaternion headRest = head.rotation;
         var twist = go.AddComponent<BodyTwist>();
         twist.Setup(bones);
         bool closes = go.AddComponent<BodyFingers>().Setup(bones);
-        avatar = MakeAvatar(go, bones);
+        var avatar = MakeAvatar(go, bones);
+        if (avatar != null) ready.Made.Add(avatar);
         if (avatar == null || !avatar.isValid || !avatar.isHuman)
         {
             Debug.LogError($"[PlayerBody] '{body.name}' can't be used: its skeleton gives no valid Humanoid avatar. Keeping the prefab's body.");
-            Destroy(go);
+            ready.Destroy();
             return null;
         }
-
-        go.SetActive(false);
-        var place = prefabBody.transform;
-        go.transform.SetParent(place.parent, false);
-        go.transform.SetLocalPositionAndRotation(place.localPosition, place.localRotation);
 
         if (!go.TryGetComponent<Animator>(out var anim)) anim = go.AddComponent<Animator>();
         anim.avatar = avatar;
         anim.runtimeAnimatorController = controller;
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        var points = BodyMesh.PointsByBone(full);
+        if (shape.HasValue) MeasureEyes(ref ready.Fit, anim, bones, headRest, points);
 
-        AddHitboxes(full, bones, go.transform);
+        go.SetActive(false);
+        var place = prefabBody.transform;
+        go.transform.SetParent(place.parent, false);
+        go.transform.SetLocalPositionAndRotation(place.localPosition, place.localRotation);
+
+        AddHitboxes(points, bones, go.transform, ready.Made);
 
         var hips = bones[Bone("Hips")];
         var belt = new GameObject("TP_Belt").transform;
         belt.SetParent(hips, false);
-        belt.localPosition = body.belt;
+        belt.localPosition = ready.Fit.Belt;
 
         go.AddComponent<ThirdPersonBodyAnimator>();
         var show = go.AddComponent<BodyVisibility>();
         show.Setup(new Renderer[] { full }, legs != null ? new Renderer[] { legs } : null);
         var gun = go.AddComponent<ThirdPersonWeapon>();
         gun.GripOffset = 0.5f * (Knuckle(bones) - Knuckle(old));
-        gun.GunForward = body.gunForward;
+        gun.GunForward = ready.Fit.GunForward;
         gun.CopyRightHand = closes;
-        GiveEyes(gun, head, headRest, body);
-        if (BodyMesh.PointsByBone(full).TryGetValue(head, out var face)) gun.SetFace(BodyMesh.Outer(face, 400));
+        GiveEyes(gun, head, headRest, ready.Fit);
+        if (points.TryGetValue(head, out var face)) gun.SetFace(BodyMesh.Outer(face, 400));
+        gun.SetTrunk(trunk);
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
         go.AddComponent<BodySway>();
-        if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = body.legsBack;
+        if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = ready.Fit.LegsBack;
+        return ready;
+    }
 
-        go.SetActive(true);
-        return go;
+    private static List<(Transform bone, Vector3 local)> TrunkPoints(SkinnedMeshRenderer full, Dictionary<string, Transform> bones)
+    {
+        var over = new HashSet<Transform>();
+        foreach (string name in new[] { "Hips", "Spine", "Spine1", "Spine2", "LeftUpLeg", "RightUpLeg" }) over.Add(bones[Bone(name)]);
+        return BodyMesh.Surface(full, over, TrunkCell);
+    }
+
+    // Lets the body stand and crouch with a gun for a moment and reads how high its eyes are; it gets its old pose back
+    private void MeasureEyes(ref BodyFit fit, Animator anim, Dictionary<string, Transform> bones, Quaternion headRest, Dictionary<Transform, List<Vector3>> points)
+    {
+        var all = anim.GetComponentsInChildren<Transform>(true);
+        var places = new (Vector3 pos, Quaternion rot, Vector3 scale)[all.Length];
+        for (int i = 0; i < all.Length; i++) places[i] = (all[i].localPosition, all[i].localRotation, all[i].localScale);
+
+        var soles = new List<(Transform, Vector3)>();
+        foreach (string name in new[] { "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase" })
+            if (points.TryGetValue(bones[Bone(name)], out var list))
+                foreach (var p in BodyMesh.Outer(list, 32)) soles.Add((bones[Bone(name)], p));
+
+        float rest = fit.EyesNow(anim.transform, bones, headRest, soles);
+        int layer = anim.GetLayerIndex("UpperBody");
+        if (layer >= 0) anim.SetLayerWeight(layer, 1f);
+        anim.SetBool("Grounded", true);
+        anim.SetFloat("StepSpeed", 1f);
+        anim.SetFloat("Crouch", 0f);
+        anim.Update(0f);
+        float standing = fit.EyesNow(anim.transform, bones, headRest, soles);
+        anim.SetFloat("Crouch", 1f);
+        anim.Update(0f);
+        float crouched = fit.EyesNow(anim.transform, bones, headRest, soles);
+
+        if (standing < rest * 0.8f || standing > rest * 1.05f || crouched < rest * 0.35f || crouched > standing)
+        {
+            Debug.LogWarning($"[PlayerBody] Eyes measured at {standing:F2} / {crouched:F2} m on a body with eyes at {rest:F2} m; using an estimate.");
+            standing = rest * 0.945f;
+            crouched = rest * 0.7f;
+        }
+        fit.SetEyes(standing, crouched);
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            all[i].SetLocalPositionAndRotation(places[i].pos, places[i].rot);
+            all[i].localScale = places[i].scale;
+        }
     }
 
     public static string Bone(string name) => "mixamorig:" + name;
@@ -249,9 +348,8 @@ public class PlayerBody : MonoBehaviour
     // ===== Hitboxes =====
 
     // One convex hull per hitbox of the prefab's body, cut from the new mesh by bone weight
-    private void AddHitboxes(SkinnedMeshRenderer mesh, Dictionary<string, Transform> bones, Transform root)
+    private void AddHitboxes(Dictionary<Transform, List<Vector3>> points, Dictionary<string, Transform> bones, Transform root, List<UnityEngine.Object> made)
     {
-        var points = BodyMesh.PointsByBone(mesh);
         var groups = new Dictionary<string, List<Vector3>>();
         var source = new Dictionary<string, PlayerHitbox>();
         foreach (var h in prefabBody.GetComponentsInChildren<PlayerHitbox>(true)) source[h.transform.parent.name] = h;
@@ -270,7 +368,7 @@ public class PlayerBody : MonoBehaviour
             if (!groups.TryGetValue(kv.Key, out var verts)) continue;
             var hull = BodyMesh.Hull(verts, kv.Value.name);
             if (hull == null) continue;
-            hulls.Add(hull);
+            made.Add(hull);
 
             var go = new GameObject(kv.Value.name) { layer = kv.Value.gameObject.layer };
             go.transform.SetParent(bones[kv.Key], false);
