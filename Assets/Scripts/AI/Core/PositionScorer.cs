@@ -107,7 +107,8 @@ namespace Combat.AI
         private const double SecondTurnMs = 0.5;     // searches took this long already: no second turn this frame
         private static readonly long SecondTurnLimit = (long)(SecondTurnMs * 0.001 * Stopwatch.Frequency);
         public const float EyeHeight = 1.5f;
-        public const float TargetHeight = 1.2f;
+        private const float NormalTargetHeight = 1.2f;
+        public static float TargetHeight => AITargets.OnBody(NormalTargetHeight);
 
         private static readonly float[] Rings = { 3f, 6f, 10f, 14f };
         private const int RingDirections = 10;

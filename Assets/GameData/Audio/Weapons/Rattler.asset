@@ -33,9 +33,9 @@ MonoBehaviour:
   ready:
   - {fileID: 8300000, guid: f090c18761f891032c13b8e2a93a0973, type: 3}
   - {fileID: 8300000, guid: d4f985d35b4b842e69775b601bbb218e, type: 3}
-  magazineOutAt: 0.1
-  magazineInAt: 0.5
-  readyAt: 0.78
+  magazineOutAt: 0.112
+  magazineInAt: 0.422
+  readyAt: 0.671
   open: []
   shell: []
   close: []

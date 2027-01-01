@@ -7,6 +7,7 @@ namespace Combat.Weapons
     public sealed class WeaponSoundPlayback
     {
         private const int ReloadParts = 3;
+        private const int WithoutReady = 2;
 
         // One part's clips and the last one played
         private sealed class Part
@@ -29,6 +30,7 @@ namespace Combat.Weapons
 
         // The next part of a magazine reload; past the last = nothing left to play
         private int next = ReloadParts;
+        private int last = ReloadParts;
 
         public WeaponSoundPlayback(WeaponSO weapon, WeaponAmmo ammo)
         {
@@ -62,13 +64,21 @@ namespace Combat.Weapons
 
         public void Draw() => PlayPart(GameSoundsSO.Active.weaponDraw, draw);
 
+        // The handle or slide springing home outside a reload
+        public void Ready() => PlayPart(GameSoundsSO.Active.reload, magazine[ReloadParts - 1]);
+
         // Also when an empty magazine starts it. A stowed weapon that a perk reloads stays silent.
         public void ReloadStarted()
         {
             Stop();
             if (!ammo.IsHeld) return;
             if (ammo.IsShellReload && own != null && own.HasShellReload) PlayPart(GameSoundsSO.Active.reload, open);
-            else if (!ammo.IsShellReload && own != null && own.HasMagazineReload) next = 0;
+            else if (!ammo.IsShellReload && own != null && own.HasMagazineReload)
+            {
+                // A staged reload starts at the stage it is on, and works the slide only on an empty gun
+                next = ammo.IsStagedReload ? (int)ammo.Stage : 0;
+                last = ammo.IsStagedReload && !ammo.ReloadFromEmpty ? WithoutReady : ReloadParts;
+            }
             else SoundPlayer.Play(GameSoundsSO.Active.reload, weapon != null ? weapon.reloadClip : null);
         }
 
@@ -88,11 +98,11 @@ namespace Combat.Weapons
 
         public void Tick()
         {
-            if (next >= ReloadParts) return;
+            if (next >= last) return;
             if (!ammo.IsHeld) { Stop(); return; }
             // A finished reload counts as full, so a long frame can't skip the last part
             float progress = ammo.IsReloading ? ammo.ReloadProgress : 1f;
-            while (next < ReloadParts && progress >= At(next)) PlayPart(GameSoundsSO.Active.reload, magazine[next++]);
+            while (next < last && progress >= At(next)) PlayPart(GameSoundsSO.Active.reload, magazine[next++]);
         }
 
         private float At(int part) => part == 0 ? own.magazineOutAt : part == 1 ? own.magazineInAt : own.readyAt;

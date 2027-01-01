@@ -7,6 +7,24 @@ using Combat.Progression;
 
 namespace Combat.Weapons
 {
+    // The last finished stage of a staged magazine reload
+    public enum ReloadStage { None, MagazineOut, MagazineIn }
+
+    // How far an unfinished staged reload got. Kept while the weapon is stowed, not saved.
+    public sealed class ReloadMemory
+    {
+        public ReloadStage stage;
+        public int heldRounds;   // left in the removed magazine; they go into the new one
+        public bool fromEmpty;   // the slide or handle has to be worked too
+
+        public void Clear()
+        {
+            stage = ReloadStage.None;
+            heldRounds = 0;
+            fromEmpty = false;
+        }
+    }
+
     // One owned weapon: the definition plus everything that differs per copy.
     [Serializable]
     public class WeaponInstance
@@ -24,6 +42,15 @@ namespace Combat.Weapons
 
         [Tooltip("Own reserves, used when the archetype has no ammo pool. -1 = starting reserves.")]
         public int reserves = -1;
+
+        [NonSerialized] private ReloadMemory reload;
+        public ReloadMemory Reload => reload ?? (reload = new ReloadMemory());
+
+        // The run this copy did its first draw in, by RunManager.RunNumber. Not saved.
+        public int DrawnInRun { get; set; }
+
+        // Rounds in the gun, counting those of a magazine taken out mid-reload
+        public int LoadedRounds => magazine + (reload != null ? reload.heldRounds : 0);
 
         public string Uid => uid;
         public WeaponSO Definition => definition;

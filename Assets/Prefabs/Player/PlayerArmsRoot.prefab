@@ -1067,6 +1067,7 @@ GameObject:
   - component: {fileID: 6738187528337567482}
   - component: {fileID: 31452091248210456}
   - component: {fileID: 5127460983317264095}
+  - component: {fileID: 6402117735501284419}
   m_Layer: 8
   m_Name: PlayerArmsRoot
   m_TagString: Player
@@ -2238,6 +2239,24 @@ MonoBehaviour:
   strength: 0.7
   reach: 0.05
   minSpeed: 0.5
+--- !u!114 &6402117735501284419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6041466214417116510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91ffe395dd2a5eec932a348e05a4a981, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  bodies:
+  - {fileID: 11400000, guid: dc3777e5cf5559b196831aee2132d2c0, type: 2}
+  - {fileID: 11400000, guid: 7cb30d45d37955f8aa582eb31cf55bbe, type: 2}
+  - {fileID: 11400000, guid: 70666a287b8c5c44a6be31a46dcb6158, type: 2}
+  startBody: 0
+  prefabModel: {fileID: 5695434629316775561}
 --- !u!1 &6377282824227111301
 GameObject:
   m_ObjectHideFlags: 0

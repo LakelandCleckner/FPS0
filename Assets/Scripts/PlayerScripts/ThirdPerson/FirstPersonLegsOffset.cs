@@ -11,6 +11,8 @@ public class FirstPersonLegsOffset : MonoBehaviour
     [Tooltip("Body whose back direction is used. Found as the Animator above if empty.")]
     [SerializeField] private Transform body;
 
+    public float Offset { set => offset = value; }
+
     private SkinnedMeshRenderer smr;
     private Transform[] source;
     private Transform sourceRoot;

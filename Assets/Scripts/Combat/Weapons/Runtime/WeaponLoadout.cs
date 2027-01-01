@@ -5,6 +5,7 @@ using Combat.Events;
 using Combat.Loadout;
 using Combat.Sources;
 using Combat.Stats;
+using Combat.Runs;
 
 namespace Combat.Weapons
 {
@@ -92,6 +93,9 @@ namespace Combat.Weapons
         private bool wasSprinting;
         private float sprintExitTimer;
 
+        private int seenRun;       // the run going on, 0 outside one
+        private bool firstDraw;    // the raise in progress is this weapon's first of the run
+
         private readonly Runtime[] presented = new Runtime[LoadoutSlots.Count];
         private readonly Dictionary<WeaponInstance, Runtime> cache = new Dictionary<WeaponInstance, Runtime>();
         private Transform staging;
@@ -111,6 +115,7 @@ namespace Combat.Weapons
 
         public int ActiveIndex => activeIndex;
         public bool IsSwapping => state != SwapState.Ready;
+        public bool IsFirstDraw => firstDraw;
 
         /// The weapon currently held. Null when empty-handed.
         public WeaponFireController Active =>
@@ -175,6 +180,7 @@ namespace Combat.Weapons
 
         private void Update()
         {
+            WatchRun();
             ReadInput();
             TickSwap();
             TickSprint();
@@ -251,6 +257,9 @@ namespace Combat.Weapons
             if (vm.gunPrefab == null) return;
 
             rt.gunInstance = Instantiate(vm.gunPrefab, rig.GunSocket, false);
+            // Loose parts like magazines too, or cameras outside the player's eyes see them float
+            foreach (var part in rt.gunInstance.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = rt.gunInstance.layer;
             ApplySkin(rt.gunInstance, weapon.viewmodelSkin);
             if (weapon.defaultShader != null) weapon.defaultShader.ApplyTo(rt.gunInstance);
             rt.gunAnimator = rt.gunInstance.GetComponentInChildren<Animator>(true);
@@ -565,6 +574,7 @@ namespace Combat.Weapons
                         // Re-selecting the weapon being stowed reverses the swap, carrying progress.
                         float stowProgress = Progress();
                         state = SwapState.Equipping;
+                        firstDraw = false;
                         duration = EquipTime(activeIndex);
                         timer = (1f - stowProgress) * duration;
                         pendingIndex = -1;
@@ -593,6 +603,7 @@ namespace Combat.Weapons
         {
             pendingIndex = targetIndex;
             state = SwapState.Stowing;
+            firstDraw = false;
             duration = StowTime(activeIndex);
             timer = 0f;
 
@@ -609,6 +620,38 @@ namespace Combat.Weapons
             if (ammo != null) ammo.CancelReload();
         }
 
+        // A run began: the gun in hand comes up again with its first draw, if it has one.
+        private void WatchRun()
+        {
+            var run = RunManager.Active;
+            int number = run != null && run.InRun ? RunManager.RunNumber : 0;
+            if (number == seenRun) return;
+            seenRun = number;
+            if (state != SwapState.Ready || !IsFirstDrawDue(activeIndex)) return;
+
+            var ammo = AmmoOf(activeIndex);
+            if (ammo != null) ammo.CancelReload();
+            BeginEquip(activeIndex);
+        }
+
+        // Not on a gun that was put away mid-reload: its reload works the handle.
+        private bool IsFirstDrawDue(int index)
+        {
+            if (seenRun == 0 || !IsValid(index)) return false;
+            var rt = presented[index];
+            var vm = rt.controller.DamageSource.Weapon.viewmodel;
+            return vm != null && vm.firstDraw != null && rt.instance.DrawnInRun != seenRun
+                   && (rt.ammo == null || !rt.ammo.ReloadPending);
+        }
+
+        // Decides whether this raise is the first draw, and how long it takes until the gun is ready.
+        private float RaiseTime(int index)
+        {
+            firstDraw = IsFirstDrawDue(index);
+            float normal = EquipTime(index);
+            return firstDraw ? normal * presented[index].controller.DamageSource.Weapon.viewmodel.firstDrawTime : normal;
+        }
+
         // Raises a weapon with nothing in hand.
         private void BeginEquip(int slot)
         {
@@ -616,7 +659,7 @@ namespace Combat.Weapons
             ApplyHeldState(slot, held: true, ready: false);
 
             state = SwapState.Equipping;
-            duration = EquipTime(slot);
+            duration = RaiseTime(slot);
             timer = 0f;
 
             if (debugLog) Debug.Log($"[Loadout] EQUIP {slot} from empty over {duration:F2}s");
@@ -666,7 +709,7 @@ namespace Combat.Weapons
                 ApplyHeldState(activeIndex, held: true, ready: false);
 
                 state = SwapState.Equipping;
-                duration = EquipTime(activeIndex);
+                duration = RaiseTime(activeIndex);
                 timer = 0f;
 
                 // After ApplyHeldState: its Rebind clears triggers, so Equip must fire after.
@@ -678,6 +721,8 @@ namespace Combat.Weapons
             // Equipping finished
             state = SwapState.Ready;
             timer = 0f;
+            if (firstDraw) presented[activeIndex].instance.DrawnInRun = seenRun;
+            firstDraw = false;
             SetActive(activeIndex, true, true);
             PublishFor(activeIndex, WeaponEventType.Equip);
             OnWeaponEquipped?.Invoke(Active);

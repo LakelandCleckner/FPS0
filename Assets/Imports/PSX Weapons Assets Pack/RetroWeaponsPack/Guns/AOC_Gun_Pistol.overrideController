@@ -8,4 +8,6 @@ AnimatorOverrideController:
   m_PrefabAsset: {fileID: 0}
   m_Name: AOC_Gun_Pistol
   m_Controller: {fileID: 9100000, guid: c1762e57701b20848bd71048d95d09d7, type: 2}
-  m_Clips: []
+  m_Clips:
+  - m_OriginalClip: {fileID: -623603649343465320, guid: ee02d2998866e7046b94ddfe34c69eb3, type: 3}
+    m_OverrideClip: {fileID: -623603649343465320, guid: a83f2b6cd1574e0c9b7e4d1f6025c8ba, type: 3}

@@ -21,6 +21,9 @@ namespace Combat.Runs
 
         public static RunManager Active { get; private set; }
 
+        // Counts the runs begun since the game started; 0 before the first
+        public static int RunNumber { get; private set; }
+
         public RunSettingsSO Settings => settings;
         public State Current { get; private set; } = State.Idle;
         public int RunTier { get; private set; }
@@ -167,6 +170,7 @@ namespace Combat.Runs
         private void Begin()
         {
             Current = State.Running;
+            RunNumber++;
             Debug.Log($"[RunManager] Tier {RunTier} run started.");
             Started?.Invoke(this);
         }

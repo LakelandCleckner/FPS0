@@ -401,13 +401,13 @@ AnimatorState:
   m_IKOnFeet: 0
   m_WriteDefaultValues: 1
   m_Mirror: 0
-  m_SpeedParameterActive: 0
+  m_SpeedParameterActive: 1
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
   m_Motion: {fileID: -2470017019184688649}
   m_Tag: 
-  m_SpeedParameter: 
+  m_SpeedParameter: StepSpeed
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
@@ -774,6 +774,12 @@ AnimatorController:
   m_Name: TP_Body
   serializedVersion: 5
   m_AnimatorParameters:
+  - m_Name: StepSpeed
+    m_Type: 1
+    m_DefaultFloat: 1
+    m_DefaultInt: 0
+    m_DefaultBool: 0
+    m_Controller: {fileID: 9100000}
   - m_Name: MoveX
     m_Type: 1
     m_DefaultFloat: 0
@@ -914,7 +920,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 17bf4dbe285447d41aeb05e0a300077f, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 5f13dd01361068d469025c9850ca0bed, type: 3}
     m_Threshold: 0.09090909
     m_Position: {x: 0, y: 1}
     m_TimeScale: 1
@@ -922,7 +928,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 3e210719ed703c14ab600907429f97a6, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 300c876a0c5d0e14eb0e0a1ef82580e7, type: 3}
     m_Threshold: 0.18181819
     m_Position: {x: -0.7, y: 0.7}
     m_TimeScale: 1
@@ -930,7 +936,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 9e1b8b9089097e445b4653f1212c6bcc, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: a09c511304dce6541a58ef249ddd560f, type: 3}
     m_Threshold: 0.27272728
     m_Position: {x: 0.7, y: 0.7}
     m_TimeScale: 1
@@ -938,7 +944,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 69367ccb3dc2a8e41858a55784064942, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: cda1a6349af15c54881cc9ef7b2853b8, type: 3}
     m_Threshold: 0.36363637
     m_Position: {x: -1, y: 0}
     m_TimeScale: 1
@@ -946,7 +952,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: ce0e7e7b73252c1429c1a9d195ee0225, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: c3797ec9fd2bd1745b2cff0cfd34c25e, type: 3}
     m_Threshold: 0.45454547
     m_Position: {x: 1, y: 0}
     m_TimeScale: 1
@@ -954,7 +960,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 017baac50918027498c06a5982475540, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: b2069d9d12770864c922981b9bbc506a, type: 3}
     m_Threshold: 0.54545456
     m_Position: {x: 0, y: -1}
     m_TimeScale: 1
@@ -962,7 +968,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: 4d49d48377817b542bdefdcfa013f5ec, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: a94ea00f9d362f14fa78faca359e0fe3, type: 3}
     m_Threshold: 0.6363636
     m_Position: {x: -0.7, y: -0.7}
     m_TimeScale: 1
@@ -970,7 +976,7 @@ BlendTree:
     m_DirectBlendParameter: Blend
     m_Mirror: 0
   - serializedVersion: 2
-    m_Motion: {fileID: -203655887218126122, guid: b88ca82f6e572cb47947e7be34996510, type: 3}
+    m_Motion: {fileID: -203655887218126122, guid: 2f382ee9b2db5ba4d85384f5df01ce29, type: 3}
     m_Threshold: 0.72727275
     m_Position: {x: 0.7, y: -0.7}
     m_TimeScale: 1

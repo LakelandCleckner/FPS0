@@ -186,6 +186,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1279286010531105903}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &3318204759610428817
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6120945873302214485}
+  - component: {fileID: 2745093318846201637}
+  - component: {fileID: 8027716450921346013}
+  m_Layer: 9
+  m_Name: Magazine Mesh
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6120945873302214485
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3318204759610428817}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4950337126608811249}
+  m_LocalEulerAnglesHint: {x: -90, y: 0, z: 0}
+--- !u!33 &2745093318846201637
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3318204759610428817}
+  m_Mesh: {fileID: -4115383338285528884, guid: b9d6bc043955c654fa4a11e4a384e631, type: 3}
+--- !u!23 &8027716450921346013
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3318204759610428817}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a0f1d696c7a535548827e70c704358ad, type: 2}
+  - {fileID: 2100000, guid: cbc7024fb1067af4987b3478b3e65289, type: 2}
 --- !u!1001 &7474062490410699916
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -308,6 +369,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8537096346959937763, guid: 219c553586172584e9966dcb04ba5fe8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7049849655353373235}
+    - targetCorrespondingSourceObject: {fileID: -4350782543557671728, guid: 219c553586172584e9966dcb04ba5fe8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6120945873302214485}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 219c553586172584e9966dcb04ba5fe8, type: 3}
       insertIndex: -1
@@ -372,6 +436,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   muzzle: {fileID: 3950125909751403478}
   sight: {fileID: 7049849655353373235}
+  magazine: {fileID: 8027716450921346013}
   tpGrip: {fileID: 4604494239110402436}
   tpSupport: {fileID: 1011431308107410718}
   tpMagWell: {fileID: 5786228711358876881}
@@ -380,3 +445,8 @@ MonoBehaviour:
   tpAimAxis: {x: -0.9983479, y: -0.044066858, z: 0.03687462}
   tpHold: 0
   tpLeftHandIK: 1
+--- !u!4 &4950337126608811249 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4350782543557671728, guid: 219c553586172584e9966dcb04ba5fe8, type: 3}
+  m_PrefabInstance: {fileID: 7474062490410699916}
+  m_PrefabAsset: {fileID: 0}

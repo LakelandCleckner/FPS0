@@ -38,7 +38,7 @@ namespace Combat.AI
             if (Application.isPlaying && p.Target != null)
             {
                 Gizmos.color = p.TargetVisible ? Color.green : Color.red;
-                Gizmos.DrawLine(origin, p.Target.position + Vector3.up * p.TargetAimHeight);
+                Gizmos.DrawLine(origin, p.Target.position + Vector3.up * AITargets.OnBody(p.TargetAimHeight));
             }
             if (Application.isPlaying && p.HasLastKnown)
             {

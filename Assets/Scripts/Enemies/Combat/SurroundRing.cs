@@ -39,13 +39,10 @@ namespace Combat.Enemies
         public float MaxLeadTime => maxLeadTime;
 
         // The player's own radius: enemies are kept out of it
-        public float BodyRadius { get; private set; }
+        public float BodyRadius => controller != null ? controller.radius : 0.36f;
+        private CharacterController controller;
 
-        private void Awake()
-        {
-            var controller = GetComponent<CharacterController>();
-            BodyRadius = controller != null ? controller.radius : 0.36f;
-        }
+        private void Awake() => controller = GetComponent<CharacterController>();
 
         // The enabled ring, so enemies don't search the scene for it on spawn
         public static SurroundRing Active { get; private set; }

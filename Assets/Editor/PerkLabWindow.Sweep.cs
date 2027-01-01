@@ -563,6 +563,7 @@ public partial class PerkLabWindow
         {
             if (ammo.IsReloading) ammo.CancelReload();
             ammo.AddReserves(ammo.MagSize * 4);
+            ammo.RefillInstant();   // clears a half finished staged reload
             ammo.AddToMagazine(ammo.MagSize, false);
         }
     }

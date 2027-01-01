@@ -18,6 +18,40 @@ namespace Combat.Weapons
         [Tooltip("Third-person body controller: an AOC_TP_* override. Empty = the body's base controller.")]
         public RuntimeAnimatorController thirdPersonController;
 
+        [Header("Staged reload")]
+        [Tooltip("The magazine reload keeps each finished stage when sprinting or swapping interrupts it. " +
+                 "The times below are shares of the reload clip; the arms and gun clips need the same length.")]
+        public bool stagedReload = false;
+        [Tooltip("The old magazine is gone and the new one isn't in view yet.")]
+        [Range(0f, 1f)] public float magazineOutEnd = 0.25f;
+        [Tooltip("The new magazine is seated. The rounds count from here, and a gun that wasn't empty can fire.")]
+        [Range(0f, 1f)] public float magazineInEnd = 0.55f;
+        [Tooltip("The slide or handle is home: an empty gun can fire. The reload time stat runs up to here.")]
+        [Range(0f, 1f)] public float readyEnd = 0.85f;
+        [Tooltip("Where the motion of an empty reload stops. 1 = the end of the clip.")]
+        [Range(0f, 1f)] public float emptyEnd = 1f;
+        [Tooltip("Where a gun that wasn't empty carries on after its magazine is in: the hand going back to the hold.")]
+        [Range(0f, 1f)] public float finishStart = 0.85f;
+
+        [Header("First draw of a run")]
+        [Tooltip("The arms clip of the first draw in a run, like racking the handle. Empty = every draw is the normal one. " +
+                 "The arms and gun overrides need the same clip in their First Draw state.")]
+        public AnimationClip firstDraw;
+        [Tooltip("Share of the clip where the gun can fire, aim and reload. The rest is the hand going back to the hold.")]
+        [Range(0.05f, 1f)] public float firstDrawReady = 0.7f;
+        [Tooltip("Share of the clip where the ready sound plays: the handle or slide springs home.")]
+        [Range(0f, 1f)] public float firstDrawSoundAt = 0.65f;
+        [Tooltip("How much longer than a normal draw it takes until the gun is ready.")]
+        [Min(0.1f)] public float firstDrawTime = 1.6f;
+
+        [Header("Sway")]
+        [Tooltip("Share of the walking sway left while shooting from the hip. 1 = all of it.")]
+        [Range(0f, 1f)] public float shootingSway = 1f;
+        [Tooltip("Share of the walking sway left while shooting aimed. 1 = all of it.")]
+        [Range(0f, 1f)] public float shootingSwayAimed = 1f;
+        [Tooltip("How strongly the arms and gun move when jumping and landing. 0 = not at all.")]
+        [Range(0f, 2f)] public float airMotion = 0f;
+
         [Header("Sight alignment")]
         [Tooltip("Fine shift of the aimed pose in millimetres (x right, y up), added to the measured sight alignment. " +
                  "Tune live in play mode with the rig's Debug Center Dot on.")]
