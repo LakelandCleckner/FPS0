@@ -217,8 +217,8 @@ public class PlayerBodyTester : MonoBehaviour
     {
         if (Time.unscaledTime < labelUntil) GUI.Label(new Rect(20f, 20f, 1200f, 30f), label);
         if (!body.Shape.HasValue) return;
-        if (check == null) GUI.Label(new Rect(20f, 45f, 1200f, 30f), $"Random body {number} on {body.CurrentName}: {body.Shape}");
-        GUI.Label(new Rect(20f, 70f, 1200f, 30f), holdLine);
+        if (check == null) GUI.Label(new Rect(20f, 45f, 1200f, 50f), $"Random body {number} on {body.CurrentName}: {body.Shape}");
+        GUI.Label(new Rect(20f, 90f, 1200f, 30f), holdLine);
     }
 }
 #endif
