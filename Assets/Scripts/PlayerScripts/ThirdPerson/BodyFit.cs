@@ -41,7 +41,7 @@ public struct BodyFit
             Vector3 p = points[v] = place.MultiplyPoint3x4(points[v]);
             top = Mathf.Max(top, p.y);
             trunk[v] = owners[weights[v].boneIndex0];
-            if (!trunk[v] || full.bones[weights[v].boneIndex0].name.EndsWith("UpLeg")) continue;
+            if (!trunk[v]) continue;
             reach = Mathf.Max(reach, Mathf.Sqrt(p.x * p.x + p.z * p.z));
         }
 
