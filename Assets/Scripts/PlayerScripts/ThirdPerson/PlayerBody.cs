@@ -136,6 +136,7 @@ public class PlayerBody : MonoBehaviour
         Quaternion headRest = head.rotation;
         var twist = go.AddComponent<BodyTwist>();
         twist.Setup(bones);
+        bool closes = go.AddComponent<BodyFingers>().Setup(bones);
         avatar = MakeAvatar(go, bones);
         if (avatar == null || !avatar.isValid || !avatar.isHuman)
         {
@@ -168,6 +169,7 @@ public class PlayerBody : MonoBehaviour
         var gun = go.AddComponent<ThirdPersonWeapon>();
         gun.GripOffset = 0.5f * (Knuckle(bones) - Knuckle(old));
         gun.GunForward = body.gunForward;
+        gun.CopyRightHand = closes;
         GiveEyes(gun, head, headRest, body);
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
         go.AddComponent<BodySway>();

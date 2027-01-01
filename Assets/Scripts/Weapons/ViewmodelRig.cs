@@ -95,6 +95,12 @@ namespace Combat.Weapons
         public bool GunMeasured { get; private set; }
         public Vector3 GunAtHip { get; private set; }
         public Vector3 GunAtAim { get; private set; }
+        public HandHold LeftHand { get; private set; }   // how each hand holds the gun, in the gun's space
+        public HandHold RightHand { get; private set; }
+
+        private static readonly int AimState = Animator.StringToHash("Aim");
+        private static readonly string[] FingerNames = { "thumb", "index", "middle", "ring", "pinky" };
+        private HandBones leftHand, rightHand;
 
         public int ArmsEmptyStateHash { get; private set; }
         public int GunRestStateHash { get; private set; }
@@ -254,7 +260,7 @@ namespace Combat.Weapons
             // Also restores the pose the measurement sampled over.
             armsAnimator.Rebind();
             armsAnimator.Update(0f);
-            MeasureHip(sight);
+            MeasureHold(sight);
 
             if (ArmsActionsLayer < 0)
                 ArmsActionsLayer = armsAnimator.GetLayerIndex(armsActionsLayer);
@@ -282,26 +288,56 @@ namespace Combat.Weapons
             aimOffset = transform.parent != null
                 ? transform.parent.InverseTransformVector(worldShift)
                 : worldShift;
-
-            var grip = GripOf(sight);
-            if (grip != null) GunAtAim = cam.InverseTransformPoint(grip.position + worldShift);
         }
 
-        // Read right after the rebind, while the arms stand in their hip pose
-        private void MeasureHip(Transform sight)
+        // Read right after the rebind, while the arms stand in their hip pose; then once more in the aimed pose
+        private void MeasureHold(Transform sight)
         {
-            var grip = GripOf(sight);
-            if (grip == null || viewmodelCamera == null || armsBaseClips.aimPose == null) return;
+            var gun = sight != null ? sight.GetComponentInParent<GunModel>(true) : null;
+            if (gun == null || gun.TpGrip == null || viewmodelCamera == null) return;
+            var cam = viewmodelCamera.transform;
             transform.localPosition = basePosition;
             transform.localRotation = baseRotation;
-            GunAtHip = viewmodelCamera.transform.InverseTransformPoint(grip.position);
+            GunAtHip = GunAtAim = cam.InverseTransformPoint(gun.TpGrip.position);
+            FindHands();
+            LeftHand = leftHand != null ? leftHand.Read(gun.transform) : default;
+            RightHand = rightHand != null ? rightHand.Read(gun.transform) : default;
+
+            if (armsAnimator.HasState(0, AimState))
+            {
+                armsAnimator.Play(AimState, 0, 0f);
+                armsAnimator.Update(0f);
+                transform.localPosition = basePosition + aimOffset + Nudge();
+                GunAtAim = cam.InverseTransformPoint(gun.TpGrip.position);
+                transform.localPosition = basePosition;
+                armsAnimator.Rebind();
+                armsAnimator.Update(0f);
+            }
             GunMeasured = true;
         }
 
-        private static Transform GripOf(Transform sight)
+        // Every set of arms has the same skeleton and rest shape, so the bones are looked up once
+        private void FindHands()
         {
-            var gun = sight != null ? sight.GetComponentInParent<GunModel>(true) : null;
-            return gun != null ? gun.TpGrip : null;
+            if (leftHand != null && rightHand != null) return;
+            foreach (var mesh in armsAnimator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var bones = mesh.bones;
+                if (mesh.sharedMesh == null || Array.Find(bones, t => t != null && t.name == "hand_l") == null) continue;
+                var binds = mesh.sharedMesh.isReadable ? mesh.sharedMesh.bindposes : null;
+                leftHand = FindHand("_l", bones, binds);
+                rightHand = FindHand("_r", bones, binds);
+                return;
+            }
+        }
+
+        private static HandBones FindHand(string side, Transform[] bones, Matrix4x4[] binds)
+        {
+            var names = new string[HandBones.FingerJoints];
+            for (int i = 0; i < names.Length; i++) names[i] = $"{FingerNames[i / 3]}_0{i % 3 + 1}{side}";
+            var hand = HandBones.Find(n => Array.Find(bones, t => t != null && t.name == n), "hand" + side, names);
+            if (hand != null && binds != null) hand.RestFrom(bones, binds);
+            return hand;
         }
 
         // Length of the clip this controller plays for a base clip's role.

@@ -21,6 +21,8 @@ public struct PresentationState
     public bool GunSeen;          // the two below are known for this weapon
     public Vector3 GunAtHip;      // the gun's grip from the eyes: right, up, forward
     public Vector3 GunAtAim;
+    public HandHold LeftHand;     // how first person holds it with each hand
+    public HandHold RightHand;
 }
 
 // Timing of a reload as it starts, for presentation to fill
@@ -126,6 +128,8 @@ public class PlayerPresentation : MonoBehaviour
             s.GunSeen = true;
             s.GunAtHip = rig.GunAtHip;
             s.GunAtAim = rig.GunAtAim;
+            s.LeftHand = rig.LeftHand;
+            s.RightHand = rig.RightHand;
         }
 
         State = s;
