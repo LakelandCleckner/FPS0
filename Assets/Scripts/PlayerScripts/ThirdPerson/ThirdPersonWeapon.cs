@@ -71,6 +71,22 @@ public class ThirdPersonWeapon : MonoBehaviour
     [Tooltip("How fast the gun and lean follow; slow enough to keep the sway of each step.")]
     [SerializeField] private float matchSpeed = 12f;
 
+    [Header("Gun at the shoulder")]
+    [Tooltip("Where the end of the stock sits from the right shoulder joint when aiming: right, up, forward (m).")]
+    [SerializeField] private Vector3 stockAtAim = new Vector3(0.01f, 0.05f, 0.08f);
+    [Tooltip("The same at the hip.")]
+    [SerializeField] private Vector3 stockAtHip = new Vector3(0.01f, 0f, 0.13f);
+    [Tooltip("How far the sights rise from there toward the eyes when aiming (1 = eye level).")]
+    [Range(0f, 1f)]
+    [SerializeField] private float raiseToEyes = 0.4f;
+    [Tooltip("How far neck and head lean over the stock when aiming, in degrees: down, sideways.")]
+    [SerializeField] private Vector2 cheekLean = new Vector2(14f, 18f);
+    [Tooltip("Space kept between the face and the gun (m).")]
+    [SerializeField] private float cheekGap = 0.005f;
+
+    private const float HasStock = 0.1f;      // guns reaching this far behind the grip go to the shoulder (m)
+    private const float StockDrop = 0.115f;   // middle of a stock under its sights (m)
+    private const float GunTop = 0.04f, GunBottom = 0.23f, GunHalfWidth = 0.028f;   // the part of a gun beside the face, from its sights
     private const float MaxLean = 30f;
     private const float ArmReach = 0.97f;   // an arm on the gun never goes quite straight
 
@@ -81,6 +97,7 @@ public class ThirdPersonWeapon : MonoBehaviour
         public Renderer[] Renderers;
         public Vector3 BaseLocalPos;
         public Quaternion BaseLocalRot;
+        public float Behind = -1f;   // how far it reaches behind the grip (m), once known
     }
 
     private const float HalfPalm = 0.015f;   // half the thickness of the first person palm (m)
@@ -124,6 +141,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
     private Transform head, neck;
     private Vector3 eyeInHead;
+    private List<Vector3> face;   // outer points of the head in its bone's space
     private bool following;
     private float lean;
     private Vector3 gunMove;
@@ -183,6 +201,8 @@ public class ThirdPersonWeapon : MonoBehaviour
         eyeInHead = local;
         following = false;
     }
+
+    public void SetFace(List<Vector3> points) => face = points;
 
     private Vector3 Eyes => head.position + head.rotation * eyeInHead;
 
@@ -427,6 +447,9 @@ public class ThirdPersonWeapon : MonoBehaviour
             Vector3 closer = to * ((1f - reach / to.magnitude) * layerWeight);
             palm -= closer;
             gunPos -= closer;
+            Vector3 aside = Aside(root, gunPos, gunRot) * (layerWeight * (1f - Mathf.SmoothStep(0f, 1f, lowered)));
+            palm += aside;
+            gunPos += aside;
         }
 
         PlaceLeftHand(rightUpper, rightLower, rightHand, rightMiddle, palm, handRot, layerWeight);
@@ -462,24 +485,113 @@ public class ThirdPersonWeapon : MonoBehaviour
         Bend(lean * weight, transform.forward);
     }
 
-    // Looks the rest of the way with neck and hands, then moves the gun to where first person shows it
+    // Looks the rest of the way with neck and hands, then puts the gun where it belongs: stock at the shoulder,
+    // cheek beside it. Guns without a stock go where first person shows them
     private void HoldWhereSeen(float look, float rest, float weight, float follow)
     {
         if (rightHand == null) return;
+        var s = presentation.State;
+        var root = current.Root.transform;
         Vector3 across = transform.right;
+        Quaternion view = transform.rotation * Quaternion.Euler(look, 0f, 0f);
+        bool stocked = Behind(root, s.GunTurn) > HasStock;
+
         if (neck != null) neck.rotation = Quaternion.AngleAxis(rest * 0.5f, across) * neck.rotation;
         head.rotation = Quaternion.AngleAxis(rest * 0.5f, across) * head.rotation;
+        if (stocked && neck != null)
+        {
+            // The neck does the leaning; the head turns half of it back to keep looking ahead
+            float lay = PoseAim * weight;
+            Vector3 ahead = view * Vector3.forward;
+            Quaternion headRot = head.rotation;
+            neck.rotation = Quaternion.AngleAxis(cheekLean.x * lay, across) * Quaternion.AngleAxis(-cheekLean.y * lay, ahead) * neck.rotation;
+            head.rotation = Quaternion.AngleAxis(-cheekLean.y * 0.6f * lay, ahead) * headRot;
+        }
         rightHand.rotation = Quaternion.AngleAxis(rest, across) * rightHand.rotation;
 
-        var s = presentation.State;
-        Quaternion view = transform.rotation * Quaternion.Euler(look, 0f, 0f);
-        Vector3 seen = Vector3.Lerp(s.GunAtHip, s.GunAtAim, s.AimBlend) + Vector3.forward * (GunForward * s.AimBlend);
+        // Aimed, the barrel points exactly where the player looks
+        Quaternion onTarget = view * s.GunTurn * Quaternion.Inverse(root.rotation);
+        rightHand.rotation = Quaternion.Slerp(Quaternion.identity, onTarget, PoseAim * weight) * rightHand.rotation;
+
         Vector3 grip = current.Gun.TpGrip != null ? current.Gun.TpGrip.position : rightHand.position;
-        gunMove = Vector3.Lerp(gunMove, Quaternion.Inverse(view) * (Eyes + view * seen - grip), follow);
+        Vector3 place = stocked ? AtShoulder(root, s) : Eyes + view * (Vector3.Lerp(s.GunAtHip, s.GunAtAim, s.AimBlend) + Vector3.forward * (GunForward * s.AimBlend));
+        gunMove = Vector3.Lerp(gunMove, Quaternion.Inverse(view) * (place - grip), follow);
 
         Vector3 move = view * gunMove * weight;
         move -= BeyondLeftArm(move);
         SolveTwoBone(rightUpper, rightLower, rightHand, rightHand.position + move, rightHand.rotation, 1f, 1f);
+
+        Vector3 aside = Aside(root, root.position, root.rotation) * weight;
+        if (aside.sqrMagnitude > 0f) SolveTwoBone(rightUpper, rightLower, rightHand, rightHand.position + aside, rightHand.rotation, 1f, 1f);
+    }
+
+    // Grip position with the stock at the right shoulder, moved aside as far as the face needs
+    private Vector3 AtShoulder(Transform root, in PresentationState s)
+    {
+        Quaternion gun = root.rotation * Quaternion.Inverse(s.GunTurn);   // the gun's own forward and up
+        Vector3 forward = gun * Vector3.forward, up = gun * Vector3.up, right = gun * Vector3.right;
+        Vector3 offset = Vector3.Lerp(stockAtHip, stockAtAim, PoseAim);
+        Vector3 stock = rightUpper.position + transform.right * offset.x + transform.up * offset.y + forward * (offset.z + GunForward);
+
+        // The sights' line over the stock; the grip hangs from it as in first person
+        Vector3 line = stock + up * StockDrop;
+        line += up * (Mathf.Max(0f, Vector3.Dot(Eyes - line, up)) * raiseToEyes * PoseAim);
+        line += right * BesideFace(line, forward, up, right);
+        return line + forward * current.Behind + right * s.GunAtAim.x + up * s.GunAtAim.y;
+    }
+
+    // What is still needed to clear the face with the gun at this place, after the arms had their say
+    private Vector3 Aside(Transform root, Vector3 pos, Quaternion rot)
+    {
+        var s = presentation.State;
+        if (face == null || current.Behind <= HasStock || current.Gun.TpGrip == null) return Vector3.zero;
+        Quaternion gun = rot * Quaternion.Inverse(s.GunTurn);
+        Vector3 forward = gun * Vector3.forward, up = gun * Vector3.up, right = gun * Vector3.right;
+        Vector3 grip = pos + current.Gun.TpGrip.position - root.position;
+        return right * BesideFace(grip - forward * current.Behind - right * s.GunAtAim.x - up * s.GunAtAim.y, forward, up, right);
+    }
+
+    // How far right the gun has to go so no part of the head is inside it
+    private float BesideFace(Vector3 line, Vector3 forward, Vector3 up, Vector3 right)
+    {
+        float aside = 0f;
+        if (face == null) return aside;
+        foreach (var p in face)
+        {
+            Vector3 d = head.TransformPoint(p) - line;
+            if (Vector3.Dot(d, forward) < -0.02f) continue;
+            float height = Vector3.Dot(d, up);
+            float into = Mathf.Min(GunTop - height, height + GunBottom);
+            if (into <= 0f) continue;
+            float need = Vector3.Dot(d, right) + GunHalfWidth + cheekGap;
+            aside = Mathf.Max(aside, need * Mathf.Clamp01(into / 0.03f));   // eases in, so nodding doesn't make it jump
+        }
+        return aside;
+    }
+
+    // How far the held gun reaches behind its grip
+    private float Behind(Transform root, Quaternion turn)
+    {
+        if (current.Behind >= 0f || current.Gun.TpGrip == null) return current.Behind;
+        Vector3 back = root.rotation * (Quaternion.Inverse(turn) * Vector3.back);
+        Vector3 grip = current.Gun.TpGrip.position;
+        float far = 0f;
+        foreach (var r in current.Renderers)
+        {
+            var b = r.localBounds;
+            // A skinned part's bounds are in its root bone's space
+            var space = r is SkinnedMeshRenderer skinned && skinned.rootBone != null ? skinned.rootBone : r.transform;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2) * 2 - 1));
+                far = Mathf.Max(far, Vector3.Dot(space.TransformPoint(corner) - grip, back));
+            }
+        }
+#if UNITY_EDITOR
+        Debug.Log($"[Hold] {current.Root.name}: reaches {far * 100f:F0} cm behind the grip ({(far > HasStock ? "shoulder" : "no stock")}), " +
+                  $"first person hands: left {(presentation.State.LeftHand.Valid ? "found" : "MISSING")}, right {(presentation.State.RightHand.Valid ? "found" : "MISSING")}");
+#endif
+        return current.Behind = far;
     }
 
     // How much of a move the left arm can't follow: straight back to the shoulder at the hip, along the barrel once aimed

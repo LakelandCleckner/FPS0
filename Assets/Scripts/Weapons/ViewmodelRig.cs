@@ -95,6 +95,7 @@ namespace Combat.Weapons
         public bool GunMeasured { get; private set; }
         public Vector3 GunAtHip { get; private set; }
         public Vector3 GunAtAim { get; private set; }
+        public Quaternion GunTurn { get; private set; } = Quaternion.identity;   // how the aimed gun is turned from the view
         public HandHold LeftHand { get; private set; }   // how each hand holds the gun, in the gun's space
         public HandHold RightHand { get; private set; }
 
@@ -300,6 +301,7 @@ namespace Combat.Weapons
             transform.localRotation = baseRotation;
             GunAtHip = GunAtAim = cam.InverseTransformPoint(gun.TpGrip.position);
             FindHands();
+            GunTurn = Quaternion.Inverse(cam.rotation) * gun.transform.rotation;
             LeftHand = leftHand != null ? leftHand.Read(gun.transform) : default;
             RightHand = rightHand != null ? rightHand.Read(gun.transform) : default;
 
@@ -309,6 +311,7 @@ namespace Combat.Weapons
                 armsAnimator.Update(0f);
                 transform.localPosition = basePosition + aimOffset + Nudge();
                 GunAtAim = cam.InverseTransformPoint(gun.TpGrip.position);
+                GunTurn = Quaternion.Inverse(cam.rotation) * gun.transform.rotation;
                 transform.localPosition = basePosition;
                 armsAnimator.Rebind();
                 armsAnimator.Update(0f);
@@ -320,15 +323,18 @@ namespace Combat.Weapons
         private void FindHands()
         {
             if (leftHand != null && rightHand != null) return;
-            foreach (var mesh in armsAnimator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            // From the rig's root: the arms mesh sits beside the armature with the Animator, not under it
+            foreach (var mesh in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var bones = mesh.bones;
                 if (mesh.sharedMesh == null || Array.Find(bones, t => t != null && t.name == "hand_l") == null) continue;
                 var binds = mesh.sharedMesh.isReadable ? mesh.sharedMesh.bindposes : null;
                 leftHand = FindHand("_l", bones, binds);
                 rightHand = FindHand("_r", bones, binds);
-                return;
+                break;
             }
+            if (leftHand == null || rightHand == null)
+                Debug.LogWarning("[ViewmodelRig] No hand bones found on the first person arms; the outside body can't copy the hold.", this);
         }
 
         private static HandBones FindHand(string side, Transform[] bones, Matrix4x4[] binds)

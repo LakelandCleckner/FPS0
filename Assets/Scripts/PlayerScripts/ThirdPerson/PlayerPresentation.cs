@@ -21,6 +21,7 @@ public struct PresentationState
     public bool GunSeen;          // the two below are known for this weapon
     public Vector3 GunAtHip;      // the gun's grip from the eyes: right, up, forward
     public Vector3 GunAtAim;
+    public Quaternion GunTurn;    // how the aimed gun is turned from the view
     public HandHold LeftHand;     // how first person holds it with each hand
     public HandHold RightHand;
 }
@@ -128,6 +129,7 @@ public class PlayerPresentation : MonoBehaviour
             s.GunSeen = true;
             s.GunAtHip = rig.GunAtHip;
             s.GunAtAim = rig.GunAtAim;
+            s.GunTurn = rig.GunTurn;
             s.LeftHand = rig.LeftHand;
             s.RightHand = rig.RightHand;
         }

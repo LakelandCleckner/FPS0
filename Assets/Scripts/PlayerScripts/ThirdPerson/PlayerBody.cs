@@ -94,6 +94,14 @@ public class PlayerBody : MonoBehaviour
     {
         if (gun == null || head == null) return;
         gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, body.eyesFromHead.x, body.eyesFromHead.y));
+
+        // A plain head shape round the eyes, until the real one is known
+        var egg = new List<Vector3>();
+        var middle = new Vector3(0f, body.eyesFromHead.x, body.eyesFromHead.y - 0.1f);
+        for (int around = 0; around < 16; around++)
+            for (int ring = 1; ring < 10; ring++)
+                egg.Add(Quaternion.Inverse(headRest) * (middle + Vector3.Scale(Quaternion.Euler(ring * 18f - 90f, around * 22.5f, 0f) * Vector3.forward, new Vector3(0.118f, 0.145f, 0.135f))));
+        gun.SetFace(egg);
     }
 
     private void Clear()
@@ -171,6 +179,7 @@ public class PlayerBody : MonoBehaviour
         gun.GunForward = body.gunForward;
         gun.CopyRightHand = closes;
         GiveEyes(gun, head, headRest, body);
+        if (BodyMesh.PointsByBone(full).TryGetValue(head, out var face)) gun.SetFace(BodyMesh.Outer(face, 400));
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
         go.AddComponent<BodySway>();
         if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = body.legsBack;
@@ -284,11 +293,11 @@ public class PlayerBody : MonoBehaviour
         SkinnedMeshRenderer from = null;
         foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             if (from == null || r.name == ArmsMeshName) from = r;
-        var anim = armsMesh.GetComponentInParent<Animator>(true);
-        if (from == null || anim == null) return;
+        var arms = armsMesh.transform.parent;   // the mesh sits beside the armature
+        if (from == null || arms == null) return;
 
         var have = new Dictionary<string, Transform>();
-        foreach (var t in anim.GetComponentsInChildren<Transform>(true))
+        foreach (var t in arms.GetComponentsInChildren<Transform>(true))
             if (!have.ContainsKey(t.name)) have[t.name] = t;
 
         var source = from.bones;
