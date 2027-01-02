@@ -45,6 +45,7 @@ public class PlayerBodyTester : MonoBehaviour
     private void Start()
     {
         number = PlayerPrefs.GetInt(NumberKey, 0);
+        ownShape = body.Shape.HasValue;
         Say();
     }
 
@@ -242,7 +243,8 @@ public class PlayerBodyTester : MonoBehaviour
     {
         if (sliders.IsOpen) return;
         if (Time.unscaledTime < labelUntil) GUI.Label(new Rect(20f, 20f, 1200f, 30f), label);
-        if (!body.Shape.HasValue) return;
+        // The player's own character stays clear of test text
+        if (!body.Shape.HasValue || (ownShape && Time.unscaledTime >= labelUntil)) return;
         if (check == null) GUI.Label(new Rect(20f, 45f, 1200f, 50f), $"{(ownShape ? "Your body" : $"Random body {number}")} on {body.CurrentName}: {body.Shape}");
         GUI.Label(new Rect(20f, 90f, 1200f, 30f), holdLine);
     }
