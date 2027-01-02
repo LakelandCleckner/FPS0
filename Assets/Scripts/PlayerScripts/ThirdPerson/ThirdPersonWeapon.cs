@@ -1218,6 +1218,18 @@ public class ThirdPersonWeapon : MonoBehaviour
 
     // ===== Weapon model =====
 
+    // Takes the gun in hand at once, without fading in; for a body that replaces one that held it already
+    public void HoldNow()
+    {
+        if (animator == null || presentation == null) return;
+        Show(presentation.State.HeldWeapon);
+        bool gun = current != null && current.Gun != null;
+        layerWeight = current != null ? 1f : 0f;
+        supportWeight = alignWeight = gun ? 1f : 0f;
+        lowered = lowerTarget = 0f;
+        if (layer >= 0) animator.SetLayerWeight(layer, layerWeight);
+    }
+
     private void Show(WeaponSO weapon)
     {
         if (weapon == currentWeapon) return;

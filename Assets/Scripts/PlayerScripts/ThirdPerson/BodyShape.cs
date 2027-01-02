@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Body sliders. Legs, arms and hands count against a normal body, limb thickness and neck length are in metres, the rest counts
-// against the model they are put on. A new slider needs a field and a line in All; random bodies then use it too
+// against the model they are put on. A new slider needs a field and a line at the end of All; random bodies then use it too
 [System.Serializable]
 public struct BodyShape
 {
@@ -18,6 +18,11 @@ public struct BodyShape
     public float Torso;                            // length
     public float Shoulders, Chest, Hips;           // width, depth, width
     public float Head;
+    public float SkinTone, SkinWarmth;             // light to dark, pink to golden
+    public bool OwnSkin;                           // the picked color below instead of those two
+    public Color32 PickedSkin;
+
+    public Color32 Skin => OwnSkin ? PickedSkin : SkinColor.Natural(SkinTone, SkinWarmth);
 
     public delegate ref float Field(ref BodyShape shape);
 
@@ -54,6 +59,8 @@ public struct BodyShape
         new Slider("chest", 0.85f, 1.2f, (ref BodyShape s) => ref s.Chest),
         new Slider("hips", 0.85f, 1.2f, (ref BodyShape s) => ref s.Hips),
         new Slider("head", 0.9f, 1.1f, (ref BodyShape s) => ref s.Head),
+        new Slider("skin light to dark", 0f, 1f, (ref BodyShape s) => ref s.SkinTone),
+        new Slider("skin cool to warm", 0f, 1f, (ref BodyShape s) => ref s.SkinWarmth),
     };
 
     // Every slider on its own, anywhere in its range. The same number always gives the same body
@@ -87,6 +94,6 @@ public struct BodyShape
             if (text.Length > 0) text.Append(", ");
             text.Append(slider.Name).Append(' ').Append(slider.Of(ref this).ToString(slider.Max < 0.5f ? "F3" : "F2"));
         }
-        return text.ToString();
+        return text.Append(", skin #").Append(ColorUtility.ToHtmlStringRGB(Skin)).ToString();
     }
 }

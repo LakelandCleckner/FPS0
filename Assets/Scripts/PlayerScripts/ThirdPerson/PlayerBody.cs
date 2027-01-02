@@ -37,6 +37,7 @@ public class PlayerBody : MonoBehaviour
         public readonly List<UnityEngine.Object> Made = new List<UnityEngine.Object>();   // avatar and meshes, destroyed with the model
         public BodyFit Fit;
         public BodyShape Shape;
+        public readonly List<SkinColor.Paint> Paints = new List<SkinColor.Paint>();
 
         public void Destroy()
         {
@@ -92,8 +93,9 @@ public class PlayerBody : MonoBehaviour
 
     public void Use(int i) => Use(i, null);
 
-    // Body of this number in the list, reshaped by the sliders. False when it can't be built or doesn't fit in this spot
-    public bool Use(int i, BodyShape? shape)
+    // Body of this number in the list, reshaped by the sliders. False when it can't be built or doesn't fit in this spot.
+    // goOn = its animation carries on where the last body's was
+    public bool Use(int i, BodyShape? shape, bool goOn = false)
     {
         var body = bodies[i];
         if (body == null || prefabBody == null) return false;
@@ -108,6 +110,7 @@ public class PlayerBody : MonoBehaviour
 
         index = i;
         var mode = Visibility != null ? Visibility.Current : BodyVisibility.Mode.FirstPerson;
+        var motion = goOn && built != null && next != null ? new Motion(built.Model.GetComponent<Animator>()) : null;
         Clear();
         built = next;
         if (built != null) built.Model.SetActive(true);
@@ -117,12 +120,88 @@ public class PlayerBody : MonoBehaviour
 
         Visibility = (built != null ? built.Model : prefabBody.gameObject).GetComponent<BodyVisibility>();
         if (Visibility != null) Visibility.SetMode(mode);
-        SwapArms(body.arms);
+        if (motion != null)
+        {
+            built.Model.GetComponent<ThirdPersonWeapon>().HoldNow();
+            motion.GiveTo(built.Model.GetComponent<Animator>());
+        }
+        SwapArms(body.arms, Shape.HasValue ? built : null);
 
         if (built == null) GiveEyes(prefabBody.GetComponent<ThirdPersonWeapon>(), prefabHead, prefabHeadRest, Fit);
         if (crouch != null) crouch.SetBody(Fit);
         SizeShare = Fit.EyeHeight.x / NormalEyeHeight;
         return true;
+    }
+
+    // Another skin color on the reshaped body in use, without building it again. False when there is none
+    public bool SetSkin(in BodyShape from)
+    {
+        if (built == null || !Shape.HasValue) return false;
+        var shape = Shape.Value;
+        shape.SkinTone = from.SkinTone;
+        shape.SkinWarmth = from.SkinWarmth;
+        shape.OwnSkin = from.OwnSkin;
+        shape.PickedSkin = from.PickedSkin;
+        Shape = built.Shape = shape;
+        foreach (var paint in built.Paints) paint.Set(shape.Skin);
+        return true;
+    }
+
+    public int Current => index;
+    public int Count => bodies != null ? bodies.Length : 0;
+    // Name of a body that can be reshaped; null for one that can't
+    public string ModelName(int i) => bodies[i] != null && bodies[i].model != null ? bodies[i].name : null;
+
+    // The sliders that give this body as its model was made
+    public BodyShape Natural(int i)
+    {
+        var go = Instantiate(bodies[i].model, Vector3.zero, Quaternion.identity);
+        var bones = new Dictionary<string, Transform>();
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
+        var shape = new BodyShape();
+        foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (r.name != "Legs") { shape = BodyShaper.Natural(bones, r); break; }
+        go.SetActive(false);
+        Destroy(go);
+        return shape;
+    }
+
+    // What an Animator is playing, for the next body's one
+    private sealed class Motion
+    {
+        private readonly List<(AnimatorControllerParameter of, float value)> values = new List<(AnimatorControllerParameter, float)>();
+        private readonly List<(int state, float time, float weight)> layers = new List<(int, float, float)>();
+
+        public Motion(Animator from)
+        {
+            foreach (var p in from.parameters)
+            {
+                if (p.type == AnimatorControllerParameterType.Float) values.Add((p, from.GetFloat(p.nameHash)));
+                else if (p.type == AnimatorControllerParameterType.Int) values.Add((p, from.GetInteger(p.nameHash)));
+                else if (p.type == AnimatorControllerParameterType.Bool) values.Add((p, from.GetBool(p.nameHash) ? 1f : 0f));
+            }
+            for (int i = 0; i < from.layerCount; i++)
+            {
+                var state = from.GetCurrentAnimatorStateInfo(i);
+                layers.Add((state.fullPathHash, state.normalizedTime, from.GetLayerWeight(i)));
+            }
+        }
+
+        public void GiveTo(Animator to)
+        {
+            foreach (var (p, value) in values)
+            {
+                if (to.IsParameterControlledByCurve(p.nameHash)) continue;
+                if (p.type == AnimatorControllerParameterType.Float) to.SetFloat(p.nameHash, value);
+                else if (p.type == AnimatorControllerParameterType.Int) to.SetInteger(p.nameHash, (int)value);
+                else to.SetBool(p.nameHash, value > 0f);
+            }
+            for (int i = 0; i < layers.Count && i < to.layerCount; i++)
+            {
+                to.SetLayerWeight(i, layers[i].weight);
+                to.Play(layers[i].state, i, layers[i].time);
+            }
+        }
     }
 
     // The body a number stands for: always the same one. Alternates between the models
@@ -188,6 +267,9 @@ public class PlayerBody : MonoBehaviour
         {
             ready.Shape = BodyShaper.Apply(shape.Value, bones, full, legs, ready.Made);
             ready.Fit = BodyFit.Measure(body, ready.Shape, bones, full);
+            SkinColor.Prepare(full, ready.Made, ready.Paints);
+            if (legs != null) SkinColor.Prepare(legs, ready.Made, ready.Paints);
+            foreach (var paint in ready.Paints) paint.Set(ready.Shape.Skin);
         }
 
         // Rest pose data has to be read before the avatar pose is set
@@ -399,8 +481,8 @@ public class PlayerBody : MonoBehaviour
 
     // ===== First person arms =====
 
-    // Same skeleton, so only the mesh, its bone list and the material change
-    private void SwapArms(GameObject model)
+    // Same skeleton, so only the mesh, its bone list and the material change. like = the reshaped body they belong to
+    private void SwapArms(GameObject model, Ready like)
     {
         if (model == null || armsMesh == null) return;
         SkinnedMeshRenderer from = null;
@@ -422,7 +504,11 @@ public class PlayerBody : MonoBehaviour
                 return;
             }
         armsMesh.bones = list;
-        armsMesh.sharedMesh = from.sharedMesh;
+        armsMesh.sharedMesh = like != null ? BodyShaper.Arms(like.Shape, from, like.Made) : from.sharedMesh;
         armsMesh.sharedMaterials = from.sharedMaterials;
+        if (like == null) return;
+        int own = like.Paints.Count;
+        SkinColor.Prepare(armsMesh, like.Made, like.Paints);
+        for (int i = own; i < like.Paints.Count; i++) like.Paints[i].Set(like.Shape.Skin);
     }
 }

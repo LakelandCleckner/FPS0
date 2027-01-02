@@ -123,6 +123,128 @@ public static class BodyShaper
         return shape;
     }
 
+    // The sliders that give this model as it was made, as near as their ranges allow. Call like Apply
+    public static BodyShape Natural(Dictionary<string, Transform> bones, SkinnedMeshRenderer full)
+    {
+        var shape = new BodyShape { Feet = 1f, NeckWidth = 1f, Weight = 1f, Torso = 1f, Shoulders = 1f, Chest = 1f, Hips = 1f, Head = 1f };
+        if (full.sharedMesh.isReadable)
+        {
+            var from = new Dictionary<Transform, Vector3>();
+            foreach (var t in bones.Values) from[t] = t.position;
+            float Length(string a, string b) => Vector3.Distance(from[Get(bones, a)], from[Get(bones, b)]);
+            var size = new Sizes(new Skin(full), bones, from);
+            shape.Legs = (Length("LeftUpLeg", "LeftLeg") + Length("LeftLeg", "LeftFoot")) / BodyShape.NormalLeg;
+            shape.Arms = (Length("LeftArm", "LeftForeArm") + Length("LeftForeArm", "LeftHand")) / BodyShape.NormalArm;
+            shape.Hands = Length("RightHand", "RightHandMiddle1") / BodyShape.NormalHand;
+            shape.Thigh = size.Thigh;
+            shape.Calf = size.Calf;
+            shape.UpperArm = size.UpperArm;
+            shape.Forearm = size.Forearm;
+            shape.NeckLength = size.NeckLength;
+        }
+        if (SkinColor.Of(full.sharedMaterial, out var skin))
+        {
+            SkinColor.Closest(skin, out shape.SkinTone, out shape.SkinWarmth);
+            shape.OwnSkin = true;
+            shape.PickedSkin = skin;
+        }
+        foreach (var slider in BodyShape.All)
+        {
+            ref float value = ref slider.Of(ref shape);
+            value = Mathf.Clamp(value, slider.Min, slider.Max);
+        }
+        return shape;
+    }
+
+    // ===== First person arms =====
+
+    // First person arms as thick as this body's. Their length, wrists and hands stay, so every gun animation still fits
+    public static Mesh Arms(in BodyShape shape, SkinnedMeshRenderer arms, List<UnityEngine.Object> made)
+    {
+        var source = arms.sharedMesh;
+        if (!source.isReadable)
+        {
+            Debug.LogError($"[BodyShaper] '{arms.name}' isn't readable; turn on Read/Write on its model.");
+            return source;
+        }
+
+        var bones = arms.bones;
+        var binds = source.bindposes;
+        var weights = source.boneWeights;
+        var points = source.vertices;
+        int Find(string name) => System.Array.FindIndex(bones, b => b != null && b.name == name);
+        int first = Find("hand_l");
+        if (first < 0) return source;
+        var place = bones[first].localToWorldMatrix * binds[first];   // from the mesh to metres
+        var back = place.inverse;
+        for (int v = 0; v < points.Length; v++) points[v] = place.MultiplyPoint3x4(points[v]);
+
+        var grow = new Grow[bones.Length];
+        var start = new Vector3[bones.Length];
+        var moves = new bool[bones.Length];
+        foreach (string side in new[] { "_l", "_r" })
+        {
+            int upper = Find("upperArm" + side), lower = Find("lowerArm" + side), hand = Find("hand" + side);
+            if (upper < 0 || lower < 0 || hand < 0) continue;
+            Vector3 At(int b) => place.MultiplyPoint3x4(binds[b].inverse.MultiplyPoint3x4(Vector3.zero));
+            Vector3 shoulder = At(upper), elbow = At(lower), wrist = At(hand);
+            bool OnUpper(int b) => b == upper;
+            bool OnLower(int b) => b == lower || (bones[b] != null && bones[b].name.StartsWith("twist_") && bones[b].name.EndsWith("_arm" + side));
+            float up = shape.UpperArm / Thickness(OnUpper, shoulder, elbow), low = shape.Forearm / Thickness(OnLower, elbow, wrist);
+            float bend = Mathf.Sqrt(up * low);
+            for (int b = 0; b < bones.Length; b++)
+            {
+                bool above = OnUpper(b);
+                if (!above && !OnLower(b)) continue;
+                Vector3 a = above ? shoulder : elbow, d = (above ? elbow : wrist) - a;
+                moves[b] = true;
+                start[b] = a;
+                grow[b] = new Grow { Axis = d.normalized, Along = 1f, Start = above ? up : bend, Across = above ? up : low, End = above ? bend : 1f, Length = d.magnitude };
+            }
+        }
+
+        for (int v = 0; v < points.Length; v++)
+        {
+            var w = weights[v];
+            Vector3 r = points[v], p = Vector3.zero;
+            Add(w.boneIndex0, w.weight0);
+            Add(w.boneIndex1, w.weight1);
+            Add(w.boneIndex2, w.weight2);
+            Add(w.boneIndex3, w.weight3);
+            points[v] = back.MultiplyPoint3x4(p);
+
+            void Add(int b, float share)
+            {
+                if (share > 0f) p += (moves[b] ? start[b] + grow[b].Apply(r - start[b]) : r) * share;
+            }
+        }
+
+        var mesh = Object.Instantiate(source);
+        mesh.name = source.name + " shaped";
+        made.Add(mesh);
+        mesh.vertices = points;
+        mesh.RecalculateBounds();
+        return mesh;
+
+        // Average distance from the bone to the skin round the middle half
+        float Thickness(System.Func<int, bool> on, Vector3 a, Vector3 b)
+        {
+            Vector3 axis = (b - a).normalized;
+            float length = (b - a).magnitude, sum = 0f;
+            int count = 0;
+            for (int v = 0; v < points.Length; v++)
+            {
+                if (!on(weights[v].boneIndex0)) continue;
+                Vector3 d = points[v] - a;
+                float along = Vector3.Dot(d, axis);
+                if (along < length * 0.25f || along > length * 0.75f) continue;
+                sum += (d - axis * along).magnitude;
+                count++;
+            }
+            return count > 0 ? sum / count : 0.025f;
+        }
+    }
+
     private static Transform Get(Dictionary<string, Transform> bones, string name) => bones[PlayerBody.Bone(name)];
 
     // Shortest arm that holds a gun with both hands in front of this chest (m)
