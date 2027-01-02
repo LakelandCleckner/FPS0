@@ -144,8 +144,21 @@ public class ThirdPersonWeapon : MonoBehaviour
         public int Tried;           // tries done; known once all are
         public float Cost = float.MaxValue;
         public bool Known => Tried >= TurnTries * ReachTries;
+
+        // How far the muzzle has to come up to clear this body, for each look angle from level down (degrees)
+        public readonly float[] Tips = new float[TipTries];
+        public int Tipped;
+
+        public float TipAt(float look)
+        {
+            if (Tipped < TipTries) return 0f;
+            float at = Mathf.Clamp(look / TipStep, 0f, TipTries - 1);
+            int low = Mathf.Min((int)at, TipTries - 2);
+            return Mathf.Lerp(Tips[low], Tips[low + 1], at - low);
+        }
     }
-    private const int TurnTries = 5, ReachTries = 3;
+    private const int TurnTries = 5, ReachTries = 3, TipTries = 8;
+    private const float TipStep = 10f;
 
     private const float HalfPalm = 0.015f;   // half the thickness of the first person palm (m)
     private HandHold ownLeft, ownRight;      // this body's hands, each in its own space
@@ -508,7 +521,7 @@ public class ThirdPersonWeapon : MonoBehaviour
             rightHand.rotation = Quaternion.AngleAxis(reloadTilt * Mathf.SmoothStep(0f, 1f, tilt), barrel) * rightHand.rotation;
         }
 
-        if (CopyRightHand) PlaceRightHand(current.Root.transform);
+        if (CopyRightHand) PlaceRightHand(current.Root.transform, look);
         if (match > 0f) MeetSights(presentation.State.AimBlend * match, pull * match);
 
         // Left palm onto TP_Support with its rotation (the clip's own left hand is rolled on these bodies);
@@ -582,7 +595,7 @@ public class ThirdPersonWeapon : MonoBehaviour
         if ((!aimed && PoseAim > 0.01f) || Mathf.Abs(s.AimBlend - PoseAim) > 0.01f || (!crouched && s.Crouch > 0.01f)) return;
         if (!s.GunSeen || !s.Grounded || hand != HandState.Hold || layerWeight < 1f || supportWeight < 1f || alignWeight < 1f || lowered > 0f) return;
         var stance = current.Stances[(aimed ? 2 : 0) + (crouched ? 1 : 0)];
-        if (stance.Known || neck == null || leftUpper == null || rightUpper == null || rightHand == null || leftHand == null) return;
+        if ((stance.Known && (aimed || stance.Tipped >= TipTries)) || neck == null || leftUpper == null || rightUpper == null || rightHand == null || leftHand == null) return;
 
         var bones = new[] { spine[0], spine[1], spine[2], neck, head, leftUpper, leftLower, leftHand, rightUpper, rightLower, rightHand };
         var pose = new Quaternion[bones.Length];
@@ -592,19 +605,29 @@ public class ThirdPersonWeapon : MonoBehaviour
         trying = true;
         following = false;
         swing[0] = swing[1] = 0f;
-        chestTurn = maxChestTurn * (stance.Tried % TurnTries) / (TurnTries - 1);
-        reach = (float)(stance.Tried / TurnTries) / (ReachTries - 1);
-        PoseBody(0f, true);
-        FindNear(current.Root.transform);
-        arms.Refresh();
-        float cost = arms.Depth(0) + arms.Depth(1) + InTrunk(current.Root.transform, Vector3.zero) + chestTurn * 0.0004f + reach * 0.01f;
-        if (cost < stance.Cost)
+        bool tipping = stance.Known;
+        chestTurn = tipping ? stance.Turn : maxChestTurn * (stance.Tried % TurnTries) / (TurnTries - 1);
+        reach = tipping ? stance.Reach : (float)(stance.Tried / TurnTries) / (ReachTries - 1);
+        PoseBody(tipping ? stance.Tipped * TipStep : 0f, true);
+        if (tipping)
         {
-            stance.Cost = cost;
-            stance.Turn = chestTurn;
-            stance.Reach = reach;
+            // Never less than looking less far down, so the muzzle doesn't swing back and forth on the way
+            stance.Tips[stance.Tipped] = stance.Tipped > 0 ? Mathf.Max(tip, stance.Tips[stance.Tipped - 1]) : tip;
+            stance.Tipped++;
         }
-        stance.Tried++;
+        else
+        {
+            FindNear(current.Root.transform);
+            arms.Refresh();
+            float cost = arms.Depth(0) + arms.Depth(1) + InTrunk(current.Root.transform, Vector3.zero) + chestTurn * 0.0004f + reach * 0.01f;
+            if (cost < stance.Cost)
+            {
+                stance.Cost = cost;
+                stance.Turn = chestTurn;
+                stance.Reach = reach;
+            }
+            stance.Tried++;
+        }
         trying = false;
 
         for (int b = 0; b < bones.Length; b++) if (bones[b] != null) bones[b].localRotation = pose[b];
@@ -655,7 +678,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
     // Moves the right hand to where first person grips the gun. The gun hangs on that hand, so its own place is kept;
     // it only comes closer when the arm is too short to get there
-    private void PlaceRightHand(Transform root)
+    private void PlaceRightHand(Transform root, float look)
     {
         var seen = presentation.State.RightHand;
         if (!presentation.State.GunSeen || !seen.Valid || !ownRight.Valid) return;
@@ -665,12 +688,22 @@ public class ThirdPersonWeapon : MonoBehaviour
         Quaternion startRot = root.rotation;
         float ready = layerWeight * (1f - Mathf.SmoothStep(0f, 1f, lowered));
         FindNear(root);
-        float need = InTrunk(root, Vector3.zero), up = 0f, least = float.MaxValue;
-        if (need > 0.01f)
+        // Never above level
+        Vector3 barrel = root.rotation * (Quaternion.Inverse(presentation.State.GunTurn) * Vector3.forward);
+        float most = Mathf.Min(maxTip, Mathf.Asin(Mathf.Clamp(-barrel.y, 0f, 1f)) * Mathf.Rad2Deg) * (1f - PoseAim);
+        float up = 0f, need;
+        if (!trying)
         {
-            // Never above level
-            Vector3 barrel = root.rotation * (Quaternion.Inverse(presentation.State.GunTurn) * Vector3.forward);
-            float most = Mathf.Min(maxTip, Mathf.Asin(Mathf.Clamp(-barrel.y, 0f, 1f)) * Mathf.Rad2Deg) * (1f - PoseAim);
+            // Measured once for this body and gun, so the muzzle only follows the look and never picks anew
+            var stances = current.Stances;
+            Stance stand = stances[0].Tipped >= TipTries ? stances[0] : stances[1], low = stances[1].Tipped >= TipTries ? stances[1] : stand;
+            up = Mathf.Min(Mathf.Lerp(stand.TipAt(look), low.TipAt(look), presentation.State.Crouch), most);
+            Tip(root, startPos, startRot, up);
+            need = InTrunk(root, Vector3.zero);
+        }
+        else if ((need = InTrunk(root, Vector3.zero)) > 0.01f)
+        {
+            float least = float.MaxValue;
             for (float turn = 0f; turn <= most; turn += 8f)
             {
                 Tip(root, startPos, startRot, turn);
@@ -680,7 +713,7 @@ public class ThirdPersonWeapon : MonoBehaviour
                 least = left;
                 need = outward;
                 up = turn;
-                if (left < 0.01f) break;
+                if (left < 0.03f) break;   // a little is fine, tipping the gun shows more
             }
         }
         float follow = trying ? 1f : 1f - Mathf.Exp(-pushSpeed * Time.deltaTime);
