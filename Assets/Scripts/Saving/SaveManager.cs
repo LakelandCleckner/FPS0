@@ -38,11 +38,13 @@ namespace Combat.Saving
         private PlayerVault vault;
         private PlayerWallet wallet;
         private RunManager run;
+        private PlayerBody body;
 
         // Last loaded or saved data; sections with no component in this scene carry over unchanged.
         private SaveData current = new SaveData();
         private bool loadedFromFile;
-        private bool ready;
+        // Not serialized, so it is false again after scripts recompile during play. That empties the inventory, and saving it would wipe the slot.
+        [NonSerialized] private bool ready;
         private bool dirty;
         private float dueAt;
         private double playSeconds;
@@ -82,6 +84,7 @@ namespace Combat.Saving
             if (FindObjectsByType<PlayerVault>(FindObjectsSortMode.None).Length > 1)
                 Debug.LogWarning("[Save] More than one PlayerVault in the scene; only the one next to the inventory is saved.", this);
             wallet = FindFirstObjectByType<PlayerWallet>();
+            body = FindFirstObjectByType<PlayerBody>();
 
             Slot = SaveFiles.ActiveSlot;
             var result = SaveFiles.ReadToSave(Slot, out var data, out var problem);
@@ -96,9 +99,25 @@ namespace Combat.Saving
                 loadedFromFile = true;
                 playSeconds = data.playSeconds;
                 ApplyItems(data);
+                // Before the body wakes, so it is built once
+                if (body != null) body.LoadCharacter(data.character);
             }
             else current.name = SaveFiles.TakeNewName(Slot);
         }
+
+#if UNITY_EDITOR
+        // Runs again after a recompile during play, when Active is lost and Awake doesn't run.
+        private void OnEnable()
+        {
+            if (Active == null)
+                Debug.LogWarning("[Save] Scripts recompiled during play, so saving is off until Play is restarted.", this);
+        }
+
+        private void SaveBeforeRecompile()
+        {
+            if (ready && !Blocked) SaveNow();
+        }
+#endif
 
         private void Start()
         {
@@ -106,6 +125,9 @@ namespace Combat.Saving
             if (loadedFromFile) ApplyProgress(current);
             Subscribe(true);
             ready = true;
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += SaveBeforeRecompile;
+#endif
             // A new profile is written on the first frame, once everything in the scene has started
             if (loadedFromFile || Blocked) return;
             dirty = true;
@@ -114,6 +136,9 @@ namespace Combat.Saving
 
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= SaveBeforeRecompile;
+#endif
             if (Active != this) return;
             Subscribe(false);
             Active = null;
@@ -128,7 +153,7 @@ namespace Combat.Saving
                 if (!writing.IsCompleted) return;
                 FinishAutosave();
             }
-            if (dirty && Time.unscaledTime >= dueAt) Autosave();
+            if (ready && dirty && Time.unscaledTime >= dueAt) Autosave();
         }
 
         // Before anything is torn down, so every component is still there to gather from.
@@ -288,6 +313,7 @@ namespace Combat.Saving
             }
 
             if (run != null) d.runs = new RunData { highestCleared = run.HighestCleared };
+            if (body != null && body.Character != null) d.character = body.Character;
             return d;
         }
 
@@ -428,6 +454,7 @@ namespace Combat.Saving
             if (inventory != null) { if (on) inventory.Changed += MarkDirty; else inventory.Changed -= MarkDirty; }
             if (vault != null) { if (on) vault.Changed += MarkDirty; else vault.Changed -= MarkDirty; }
             if (wallet != null) { if (on) wallet.Changed += MarkDirty; else wallet.Changed -= MarkDirty; }
+            if (body != null) { if (on) body.CharacterChanged += MarkDirty; else body.CharacterChanged -= MarkDirty; }
             if (attributes != null) { if (on) attributes.Changed += MarkDirty; else attributes.Changed -= MarkDirty; }
             if (loadout != null)
             {

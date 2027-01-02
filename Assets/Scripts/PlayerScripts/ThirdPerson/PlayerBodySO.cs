@@ -4,6 +4,8 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "FPS0/Player Body", fileName = "Body_New")]
 public class PlayerBodySO : ScriptableObject
 {
+    [Tooltip("Saved with the player's character. Never change it once players have saves. Empty = characters on this body aren't saved.")]
+    public string id = "";
     [Tooltip("Body model with meshes 'Body' and 'Legs'. Empty = the body already in the prefab.")]
     public GameObject model;
     [Tooltip("First person arms model on the shared arms skeleton. Empty = arms stay as they are.")]

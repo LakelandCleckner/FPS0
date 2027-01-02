@@ -36,6 +36,8 @@ namespace Combat.Saving
         public List<AmountData> currencies = new List<AmountData>();
 
         public RunData runs = new RunData();
+        [UnityEngine.Tooltip("The player's body. Empty until one is made.")]
+        public CharacterData character = new CharacterData();
 
         // Items that didn't load (missing assets), kept as saved so they come back once the assets do.
         public List<WeaponData> orphanWeapons = new List<WeaponData>();
@@ -107,6 +109,52 @@ namespace Combat.Saving
     public class RunData
     {
         public int highestCleared;
+    }
+
+    // The player's body as it was picked, before any size limits. Replaced as a whole, never edited.
+    [Serializable]
+    public class CharacterData
+    {
+        [UnityEngine.Tooltip("The body's id. Empty = no character made yet.")]
+        public string body = "";
+        public List<SliderData> sliders = new List<SliderData>();
+        [UnityEngine.Tooltip("Hex color picked by hand. Empty = the skin sliders decide.")]
+        public string skin = "";
+
+        // Sliders this version doesn't know are taken over from the character before.
+        public static CharacterData From(string body, BodyShape shape, CharacterData before)
+        {
+            var d = new CharacterData { body = body, skin = shape.OwnSkin ? "#" + UnityEngine.ColorUtility.ToHtmlStringRGB(shape.PickedSkin) : "" };
+            foreach (var slider in BodyShape.All) d.sliders.Add(new SliderData { id = slider.Name, value = slider.Of(ref shape) });
+            if (before != null)
+                foreach (var s in before.sliders)
+                    if (!d.sliders.Exists(x => x.id == s.id)) d.sliders.Add(s);
+            return d;
+        }
+
+        // True if every slider of this version was saved.
+        public bool Complete => Array.TrueForAll(BodyShape.All, slider => sliders.Exists(s => s.id == slider.Name));
+
+        // Sliders that weren't saved keep the value they have in shape.
+        public BodyShape ToShape(BodyShape shape)
+        {
+            foreach (var slider in BodyShape.All)
+            {
+                var saved = sliders.Find(s => s.id == slider.Name);
+                if (saved != null) slider.Of(ref shape) = saved.value;
+            }
+            shape.OwnSkin = UnityEngine.ColorUtility.TryParseHtmlString(skin, out var color);
+            if (shape.OwnSkin) shape.PickedSkin = color;
+            return shape;
+        }
+    }
+
+    // A body slider by its name in BodyShape.All.
+    [Serializable]
+    public class SliderData
+    {
+        public string id = "";
+        public float value;
     }
 
     [Serializable]

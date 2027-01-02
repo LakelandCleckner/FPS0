@@ -31,6 +31,44 @@ public static class BodyMesh
         return result;
     }
 
+    // Points on the surface over these bones, one per cell of this size (m), in the space of the bone that moves them most.
+    // Call in the bind pose
+    public static List<(Transform bone, Vector3 local)> Surface(SkinnedMeshRenderer smr, ICollection<Transform> over, float cell)
+    {
+        var result = new List<(Transform, Vector3)>();
+        var mesh = smr.sharedMesh;
+        if (mesh == null || !mesh.isReadable) return result;
+        var verts = mesh.vertices;
+        var weights = mesh.boneWeights;
+        var bones = smr.bones;
+        var tris = mesh.triangles;
+        var place = smr.transform.localToWorldMatrix;
+        for (int v = 0; v < verts.Length; v++) verts[v] = place.MultiplyPoint3x4(verts[v]);
+        var taken = new HashSet<Vector3Int>();
+        var samples = new List<Vector3>();
+        for (int t = 0; t < tris.Length; t += 3)
+        {
+            var bone = bones[weights[tris[t]].boneIndex0];
+            if (!over.Contains(bone)) continue;
+            Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+            samples.Clear();
+            Cover(a, b, c, cell, samples);
+            foreach (var p in samples)
+                if (taken.Add(Vector3Int.FloorToInt(p / cell))) result.Add((bone, bone.InverseTransformPoint(p)));
+        }
+        return result;
+    }
+
+    // Points all over a triangle, at most this far apart (m)
+    public static void Cover(Vector3 a, Vector3 b, Vector3 c, float apart, List<Vector3> into)
+    {
+        float longest = Mathf.Max((b - a).magnitude, Mathf.Max((c - a).magnitude, (c - b).magnitude));
+        int parts = Mathf.Clamp(Mathf.CeilToInt(longest / apart), 1, 40);
+        for (int i = 0; i <= parts; i++)
+            for (int j = 0; j <= parts - i; j++)
+                into.Add(a + (b - a) * ((float)i / parts) + (c - a) * ((float)j / parts));
+    }
+
     // Outermost point in each of n evenly spread directions, without repeats
     public static List<Vector3> Outer(List<Vector3> verts, int n)
     {
