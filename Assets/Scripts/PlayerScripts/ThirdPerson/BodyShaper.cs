@@ -55,9 +55,10 @@ public static class BodyShaper
     }
 
     // Call while the model stands in its bind pose at the origin. Returns the shape it really got: too tall or too wide gets reduced.
-    // New meshes go into made; destroy them with the body.
-    public static BodyShape Apply(BodyShape shape, Dictionary<string, Transform> bones, SkinnedMeshRenderer full, SkinnedMeshRenderer legs, List<UnityEngine.Object> made)
+    // New meshes go into made; destroy them with the body. eyes = how far the face sliders moved the right eye: apart, up, forward (m)
+    public static BodyShape Apply(BodyShape shape, Dictionary<string, Transform> bones, SkinnedMeshRenderer full, SkinnedMeshRenderer legs, List<UnityEngine.Object> made, out Vector3 eyes)
     {
+        eyes = Vector3.zero;
         if (!full.sharedMesh.isReadable || (legs != null && !legs.sharedMesh.isReadable))
         {
             Debug.LogError($"[BodyShaper] '{full.name}' isn't readable; turn on Read/Write on its model.");
@@ -72,8 +73,9 @@ public static class BodyShaper
 
         var body = new Skin(full);
         var low = legs != null ? new Skin(legs) : null;
-        float floor = body.Lowest(), top = body.Highest();
         var size = new Sizes(body, bones, from);
+        eyes = body.Face(shape);
+        float floor = body.Lowest(), top = body.Highest();
         shape.NeckWidth = Mathf.Min(shape.NeckWidth, MaxNeck / size.Neck);
         shape.Thigh = Mathf.Min(shape.Thigh, size.ThighRoom(MaxThighs, shape.Weight * shape.Hips));
 
@@ -371,6 +373,7 @@ public static class BodyShaper
         private readonly Mesh source;
         private readonly Transform[] bones;
         private readonly BoneWeight[] weights;
+        private readonly Matrix4x4[] world;   // from the mesh to world space, per bone
         private readonly Vector3[] rest, restNormals;
         private readonly Vector3[] points, normals;
         private readonly float[] trunk, hips, hands;
@@ -389,7 +392,7 @@ public static class BodyShaper
 
             // The bind pose in world space, whatever the import did with scale and axes
             var binds = source.bindposes;
-            var world = new Matrix4x4[bones.Length];
+            world = new Matrix4x4[bones.Length];
             var inTrunk = new float[bones.Length];
             var inHips = new float[bones.Length];
             var inHand = new float[bones.Length];
@@ -415,6 +418,9 @@ public static class BodyShaper
                 hands[v] = Share(inHand, w);
             }
         }
+
+        // Before anything else moves the points
+        public Vector3 Face(in BodyShape shape) => FaceShaper.Apply(source, world, weights, rest, shape);
 
         private static float Share(float[] of, in BoneWeight w)
             => of[w.boneIndex0] * w.weight0 + of[w.boneIndex1] * w.weight1 + of[w.boneIndex2] * w.weight2 + of[w.boneIndex3] * w.weight3;
@@ -542,6 +548,7 @@ public static class BodyShaper
         {
             var mesh = Object.Instantiate(source);
             mesh.name = source.name + " shaped";
+            mesh.ClearBlendShapes();   // the face sliders are in the points already
             made.Add(mesh);
 
             var toLocal = smr.transform.worldToLocalMatrix;

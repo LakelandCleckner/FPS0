@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // Body sliders. Legs, arms and hands count against a normal body, limb thickness and neck length are in metres, the rest counts
-// against the model they are put on. A new slider needs a field and a line at the end of All; random bodies then use it too.
+// against the model they are put on. A new slider needs a field and a line at the end of All or of FaceShape.All; random bodies
+// then use it too.
 // Characters are saved by slider name, so renaming one loses what players picked for it
 [System.Serializable]
 public struct BodyShape
@@ -22,6 +23,7 @@ public struct BodyShape
     public float SkinTone, SkinWarmth;             // light to dark, pink to golden
     public bool OwnSkin;                           // the picked color below instead of those two
     public Color32 PickedSkin;
+    public FaceShape Face;
 
     public Color32 Skin => OwnSkin ? PickedSkin : SkinColor.Natural(SkinTone, SkinWarmth);
 
@@ -33,6 +35,7 @@ public struct BodyShape
         public readonly float Min, Max;
         public readonly float Flat;      // share of random bodies that get the smallest value
         public readonly Field Of;
+        public string Page = "Body";    // of the slider screen
 
         public Slider(string name, float min, float max, Field of, float flat = 0f)
         {
@@ -40,7 +43,8 @@ public struct BodyShape
         }
     }
 
-    public static readonly Slider[] All =
+    // Every slider, the face's last
+    public static readonly Slider[] All = Join(new[]
     {
         new Slider("legs", 0.7f, 1.35f, (ref BodyShape s) => ref s.Legs),
         new Slider("arms", 0.7f, 1.4f, (ref BodyShape s) => ref s.Arms),
@@ -62,7 +66,15 @@ public struct BodyShape
         new Slider("head", 0.9f, 1.1f, (ref BodyShape s) => ref s.Head),
         new Slider("skin light to dark", 0f, 1f, (ref BodyShape s) => ref s.SkinTone),
         new Slider("skin cool to warm", 0f, 1f, (ref BodyShape s) => ref s.SkinWarmth),
-    };
+    }, FaceShape.All);
+
+    private static Slider[] Join(Slider[] body, Slider[] face)
+    {
+        var all = new Slider[body.Length + face.Length];
+        body.CopyTo(all, 0);
+        face.CopyTo(all, body.Length);
+        return all;
+    }
 
     // Every slider on its own, anywhere in its range. The same number always gives the same body
     public static BodyShape Random(int seed)
@@ -87,14 +99,19 @@ public struct BodyShape
         return s;
     }
 
-    public override string ToString()
+    // The body's sliders and the skin; the face's are in FaceText
+    public override string ToString() => Text(false) + ", skin #" + ColorUtility.ToHtmlStringRGB(Skin);
+    public string FaceText => Text(true);
+
+    private string Text(bool face)
     {
         var text = new System.Text.StringBuilder();
         foreach (var slider in All)
         {
+            if (slider.Page == "Body" == face) continue;
             if (text.Length > 0) text.Append(", ");
             text.Append(slider.Name).Append(' ').Append(slider.Of(ref this).ToString(slider.Max < 0.5f ? "F3" : "F2"));
         }
-        return text.Append(", skin #").Append(ColorUtility.ToHtmlStringRGB(Skin)).ToString();
+        return text.ToString();
     }
 }

@@ -7,6 +7,7 @@ public struct BodyFit
     public float Height, Radius, CrouchedHeight;
     public Vector2 EyeHeight;      // standing and crouched, holding a gun
     public Vector2 EyesFromHead;   // up and forward from the head bone
+    public float EyesApart;        // how much further each eye is from the middle than usual
     public float GunForward, LegsBack;
     public Vector3 Belt;
 
@@ -20,8 +21,9 @@ public struct BodyFit
         EyesFromHead = body.eyesFromHead, GunForward = body.gunForward, LegsBack = body.legsBack, Belt = body.belt
     };
 
-    // Everything that can be read from the bind pose; call at the origin, before the avatar is made
-    public static BodyFit Measure(PlayerBodySO body, BodyShape shape, Dictionary<string, Transform> bones, SkinnedMeshRenderer full)
+    // Everything that can be read from the bind pose; call at the origin, before the avatar is made.
+    // eyes = how far the face sliders moved the right eye: apart, up, forward
+    public static BodyFit Measure(PlayerBodySO body, BodyShape shape, Dictionary<string, Transform> bones, SkinnedMeshRenderer full, Vector3 eyes)
     {
         var fit = Typed(body);
         var mesh = full.sharedMesh;
@@ -47,7 +49,8 @@ public struct BodyFit
 
         fit.Height = Mathf.Clamp(top + HatRoom, 1.2f, 2f);
         fit.Radius = Mathf.Clamp(0.16f + 0.78f * reach, 0.24f, 0.42f);
-        fit.EyesFromHead = body.eyesFromHead * shape.Head;
+        fit.EyesFromHead = (body.eyesFromHead + new Vector2(eyes.y, eyes.z)) * shape.Head;
+        fit.EyesApart = eyes.x * shape.Head;
         fit.LegsBack = body.legsBack + shape.Belly * 0.5f;
 
         // Magazines hang where a line from the front left meets the hip

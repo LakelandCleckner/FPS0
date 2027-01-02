@@ -199,6 +199,14 @@ public class PlayerBody : MonoBehaviour
     // Name of a body that can be reshaped; null for one that can't
     public string ModelName(int i) => bodies[i] != null && bodies[i].model != null ? bodies[i].name : null;
 
+    // Whether the face sliders do anything on this body
+    public bool HasFace(int i)
+    {
+        foreach (var r in bodies[i].model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (FaceShaper.Has(r.sharedMesh)) return true;
+        return false;
+    }
+
     // The sliders that give this body as its model was made
     public BodyShape Natural(int i)
     {
@@ -263,7 +271,7 @@ public class PlayerBody : MonoBehaviour
     private static void GiveEyes(ThirdPersonWeapon gun, Transform head, Quaternion headRest, in BodyFit fit)
     {
         if (gun == null || head == null) return;
-        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y), Quaternion.Inverse(headRest) * Vector3.right);
+        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y), Quaternion.Inverse(headRest) * Vector3.right * (1f + fit.EyesApart / ThirdPersonWeapon.AimEye));
 
         // A plain head shape round the eyes, until the real one is known
         var egg = new List<Vector3>();
@@ -312,8 +320,8 @@ public class PlayerBody : MonoBehaviour
         ready.Fit = BodyFit.Typed(body);
         if (shape.HasValue)
         {
-            ready.Shape = BodyShaper.Apply(shape.Value, bones, full, legs, ready.Made);
-            ready.Fit = BodyFit.Measure(body, ready.Shape, bones, full);
+            ready.Shape = BodyShaper.Apply(shape.Value, bones, full, legs, ready.Made, out var eyes);
+            ready.Fit = BodyFit.Measure(body, ready.Shape, bones, full, eyes);
             SkinColor.Prepare(full, ready.Made, ready.Paints);
             if (legs != null) SkinColor.Prepare(legs, ready.Made, ready.Paints);
             foreach (var paint in ready.Paints) paint.Set(ready.Shape.Skin);

@@ -111,7 +111,7 @@ public class ThirdPersonWeapon : MonoBehaviour
     [Tooltip("How fast chest and elbows follow.")]
     [SerializeField] private float armSpeed = 8f;
 
-    private const float AimEye = 0.03f;       // the right eye from the middle of both (m)
+    public const float AimEye = 0.03f;        // the right eye from the middle of both (m)
     private const float MaxAway = 25f;    // the head makes this much room for the gun (degrees), then the gun moves aside
     private const float StockGap = 0.008f;     // between the head and the gun when aiming (m)
     private const float HasStock = 0.1f;      // guns reaching this far behind the grip go to the shoulder (m)
