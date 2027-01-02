@@ -2255,6 +2255,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: dc3777e5cf5559b196831aee2132d2c0, type: 2}
   - {fileID: 11400000, guid: 7cb30d45d37955f8aa582eb31cf55bbe, type: 2}
   - {fileID: 11400000, guid: 70666a287b8c5c44a6be31a46dcb6158, type: 2}
+  - {fileID: 11400000, guid: 9d064456b170506db34966cfe604f64a, type: 2}
+  - {fileID: 11400000, guid: 553a3a02721c5c859d4b77ee85fd0ff3, type: 2}
   startBody: 0
   prefabModel: {fileID: 5695434629316775561}
 --- !u!1 &6377282824227111301
