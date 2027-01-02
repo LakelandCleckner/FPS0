@@ -42,7 +42,8 @@ namespace Combat.Saving
         // Last loaded or saved data; sections with no component in this scene carry over unchanged.
         private SaveData current = new SaveData();
         private bool loadedFromFile;
-        private bool ready;
+        // Not serialized, so it is false again after scripts recompile during play. That empties the inventory, and saving it would wipe the slot.
+        [NonSerialized] private bool ready;
         private bool dirty;
         private float dueAt;
         private double playSeconds;
@@ -100,12 +101,29 @@ namespace Combat.Saving
             else current.name = SaveFiles.TakeNewName(Slot);
         }
 
+#if UNITY_EDITOR
+        // Runs again after a recompile during play, when Active is lost and Awake doesn't run.
+        private void OnEnable()
+        {
+            if (Active == null)
+                Debug.LogWarning("[Save] Scripts recompiled during play, so saving is off until Play is restarted.", this);
+        }
+
+        private void SaveBeforeRecompile()
+        {
+            if (ready && !Blocked) SaveNow();
+        }
+#endif
+
         private void Start()
         {
             run = RunManager.Active;
             if (loadedFromFile) ApplyProgress(current);
             Subscribe(true);
             ready = true;
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += SaveBeforeRecompile;
+#endif
             // A new profile is written on the first frame, once everything in the scene has started
             if (loadedFromFile || Blocked) return;
             dirty = true;
@@ -114,6 +132,9 @@ namespace Combat.Saving
 
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= SaveBeforeRecompile;
+#endif
             if (Active != this) return;
             Subscribe(false);
             Active = null;
@@ -128,7 +149,7 @@ namespace Combat.Saving
                 if (!writing.IsCompleted) return;
                 FinishAutosave();
             }
-            if (dirty && Time.unscaledTime >= dueAt) Autosave();
+            if (ready && dirty && Time.unscaledTime >= dueAt) Autosave();
         }
 
         // Before anything is torn down, so every component is still there to gather from.
