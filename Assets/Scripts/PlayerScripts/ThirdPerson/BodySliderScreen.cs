@@ -3,7 +3,8 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Plain test screen with every body slider and the skin color. The body changes while a slider is dragged. Nothing is saved.
+// Plain test screen with every body slider and the skin color. The body changes while a slider is dragged. Closing the screen
+// makes it the profile's character.
 // Not in release builds.
 public class BodySliderScreen : MonoBehaviour
 {
@@ -46,7 +47,7 @@ public class BodySliderScreen : MonoBehaviour
             for (int i = 0; i < body.Count && model < 0; i++) if (body.ModelName(i) != null) model = i;
             if (model < 0) return false;
         }
-        wanted = body.Shape ?? body.Natural(model);
+        wanted = body.Picked ?? body.Natural(model);
         Turn = -20f;
         Tip = 6f;
         Distance = 3f;
@@ -70,16 +71,19 @@ public class BodySliderScreen : MonoBehaviour
     {
         if (!IsOpen) return;
         if (dirty) Build();
+        body.KeepCharacter();
+        Leave();
+    }
+
+    private void Leave()
+    {
+        if (!IsOpen) return;
         IsOpen = false;
         show(false);
         if (input != null) input.PopUI(this);
     }
 
-    private void OnDisable()
-    {
-        dirty = false;
-        Close();
-    }
+    private void OnDisable() => Leave();
 
     private void OnDestroy()
     {

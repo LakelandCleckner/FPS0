@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // Body sliders. Legs, arms and hands count against a normal body, limb thickness and neck length are in metres, the rest counts
-// against the model they are put on. A new slider needs a field and a line at the end of All; random bodies then use it too
+// against the model they are put on. A new slider needs a field and a line at the end of All; random bodies then use it too.
+// Characters are saved by slider name, so renaming one loses what players picked for it
 [System.Serializable]
 public struct BodyShape
 {

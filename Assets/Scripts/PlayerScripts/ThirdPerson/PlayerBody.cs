@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Combat.Core;
+using Combat.Saving;
 
 // Swaps the player's body: builds any model with the shared skeleton into a working third person body
 [DefaultExecutionOrder(-50)]
@@ -49,8 +50,13 @@ public class PlayerBody : MonoBehaviour
     public BodyVisibility Visibility { get; private set; }
     // How tall this body is next to the normal one; enemies scale the heights they aim at and hide from by it
     public float SizeShare { get; private set; } = 1f;
-    // Sliders of the body in use; null = the model as it was made
+    // Sliders of the body in use, within the size limits; null = the model as it was made
     public BodyShape? Shape { get; private set; }
+    // The same sliders as they were picked, before the size limits
+    public BodyShape? Picked { get; private set; }
+    // The profile's own body, which may not be the one in use; null = none made yet
+    public CharacterData Character { get; private set; }
+    public event System.Action CharacterChanged;
     public BodyFit Fit { get; private set; }
     // The whole body's mesh; null while the prefab's own body is in use
     public SkinnedMeshRenderer Skin => built?.Skin;
@@ -75,10 +81,45 @@ public class PlayerBody : MonoBehaviour
         startBody = PlayerPrefs.GetInt(ChoiceKey, startBody);
         gameObject.AddComponent<PlayerBodyTester>();
 #endif
-        if (bodies != null && bodies.Length > 0) Use(Mathf.Clamp(startBody, 0, bodies.Length - 1));
+        if (!UseCharacter() && bodies != null && bodies.Length > 0) Use(Mathf.Clamp(startBody, 0, bodies.Length - 1));
     }
 
     private void OnDestroy() => Clear();
+
+    // ===== Character =====
+
+    // The body from the save. Used when this wakes up, or right away if it already has
+    public void LoadCharacter(CharacterData saved)
+    {
+        if (saved == null || string.IsNullOrEmpty(saved.body)) return;
+        Character = saved;
+        if (prefabBody != null) UseCharacter();
+    }
+
+    // Makes the body in use the profile's own
+    public void KeepCharacter()
+    {
+        if (!Picked.HasValue) return;
+        if (string.IsNullOrEmpty(bodies[index].id))
+        {
+            Debug.LogWarning($"[PlayerBody] '{bodies[index].name}' has no id, so this character isn't saved.");
+            return;
+        }
+        Character = CharacterData.From(bodies[index].id, Picked.Value, Character);
+        CharacterChanged?.Invoke();
+    }
+
+    private bool UseCharacter()
+    {
+        if (Character == null || bodies == null) return false;
+        int i = System.Array.FindIndex(bodies, b => b != null && b.model != null && b.id == Character.body);
+        if (i < 0)
+        {
+            Debug.LogWarning($"[PlayerBody] Body '{Character.body}' not found; the saved character is kept but not used.");
+            return false;
+        }
+        return Use(i, Character.ToShape(Character.Complete ? default : Natural(i)), anywhere: true);
+    }
 
     // False when the next body doesn't fit in this spot
     public bool Next()
@@ -94,8 +135,8 @@ public class PlayerBody : MonoBehaviour
     public void Use(int i) => Use(i, null);
 
     // Body of this number in the list, reshaped by the sliders. False when it can't be built or doesn't fit in this spot.
-    // goOn = its animation carries on where the last body's was
-    public bool Use(int i, BodyShape? shape, bool goOn = false)
+    // goOn = its animation carries on where the last body's was; anywhere = without looking for room, for a player who is being placed
+    public bool Use(int i, BodyShape? shape, bool goOn = false, bool anywhere = false)
     {
         var body = bodies[i];
         if (body == null || prefabBody == null) return false;
@@ -105,7 +146,7 @@ public class PlayerBody : MonoBehaviour
         if (shape.HasValue)
         {
             if (next == null) return false;
-            if (crouch != null && !crouch.MakeRoom(next.Fit)) { next.Destroy(); return false; }
+            if (!anywhere && crouch != null && !crouch.MakeRoom(next.Fit)) { next.Destroy(); return false; }
         }
 
         index = i;
@@ -117,6 +158,7 @@ public class PlayerBody : MonoBehaviour
         prefabBody.gameObject.SetActive(built == null);
         Fit = built != null ? built.Fit : BodyFit.Typed(body);
         Shape = built != null && shape.HasValue ? built.Shape : (BodyShape?)null;
+        Picked = Shape.HasValue ? shape : null;
 
         Visibility = (built != null ? built.Model : prefabBody.gameObject).GetComponent<BodyVisibility>();
         if (Visibility != null) Visibility.SetMode(mode);
@@ -137,14 +179,19 @@ public class PlayerBody : MonoBehaviour
     public bool SetSkin(in BodyShape from)
     {
         if (built == null || !Shape.HasValue) return false;
-        var shape = Shape.Value;
+        Shape = built.Shape = WithSkin(Shape.Value, from);
+        Picked = WithSkin(Picked.Value, from);
+        foreach (var paint in built.Paints) paint.Set(from.Skin);
+        return true;
+    }
+
+    private static BodyShape WithSkin(BodyShape shape, in BodyShape from)
+    {
         shape.SkinTone = from.SkinTone;
         shape.SkinWarmth = from.SkinWarmth;
         shape.OwnSkin = from.OwnSkin;
         shape.PickedSkin = from.PickedSkin;
-        Shape = built.Shape = shape;
-        foreach (var paint in built.Paints) paint.Set(shape.Skin);
-        return true;
+        return shape;
     }
 
     public int Current => index;
