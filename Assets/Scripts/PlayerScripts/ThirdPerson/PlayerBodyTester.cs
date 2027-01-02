@@ -139,7 +139,7 @@ public class PlayerBodyTester : MonoBehaviour
         buildTime = (float)time.Elapsed.TotalMilliseconds;
         if (log)
         {
-            Debug.Log($"[Body] random {n} on {body.CurrentName}: {body.Shape}\nmeasured: {body.Fit}\nbuilt in {buildTime:F0} ms");
+            Debug.Log($"[Body] random {n} on {body.CurrentName}: {body.Shape}\nface: {body.Shape?.FaceText}\nmeasured: {body.Fit}\nbuilt in {buildTime:F0} ms");
             Say();
         }
         ownShape = false;

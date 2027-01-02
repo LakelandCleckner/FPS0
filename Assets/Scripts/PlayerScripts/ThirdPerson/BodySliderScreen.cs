@@ -3,7 +3,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Plain test screen with every body slider and the skin color. The body changes while a slider is dragged. Closing the screen
+// Plain test screen with every body and face slider and the skin color. The body changes while a slider is dragged. Closing the screen
 // makes it the profile's character.
 // Not in release builds.
 public class BodySliderScreen : MonoBehaviour
@@ -11,12 +11,14 @@ public class BodySliderScreen : MonoBehaviour
     private const float Wide = 640f, Tall = 1080f;    // panel, on a screen 1080 high
     private const float RowHeight = 31f;
     private const string HexField = "skin hex";
+    private const float BodyView = 3f, FaceView = 0.6f;   // camera distance to start from (m)
+    private static readonly string[] Pages = { "Body", "Face", "Nose and ears", "Eyes and mouth" };   // as the sliders name them
 
     private PlayerBody body;
     private Action<bool> show;      // true = from outside
     private PlayerInputRouter input;
     private BodyShape wanted;
-    private int model;
+    private int model, page;
     private bool outside, dirty, skinOnly;
     private float nextBuild;
     private string hex, message = "";
@@ -50,8 +52,8 @@ public class BodySliderScreen : MonoBehaviour
         wanted = body.Picked ?? body.Natural(model);
         Turn = -20f;
         Tip = 6f;
-        Distance = 3f;
-        CloseUp = 0f;
+        page = 0;
+        Look(BodyView);
         message = "";
         nextBuild = 0f;
         dirty = body.Current != model || !body.Shape.HasValue;
@@ -133,8 +135,14 @@ public class BodySliderScreen : MonoBehaviour
         y += 44f;
         DrawModels(ref y);
         y += 8f;
-        foreach (var slider in BodyShape.All) DrawSlider(slider, ref y);
-        DrawHex(ref y);
+        DrawPages(ref y);
+        if (page > 0 && !body.HasFace(model))
+        {
+            GUI.Label(new Rect(24f, y, Wide - 48f, RowHeight), "This body has no face sliders yet. Pick Man or Woman.", text);
+            y += RowHeight;
+        }
+        else foreach (var slider in BodyShape.All) if (slider.Page == Pages[page]) DrawSlider(slider, ref y);
+        if (page == 0) DrawHex(ref y);
 
         y += 10f;
         if (GUI.Button(new Rect(24f, y, 140f, 40f), "Random", button))
@@ -174,6 +182,25 @@ public class BodySliderScreen : MonoBehaviour
         }
         GUI.backgroundColor = Color.white;
         y += 42f;
+    }
+
+    private void DrawPages(ref float y)
+    {
+        for (int i = 0; i < Pages.Length; i++)
+        {
+            GUI.backgroundColor = i == page ? new Color(0.5f, 0.9f, 1f) : Color.white;
+            if (!GUI.Button(new Rect(24f + i * 148f, y, 140f, 34f), Pages[i], button) || i == page) continue;
+            if ((i == 0) != (page == 0)) Look(i == 0 ? BodyView : FaceView);
+            page = i;
+        }
+        GUI.backgroundColor = Color.white;
+        y += 46f;
+    }
+
+    private void Look(float from)
+    {
+        Distance = from;
+        CloseUp = Mathf.InverseLerp(2.6f, 0.7f, Distance);
     }
 
     private void DrawSlider(BodyShape.Slider slider, ref float y)
@@ -238,8 +265,7 @@ public class BodySliderScreen : MonoBehaviour
         }
         else if (e.type == EventType.ScrollWheel)
         {
-            Distance = Mathf.Clamp(Distance + e.delta.y * 0.08f, 0.7f, 4.5f);
-            CloseUp = Mathf.InverseLerp(2.6f, 0.7f, Distance);
+            Look(Mathf.Clamp(Distance + e.delta.y * 0.08f, 0.45f, 4.5f));
         }
     }
 
