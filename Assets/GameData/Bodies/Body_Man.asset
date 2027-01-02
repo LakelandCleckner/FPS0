@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3db5f8398f775bf69df1bb35be6af363, type: 3}
   m_Name: Body_Man
   m_EditorClassIdentifier: 
+  id: man
   model: {fileID: 919132149155446097, guid: 065459325b93556baf939d286fdb6459, type: 3}
   arms: {fileID: 919132149155446097, guid: 45e445efe9a159a1806c8ff4acdf65df, type: 3}
   height: 1.88
