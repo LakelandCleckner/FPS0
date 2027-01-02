@@ -88,6 +88,15 @@ public sealed class GunShape
         right[i] = Mathf.Max(right[i], d.x);
     }
 
+    // How far right the gun has to go until a point is outside it on its left; eases in just above and below it
+    public float Past(float x, float y, float z, float gap)
+    {
+        const float Near = 0.015f;
+        int i = Mathf.FloorToInt(z / Slice) + Behind;
+        if (i < 0 || i >= Count || y <= low[i] - Near || y >= high[i] + Near || x <= left[i] - gap) return 0f;
+        return (x - left[i] + gap) * Mathf.Clamp01((Mathf.Min(high[i] - y, y - low[i]) + Near) / Near);
+    }
+
     // Is a point inside the gun? Right, up and forward of the grip (m)
     public bool Holds(float x, float y, float z, float gap)
     {

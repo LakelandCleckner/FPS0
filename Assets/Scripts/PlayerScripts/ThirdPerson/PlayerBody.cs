@@ -25,6 +25,7 @@ public class PlayerBody : MonoBehaviour
     private Transform prefabHead;
     private Quaternion prefabHeadRest;
     private const float TrunkCell = 0.03f;   // distance between the points that keep guns out of the body (m)
+    private const float SkullCell = 0.012f;
     private Ready built;
     private int index;
 
@@ -136,7 +137,7 @@ public class PlayerBody : MonoBehaviour
     private static void GiveEyes(ThirdPersonWeapon gun, Transform head, Quaternion headRest, in BodyFit fit)
     {
         if (gun == null || head == null) return;
-        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y));
+        gun.SetEyes(head, Quaternion.Inverse(headRest) * new Vector3(0f, fit.EyesFromHead.x, fit.EyesFromHead.y), Quaternion.Inverse(headRest) * Vector3.right);
 
         // A plain head shape round the eyes, until the real one is known
         var egg = new List<Vector3>();
@@ -191,6 +192,7 @@ public class PlayerBody : MonoBehaviour
 
         // Rest pose data has to be read before the avatar pose is set
         var trunk = TrunkPoints(full, bones);
+        var skull = SkullPoints(full, bones);
         var arms = ArmsInTrunk.Read(full, bones);
         var head = bones[Bone("Head")];
         Quaternion headRest = head.rotation;
@@ -235,6 +237,7 @@ public class PlayerBody : MonoBehaviour
         gun.CopyRightHand = closes;
         GiveEyes(gun, head, headRest, ready.Fit);
         if (points.TryGetValue(head, out var face)) gun.SetFace(BodyMesh.Outer(face, 400));
+        gun.SetSkull(skull);
         gun.SetTrunk(trunk);
         gun.SetArms(arms);
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
@@ -248,6 +251,16 @@ public class PlayerBody : MonoBehaviour
         var over = new HashSet<Transform>();
         foreach (string name in new[] { "Hips", "Spine", "Spine1", "Spine2", "LeftUpLeg", "RightUpLeg" }) over.Add(bones[Bone(name)]);
         return BodyMesh.Surface(full, over, TrunkCell);
+    }
+
+    // Points on the right half of head and neck, where the gun is, close enough together for a thin stock
+    private static List<(bool onNeck, Vector3 local)> SkullPoints(SkinnedMeshRenderer full, Dictionary<string, Transform> bones)
+    {
+        Transform head = bones[Bone("Head")], neck = bones[Bone("Neck")];
+        var result = new List<(bool, Vector3)>();
+        foreach (var (bone, local) in BodyMesh.Surface(full, new HashSet<Transform> { head, neck }, SkullCell))
+            if (bone.TransformPoint(local).x > head.position.x - 0.01f) result.Add((bone == neck, local));
+        return result;
     }
 
     // Lets the body stand and crouch with a gun for a moment and reads how high its eyes are; it gets its old pose back
