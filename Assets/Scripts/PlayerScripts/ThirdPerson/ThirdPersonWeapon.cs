@@ -92,6 +92,16 @@ public class ThirdPersonWeapon : MonoBehaviour
     [Tooltip("How fast the push follows; slow enough not to shake with each step.")]
     [SerializeField] private float pushSpeed = 14f;
 
+    [Header("Arms out of the chest")]
+    [Tooltip("Most the chest turns back from the sideways stance, when that keeps the arms out of it (degrees).")]
+    [SerializeField] private float maxChestTurn = 25f;
+    [Tooltip("Most the shoulders reach for the gun, when that keeps the arms out of the chest: out, forward (m).")]
+    [SerializeField] private Vector2 maxReach = new Vector2(0.04f, 0.09f);
+    [Tooltip("Most an elbow swings away from the body (degrees).")]
+    [SerializeField] private float maxElbowSwing = 60f;
+    [Tooltip("How fast chest and elbows follow.")]
+    [SerializeField] private float armSpeed = 8f;
+
     private const float HasStock = 0.1f;      // guns reaching this far behind the grip go to the shoulder (m)
     private const float StockDrop = 0.115f;   // middle of a stock under its sights (m)
     private const float GunTop = 0.04f, GunBottom = 0.23f, GunHalfWidth = 0.028f;   // the part of a gun beside the face, from its sights
@@ -110,7 +120,18 @@ public class ThirdPersonWeapon : MonoBehaviour
         public Quaternion BaseLocalRot;
         public float Behind = -1f;   // how far it reaches behind the grip (m), once known
         public GunShape Shape;
+        public readonly Stance[] Stances = { new Stance(), new Stance(), new Stance(), new Stance() };   // standing, crouched, the same aimed
     }
+
+    // How far chest and shoulders move out of the clip's pose for one body and gun
+    private sealed class Stance
+    {
+        public float Turn, Reach;   // degrees; 0..1 of the most
+        public int Tried;           // tries done; known once all are
+        public float Cost = float.MaxValue;
+        public bool Known => Tried >= TurnTries * ReachTries;
+    }
+    private const int TurnTries = 5, ReachTries = 3;
 
     private const float HalfPalm = 0.015f;   // half the thickness of the first person palm (m)
     private HandHold ownLeft, ownRight;      // this body's hands, each in its own space
@@ -158,6 +179,12 @@ public class ThirdPersonWeapon : MonoBehaviour
     private readonly List<Vector3> nearGun = new List<Vector3>();   // those the gun can touch, in the world
     private float push, tip;
     private bool following;
+    private ArmsInTrunk arms;
+    private float chestTurn, reach;
+    private Vector3 leftHome, rightHome;   // the shoulder joints' own places
+    private readonly float[] swing = new float[2];   // left, right elbow
+    private const int Swings = 13;   // places an elbow is tried at
+    private bool trying;   // stances are being tried out: everything goes to its place at once
     private float lean;
     private Vector3 gunMove;
 
@@ -198,6 +225,8 @@ public class ThirdPersonWeapon : MonoBehaviour
         rightMiddle = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
         ownRight = HandHold.Read(rightHand, rightHand, animator.GetBoneTransform(HumanBodyBones.RightIndexProximal), rightMiddle,
                                  animator.GetBoneTransform(HumanBodyBones.RightLittleProximal));
+        if (leftUpper != null) leftHome = leftUpper.localPosition;
+        if (rightUpper != null) rightHome = rightUpper.localPosition;
         hips = animator.GetBoneTransform(HumanBodyBones.Hips);
         spine[0] = animator.GetBoneTransform(HumanBodyBones.Spine);
         spine[1] = animator.GetBoneTransform(HumanBodyBones.Chest);
@@ -219,6 +248,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
     public void SetFace(List<Vector3> points) => face = points;
     public void SetTrunk(List<(Transform bone, Vector3 local)> points) => trunk = points;
+    public void SetArms(ArmsInTrunk measured) => arms = measured;
 
     private Vector3 Eyes => head.position + head.rotation * eyeInHead;
 
@@ -236,6 +266,7 @@ public class ThirdPersonWeapon : MonoBehaviour
 
     private void OnDisable()
     {
+        ShouldersHome();
         if (presentation == null) return;
         presentation.EquipStarted -= HandleEquipStarted;
         presentation.StowStarted -= HandleStowStarted;
@@ -385,8 +416,29 @@ public class ThirdPersonWeapon : MonoBehaviour
         float pitch = Mathf.Clamp(presentation.State.Pitch, -maxPitch, maxPitch) - kick;
         bool holding = current != null && current.Gun != null && layerWeight > 0f;
         HoldWeight = holding ? layerWeight : 0f;
+        if (holding && arms != null)
+        {
+            TryStance();
+            WantedStance(out float turn, out float far);
+            float ease = 1f - Mathf.Exp(-armSpeed * Time.deltaTime);
+            chestTurn = Mathf.Lerp(chestTurn, turn, ease);
+            reach = Mathf.Lerp(reach, far, ease);
+        }
+        PoseBody(pitch, holding);
+    }
+
+    // Everything done to the animated pose: chest, aim, gun and both hands
+    private void PoseBody(float pitch, bool holding)
+    {
+        ShouldersHome();
         if (holding)
         {
+            if (arms != null)
+            {
+                float ready = layerWeight * (1f - Mathf.SmoothStep(0f, 1f, lowered));
+                TurnChest(chestTurn * ready);
+                ReachOut(reach * ready);
+            }
             PushGun();
             HoldGun();
         }
@@ -439,6 +491,124 @@ public class ThirdPersonWeapon : MonoBehaviour
             lastTarget = target;
             PlaceLeftHand(leftUpper, leftLower, leftHand, leftMiddle, target, holdRot, supportWeight);
         }
+
+        if (arms != null) SwingElbows();
+    }
+
+    // ===== Arms out of the chest =====
+
+    // Turns the chest to the left under the arms, which keep their directions
+    private void TurnChest(float degrees)
+    {
+        if (degrees < 0.01f || neck == null || spine[2] == null) return;
+        Quaternion left = leftUpper.rotation, right = rightUpper.rotation, headRot = head.rotation, neckRot = neck.rotation;
+        Quaternion third = Quaternion.AngleAxis(-degrees / 3f, transform.up);
+        foreach (var bone in spine) if (bone != null) bone.rotation = third * bone.rotation;
+        leftUpper.rotation = left;
+        rightUpper.rotation = right;
+        neck.rotation = Quaternion.AngleAxis(-degrees * 0.5f, transform.up) * neckRot;
+        head.rotation = headRot;
+    }
+
+    // The Animator never moves these joints, so they have to be put back
+    private void ShouldersHome()
+    {
+        if (arms == null || leftUpper == null || rightUpper == null) return;
+        leftUpper.localPosition = leftHome;
+        rightUpper.localPosition = rightHome;
+    }
+
+    private void ReachOut(float amount)
+    {
+        if (amount < 0.001f || leftUpper == null || rightUpper == null) return;
+        Vector3 outward = (rightUpper.position - leftUpper.position).normalized * (maxReach.x * amount);
+        Vector3 ahead = transform.forward * (maxReach.y * amount);
+        leftUpper.position += ahead - outward;
+        rightUpper.position += ahead + outward;
+    }
+
+    private void WantedStance(out float turn, out float far)
+    {
+        var stances = current.Stances;
+        Vector2 Of(int aimed)
+        {
+            Stance stand = stances[aimed], low = stances[aimed + 1];
+            if (!stand.Known) stand = low;
+            if (!low.Known) low = stand;
+            return Vector2.Lerp(new Vector2(stand.Turn, stand.Reach), new Vector2(low.Turn, low.Reach), presentation.State.Crouch);
+        }
+        bool hip = stances[0].Known || stances[1].Known, aim = stances[2].Known || stances[3].Known;
+        Vector2 want = Vector2.zero;
+        if (hip || aim) want = Vector2.Lerp(Of(hip ? 0 : 2), Of(aim ? 2 : 0), PoseAim);
+        turn = want.x;
+        far = want.y;
+    }
+
+    // The first time a gun is held this way, finds the chest turn and reach that keep arms and gun out of this body best, one try a frame
+    private void TryStance()
+    {
+        var s = presentation.State;
+        bool aimed = PoseAim > 0.99f, crouched = s.Crouch > 0.99f;
+        if ((!aimed && PoseAim > 0.01f) || Mathf.Abs(s.AimBlend - PoseAim) > 0.01f || (!crouched && s.Crouch > 0.01f)) return;
+        if (!s.GunSeen || !s.Grounded || hand != HandState.Hold || layerWeight < 1f || supportWeight < 1f || alignWeight < 1f || lowered > 0f) return;
+        var stance = current.Stances[(aimed ? 2 : 0) + (crouched ? 1 : 0)];
+        if (stance.Known || neck == null || leftUpper == null || rightUpper == null || rightHand == null || leftHand == null) return;
+
+        var bones = new[] { spine[0], spine[1], spine[2], neck, head, leftUpper, leftLower, leftHand, rightUpper, rightLower, rightHand };
+        var pose = new Quaternion[bones.Length];
+        for (int i = 0; i < bones.Length; i++) if (bones[i] != null) pose[i] = bones[i].localRotation;
+        var before = (push, tip, lean, gunMove, following, lastTarget, chestTurn, reach, swing[0], swing[1]);
+
+        trying = true;
+        following = false;
+        swing[0] = swing[1] = 0f;
+        chestTurn = maxChestTurn * (stance.Tried % TurnTries) / (TurnTries - 1);
+        reach = (float)(stance.Tried / TurnTries) / (ReachTries - 1);
+        PoseBody(0f, true);
+        FindNear(current.Root.transform);
+        arms.Refresh();
+        float cost = arms.Depth(0) + arms.Depth(1) + InTrunk(current.Root.transform, Vector3.zero) + chestTurn * 0.0004f + reach * 0.01f;
+        if (cost < stance.Cost)
+        {
+            stance.Cost = cost;
+            stance.Turn = chestTurn;
+            stance.Reach = reach;
+        }
+        stance.Tried++;
+        trying = false;
+
+        for (int b = 0; b < bones.Length; b++) if (bones[b] != null) bones[b].localRotation = pose[b];
+        (push, tip, lean, gunMove, following, lastTarget, chestTurn, reach, swing[0], swing[1]) = before;
+    }
+
+    // Swings each elbow round the line from shoulder to wrist to where the arm is least in the way; the hands stay on the gun
+    private void SwingElbows()
+    {
+        if (leftHand == null || rightHand == null) return;
+        float follow = trying ? 1f : 1f - Mathf.Exp(-armSpeed * Time.deltaTime);
+        float weight = layerWeight * (1f - Mathf.SmoothStep(0f, 1f, lowered));
+        arms.Refresh();
+        for (int side = 1; side >= 0; side--)
+        {
+            Transform upper = side == 0 ? leftUpper : rightUpper, wrist = side == 0 ? leftHand : rightHand;
+            Vector3 axis = (wrist.position - upper.position).normalized;
+
+            float best = float.MaxValue, want = 0f;
+            for (int i = 0; i < Swings; i++)
+            {
+                float angle = maxElbowSwing * (2f * i / (Swings - 1) - 1f);
+                // Close to the clip's own elbow and to where it is already
+                float cost = arms.Depth(side, Quaternion.AngleAxis(angle, axis)) + Mathf.Abs(angle) * 0.0003f + Mathf.Abs(angle - swing[side]) * 0.0002f;
+                if (cost >= best) continue;
+                best = cost;
+                want = angle;
+            }
+            swing[side] = Mathf.Lerp(swing[side], want, follow);
+
+            Quaternion handRot = wrist.rotation;
+            upper.rotation = Quaternion.AngleAxis(swing[side] * weight, axis) * upper.rotation;
+            wrist.rotation = handRot;
+        }
     }
 
     // Moves the right hand to where first person grips the gun. The gun hangs on that hand, so its own place is kept;
@@ -471,7 +641,7 @@ public class ThirdPersonWeapon : MonoBehaviour
                 if (left < 0.01f) break;
             }
         }
-        float follow = 1f - Mathf.Exp(-pushSpeed * Time.deltaTime);
+        float follow = trying ? 1f : 1f - Mathf.Exp(-pushSpeed * Time.deltaTime);
         push = Mathf.Lerp(push, Mathf.Min(need, maxPush), follow);
         tip = Mathf.Lerp(tip, up, follow);
 

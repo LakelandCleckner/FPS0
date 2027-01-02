@@ -191,6 +191,7 @@ public class PlayerBody : MonoBehaviour
 
         // Rest pose data has to be read before the avatar pose is set
         var trunk = TrunkPoints(full, bones);
+        var arms = ArmsInTrunk.Read(full, bones);
         var head = bones[Bone("Head")];
         Quaternion headRest = head.rotation;
         var twist = go.AddComponent<BodyTwist>();
@@ -235,6 +236,7 @@ public class PlayerBody : MonoBehaviour
         GiveEyes(gun, head, headRest, ready.Fit);
         if (points.TryGetValue(head, out var face)) gun.SetFace(BodyMesh.Outer(face, 400));
         gun.SetTrunk(trunk);
+        gun.SetArms(arms);
         go.AddComponent<BodyFeet>().Setup(full, bones, LegLength(bones) / Mathf.Max(0.01f, LegLength(old)));
         go.AddComponent<BodySway>();
         if (legs != null) legs.gameObject.AddComponent<FirstPersonLegsOffset>().Offset = ready.Fit.LegsBack;
