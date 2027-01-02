@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 
-// Test keys: F6 = next body, F7 = first person / behind / front, F10 = next random body (with Shift the one before),
+// Test keys: F6 = next body, F7 = first person / behind / front, F9 = body sliders, F10 = next random body (with Shift the one before),
 // F11 = check 200 random bodies with the gun in hand. Not in release builds.
 [DefaultExecutionOrder(2000)]
 public class PlayerBodyTester : MonoBehaviour
@@ -32,8 +32,15 @@ public class PlayerBodyTester : MonoBehaviour
     private GunInBody inBody;
     private SkinnedMeshRenderer inBodyOf;
     private float buildTime;
+    private BodySliderScreen sliders;
+    private bool ownShape;      // from the sliders, not from a number
 
-    private void Awake() => body = GetComponent<PlayerBody>();
+    private void Awake()
+    {
+        body = GetComponent<PlayerBody>();
+        sliders = gameObject.AddComponent<BodySliderScreen>();
+        sliders.Setup(body, Show);
+    }
 
     private void Start()
     {
@@ -51,6 +58,12 @@ public class PlayerBodyTester : MonoBehaviour
     {
         var keys = Keyboard.current;
         if (keys == null) return;
+        if (keys.f9Key.wasPressedThisFrame && check == null)
+        {
+            if (sliders.IsOpen) sliders.Close();
+            else if (sliders.Open()) ownShape = true;
+        }
+        if (sliders.IsOpen) return;
         if (keys.f10Key.wasPressedThisFrame && check == null)
         {
             int next = !keys.shiftKey.isPressed ? number + 1 : body.Shape.HasValue ? number - 1 : number;
@@ -67,6 +80,8 @@ public class PlayerBodyTester : MonoBehaviour
         if (keys.f6Key.wasPressedThisFrame) { if (body.Next()) Say(); else Say("No room for the next body here."); }
         if (keys.f7Key.wasPressedThisFrame) { Show((View)(((int)view + 1) % 3)); Say(); }
     }
+
+    private void Show(bool outside) => Show(outside ? View.Front : View.FirstPerson);
 
     private void Show(View next)
     {
@@ -96,7 +111,16 @@ public class PlayerBodyTester : MonoBehaviour
             ? main.transform.rotation
             : Quaternion.Euler(8f, transform.eulerAngles.y + 160f, 0f);
         Vector3 side = view == View.Behind ? turn * Vector3.right * 0.45f : Vector3.zero;
-        Vector3 back = side - turn * Vector3.forward * Distance;
+        float away = Distance;
+        if (sliders.IsOpen)
+        {
+            turn = Quaternion.Euler(sliders.Tip, transform.eulerAngles.y + 180f + sliders.Turn, 0f);
+            away = sliders.Distance;
+            side = turn * Vector3.left * (0.34f * away);   // the panel covers the left
+            pivot = transform.position;
+            pivot.y = Mathf.Lerp(pivot.y, main.transform.position.y, sliders.CloseUp);
+        }
+        Vector3 back = side - turn * Vector3.forward * away;
 
         // Stop at walls; the player's own layer is ignored
         float far = back.magnitude;
@@ -117,6 +141,7 @@ public class PlayerBodyTester : MonoBehaviour
             Debug.Log($"[Body] random {n} on {body.CurrentName}: {body.Shape}\nmeasured: {body.Fit}\nbuilt in {buildTime:F0} ms");
             Say();
         }
+        ownShape = false;
         return true;
     }
 
@@ -209,15 +234,16 @@ public class PlayerBodyTester : MonoBehaviour
 
     private void Say(string text = null)
     {
-        label = text ?? $"F6 body: {body.CurrentName}    F7 view: {view}    F10 random body    F11 check {CheckCount}";
+        label = text ?? $"F6 body: {body.CurrentName}    F7 view: {view}    F9 sliders    F10 random body    F11 check {CheckCount}";
         labelUntil = Time.unscaledTime + LabelTime;
     }
 
     private void OnGUI()
     {
+        if (sliders.IsOpen) return;
         if (Time.unscaledTime < labelUntil) GUI.Label(new Rect(20f, 20f, 1200f, 30f), label);
         if (!body.Shape.HasValue) return;
-        if (check == null) GUI.Label(new Rect(20f, 45f, 1200f, 50f), $"Random body {number} on {body.CurrentName}: {body.Shape}");
+        if (check == null) GUI.Label(new Rect(20f, 45f, 1200f, 50f), $"{(ownShape ? "Your body" : $"Random body {number}")} on {body.CurrentName}: {body.Shape}");
         GUI.Label(new Rect(20f, 90f, 1200f, 30f), holdLine);
     }
 }
