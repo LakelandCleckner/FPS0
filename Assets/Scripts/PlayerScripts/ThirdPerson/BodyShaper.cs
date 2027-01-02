@@ -25,6 +25,15 @@ public static class BodyShaper
         public float Start, End;  // thickness at the limb's two ends; Across is halfway
         public float Length, From;   // of the limb, and where on it this joint sits (m)
 
+        public bool Loose;           // neck only: its skin isn't stretched; the chin hangs on the head and pulls the rest along
+
+        public Vector3 ApplyToSkin(Vector3 d)
+        {
+            if (!Loose) return Apply(d);
+            float along = Vector3.Dot(d, Axis);
+            return d * Across + Axis * (along * (1f - Across));
+        }
+
         public Vector3 Apply(Vector3 d)
         {
             if (Axis == Vector3.zero) return Vector3.Scale(d, World);
@@ -178,7 +187,9 @@ public static class BodyShaper
             float t = chest ? Thick(0.6f) : s.Weight;
             result[Get(bones, name)] = new Grow { World = new Vector3(t * (chest ? s.Shoulders : name == "Hips" ? s.Hips : 1f), s.Torso, t * (chest ? s.Chest : 1f)) };
         }
-        result[Get(bones, "Neck")] = Limb("Neck", "Head", s.NeckLength / size.NeckLength, neck, neck, neck);
+        var throat = Limb("Neck", "Head", s.NeckLength / size.NeckLength, neck, neck, neck);
+        throat.Loose = true;
+        result[Get(bones, "Neck")] = throat;
         result[Get(bones, "Head")] = Even(s.Head);
         foreach (string side in new[] { "Left", "Right" })
         {
@@ -308,7 +319,7 @@ public static class BodyShaper
                 void Add(int i, float share)
                 {
                     if (share <= 0f) return;
-                    p += (g[i].Apply(r - a[i]) + b[i]) * share;
+                    p += (g[i].ApplyToSkin(r - a[i]) + b[i]) * share;
                     n += g[i].ApplyNormal(rn) * share;
                 }
             }
